@@ -1,0 +1,582 @@
+-- =============================================================
+-- SHOP BÁN XE ĐẠP - MYSQL 8.0 / 8.4 (BẢN ĐÃ RÀ SOÁT)
+-- Căn cứ: tài liệu thiết kế cơ sở dữ liệu phiên bản 2.0.
+-- Yêu cầu: MySQL Server 8.0.16 trở lên hoặc MySQL 8.4, InnoDB.
+-- Kết nối Workbench với MySQL Server (không mở tab unconnected).
+-- Các khối /*!50708 ... */ là SQL thực thi theo phiên bản MySQL,
+-- không phải ghi chú bỏ qua: MySQL 8.0/8.4 sẽ tạo các cột JSON
+-- và cột tự sinh đầy đủ. Cách viết này hạn chế cảnh báo của
+-- trình kiểm tra cú pháp đang đặt phiên bản MySQL cũ.
+-- Chọn schema của đồ án trong MySQL Workbench trước khi chạy.
+-- Ví dụ: USE shop_xe_dap;  (bỏ dấu chú thích nếu schema đã tồn tại)
+--
+-- CẢNH BÁO: DROP TABLE sẽ xóa toàn bộ dữ liệu trong 21 bảng.
+-- Chỉ chạy trên schema dành cho đồ án, sau khi sao lưu nếu cần.
+-- Script chỉ xóa và tạo bảng, không tạo database, chèn dữ liệu,
+-- tạo view, trigger, stored procedure hay chạy nghiệp vụ.
+-- =============================================================
+
+CREATE DATABASE IF NOT EXISTS shop_xe_dap
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE shop_xe_dap;
+
+-- 1. DROP TABLE: bảng con trước, bảng cha sau.
+-- Không cần tắt FOREIGN_KEY_CHECKS vì đã sắp xếp thứ tự.
+DROP TABLE IF EXISTS lich_su_ton_kho;
+DROP TABLE IF EXISTS lich_su_trang_thai_don_hang;
+DROP TABLE IF EXISTS su_kien_webhook_stripe;
+DROP TABLE IF EXISTS tin_nhan_chat;
+DROP TABLE IF EXISTS phien_chat;
+DROP TABLE IF EXISTS lich_su_gui_mail;
+DROP TABLE IF EXISTS ma_xac_thuc;
+DROP TABLE IF EXISTS thanh_toan;
+DROP TABLE IF EXISTS danh_gia;
+DROP TABLE IF EXISTS chi_tiet_don_hang;
+DROP TABLE IF EXISTS don_hang;
+DROP TABLE IF EXISTS chi_tiet_gio_hang;
+DROP TABLE IF EXISTS gio_hang;
+DROP TABLE IF EXISTS hinh_anh_san_pham;
+DROP TABLE IF EXISTS bien_the_san_pham;
+DROP TABLE IF EXISTS san_pham;
+DROP TABLE IF EXISTS danh_muc;
+DROP TABLE IF EXISTS thuong_hieu;
+DROP TABLE IF EXISTS dia_chi_nguoi_dung;
+DROP TABLE IF EXISTS tai_khoan_mang_xa_hoi;
+DROP TABLE IF EXISTS nguoi_dung;
+
+-- 2. CREATE TABLE: bảng cha trước, bảng con sau.
+
+-- Bảng 01. nguoi_dung
+CREATE TABLE nguoi_dung (
+    ma_nguoi_dung BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ho_ten VARCHAR(150) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    mat_khau VARCHAR(255) NULL DEFAULT NULL,
+    so_dien_thoai VARCHAR(20) NULL DEFAULT NULL,
+    anh_dai_dien VARCHAR(500) NULL DEFAULT NULL,
+    vai_tro VARCHAR(20) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'user',
+    trang_thai_hoat_dong BOOLEAN NOT NULL DEFAULT TRUE,
+    thoi_gian_xac_thuc_email TIMESTAMP NULL DEFAULT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_nguoi_dung),
+    UNIQUE KEY uq_nguoi_dung_email (email),
+    CONSTRAINT ck_nguoi_dung_vai_tro
+        CHECK (vai_tro IN ('admin', 'user')),
+    CONSTRAINT ck_nguoi_dung_hoat_dong
+        CHECK (trang_thai_hoat_dong IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 02. tai_khoan_mang_xa_hoi
+CREATE TABLE tai_khoan_mang_xa_hoi (
+    ma_tai_khoan_mxh BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_nguoi_dung BIGINT UNSIGNED NOT NULL,
+    nha_cung_cap VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL,
+    ma_nguoi_dung_nha_cung_cap VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    ngay_lien_ket TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_tai_khoan_mxh),
+    UNIQUE KEY uq_tai_khoan_mang_xa_hoi_cap_1 (nha_cung_cap, ma_nguoi_dung_nha_cung_cap),
+    UNIQUE KEY uq_tai_khoan_mang_xa_hoi_cap_2 (ma_nguoi_dung, nha_cung_cap),
+    CONSTRAINT fk_tai_khoan_mang_xa_hoi_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT ck_tai_khoan_mang_xa_hoi_nha_cung_cap
+        CHECK (nha_cung_cap IN ('google', 'facebook'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 03. dia_chi_nguoi_dung
+-- Cột sinh tự động + UNIQUE bảo đảm tối đa một địa chỉ mặc định mỗi người dùng.
+CREATE TABLE dia_chi_nguoi_dung (
+    ma_dia_chi BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_nguoi_dung BIGINT UNSIGNED NOT NULL,
+    ten_nguoi_nhan VARCHAR(150) NOT NULL,
+    so_dien_thoai_nhan VARCHAR(20) NOT NULL,
+    tinh_thanh VARCHAR(100) NOT NULL,
+    quan_huyen VARCHAR(100) NULL DEFAULT NULL,
+    phuong_xa VARCHAR(100) NOT NULL,
+    dia_chi_chi_tiet VARCHAR(255) NOT NULL,
+    la_dia_chi_mac_dinh BOOLEAN NOT NULL DEFAULT FALSE,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    /*!50708 ma_nguoi_dung_mac_dinh BIGINT UNSIGNED GENERATED ALWAYS AS (
+            CASE WHEN la_dia_chi_mac_dinh = 1 THEN ma_nguoi_dung ELSE NULL END
+        ) STORED, */
+    PRIMARY KEY (ma_dia_chi),
+    /*!50708 UNIQUE KEY uq_dia_chi_nguoi_dung_ma_nguoi_dung_mac_dinh (ma_nguoi_dung_mac_dinh), */
+    CONSTRAINT fk_dia_chi_nguoi_dung_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_dia_chi_nguoi_dung_mac_dinh
+        CHECK (la_dia_chi_mac_dinh IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 04. thuong_hieu
+CREATE TABLE thuong_hieu (
+    ma_thuong_hieu BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ten_thuong_hieu VARCHAR(100) NOT NULL,
+    duong_dan_tinh VARCHAR(120) NOT NULL,
+    quoc_gia VARCHAR(100) NULL DEFAULT NULL,
+    logo_url VARCHAR(500) NULL DEFAULT NULL,
+    trang_thai_hien_thi BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (ma_thuong_hieu),
+    UNIQUE KEY uq_thuong_hieu_ten_thuong_hieu (ten_thuong_hieu),
+    UNIQUE KEY uq_thuong_hieu_duong_dan_tinh (duong_dan_tinh),
+    CONSTRAINT ck_thuong_hieu_hien_thi
+        CHECK (trang_thai_hien_thi IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 05. danh_muc
+-- FK tự tham chiếu; chu trình danh mục được kiểm soát ở tầng nghiệp vụ.
+CREATE TABLE danh_muc (
+    ma_danh_muc BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_danh_muc_cha BIGINT UNSIGNED NULL DEFAULT NULL,
+    ten_danh_muc VARCHAR(150) NOT NULL,
+    duong_dan_tinh VARCHAR(180) NOT NULL,
+    mo_ta TEXT NULL,
+    trang_thai_hien_thi BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (ma_danh_muc),
+    UNIQUE KEY uq_danh_muc_duong_dan_tinh (duong_dan_tinh),
+    CONSTRAINT fk_danh_muc_1 FOREIGN KEY (ma_danh_muc_cha)
+        REFERENCES danh_muc (ma_danh_muc)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_danh_muc_hien_thi
+        CHECK (trang_thai_hien_thi IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 06. san_pham
+CREATE TABLE san_pham (
+    ma_san_pham BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_danh_muc BIGINT UNSIGNED NOT NULL,
+    ma_thuong_hieu BIGINT UNSIGNED NOT NULL,
+    ten_san_pham VARCHAR(255) NOT NULL,
+    duong_dan_tinh VARCHAR(280) NOT NULL,
+    mo_ta_chi_tiet TEXT NULL,
+    /*!50708 thong_so_ky_thuat JSON NULL, */
+    gia_co_ban DECIMAL(14,0) NOT NULL,
+    trang_thai_ban BOOLEAN NOT NULL DEFAULT TRUE,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_san_pham),
+    UNIQUE KEY uq_san_pham_duong_dan_tinh (duong_dan_tinh),
+    KEY idx_san_pham_1 (ma_danh_muc, trang_thai_ban),
+    KEY idx_san_pham_2 (ma_thuong_hieu, trang_thai_ban),
+    CONSTRAINT fk_san_pham_1 FOREIGN KEY (ma_danh_muc)
+        REFERENCES danh_muc (ma_danh_muc)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_san_pham_2 FOREIGN KEY (ma_thuong_hieu)
+        REFERENCES thuong_hieu (ma_thuong_hieu)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_san_pham_gia
+        CHECK (gia_co_ban >= 0),
+    CONSTRAINT ck_san_pham_trang_thai
+        CHECK (trang_thai_ban IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 07. bien_the_san_pham
+-- Khóa kết hợp thứ hai cung cấp khóa đích cho FK kép ở hinh_anh_san_pham.
+CREATE TABLE bien_the_san_pham (
+    ma_bien_the BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_san_pham BIGINT UNSIGNED NOT NULL,
+    ma_sku VARCHAR(80) COLLATE utf8mb4_bin NOT NULL,
+    mau_sac VARCHAR(60) NOT NULL,
+    kich_thuoc_khung VARCHAR(30) NOT NULL DEFAULT 'khong_ap_dung',
+    kich_thuoc_banh VARCHAR(30) NOT NULL DEFAULT 'khong_ap_dung',
+    gia_ban DECIMAL(14,0) NOT NULL,
+    so_luong_ton INT NOT NULL DEFAULT 0,
+    trang_thai_ban BOOLEAN NOT NULL DEFAULT TRUE,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_bien_the),
+    UNIQUE KEY uq_bien_the_san_pham_ma_sku (ma_sku),
+    UNIQUE KEY uq_bien_the_san_pham_cap_2 (ma_san_pham, mau_sac, kich_thuoc_khung, kich_thuoc_banh),
+    UNIQUE KEY uq_bien_the_san_pham_cap_3 (ma_san_pham, ma_bien_the),
+    KEY idx_bien_the_san_pham_1 (ma_san_pham, gia_ban),
+    KEY idx_bien_the_san_pham_2 (gia_ban, trang_thai_ban),
+    CONSTRAINT fk_bien_the_san_pham_1 FOREIGN KEY (ma_san_pham)
+        REFERENCES san_pham (ma_san_pham)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_bien_the_san_pham_gia
+        CHECK (gia_ban >= 0),
+    CONSTRAINT ck_bien_the_san_pham_ton
+        CHECK (so_luong_ton >= 0),
+    CONSTRAINT ck_bien_the_san_pham_trang_thai
+        CHECK (trang_thai_ban IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 08. hinh_anh_san_pham
+-- FK kép bảo đảm biến thể thuộc đúng sản phẩm; NULL là ảnh chung của sản phẩm.
+CREATE TABLE hinh_anh_san_pham (
+    ma_hinh_anh BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_san_pham BIGINT UNSIGNED NOT NULL,
+    ma_bien_the BIGINT UNSIGNED NULL DEFAULT NULL,
+    duong_dan_anh VARCHAR(500) NOT NULL,
+    la_anh_chinh BOOLEAN NOT NULL DEFAULT FALSE,
+    thu_tu_hien_thi INT NOT NULL DEFAULT 0,
+    /*!50708 khoa_anh_chinh VARCHAR(64) GENERATED ALWAYS AS (
+            CASE WHEN la_anh_chinh = 1
+                 THEN CONCAT(ma_san_pham, ':', COALESCE(ma_bien_the, 0))
+                 ELSE NULL END
+        ) STORED, */
+    PRIMARY KEY (ma_hinh_anh),
+    /*!50708 UNIQUE KEY uq_hinh_anh_san_pham_khoa_anh_chinh (khoa_anh_chinh), */
+    KEY idx_hinh_anh_san_pham_1 (ma_san_pham, ma_bien_the, thu_tu_hien_thi),
+    CONSTRAINT fk_hinh_anh_san_pham_1 FOREIGN KEY (ma_san_pham)
+        REFERENCES san_pham (ma_san_pham)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_hinh_anh_san_pham_2 FOREIGN KEY (ma_san_pham, ma_bien_the)
+        REFERENCES bien_the_san_pham (ma_san_pham, ma_bien_the)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_hinh_anh_san_pham_anh_chinh
+        CHECK (la_anh_chinh IN (0, 1)),
+    CONSTRAINT ck_hinh_anh_san_pham_thu_tu
+        CHECK (thu_tu_hien_thi >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 10. gio_hang
+CREATE TABLE gio_hang (
+    ma_gio_hang BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_nguoi_dung BIGINT UNSIGNED NOT NULL,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_gio_hang),
+    UNIQUE KEY uq_gio_hang_ma_nguoi_dung (ma_nguoi_dung),
+    CONSTRAINT fk_gio_hang_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 11. chi_tiet_gio_hang
+CREATE TABLE chi_tiet_gio_hang (
+    ma_chi_tiet_gio_hang BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_gio_hang BIGINT UNSIGNED NOT NULL,
+    ma_bien_the BIGINT UNSIGNED NOT NULL,
+    so_luong INT NOT NULL DEFAULT 1,
+    ngay_them TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_chi_tiet_gio_hang),
+    UNIQUE KEY uq_chi_tiet_gio_hang_cap_1 (ma_gio_hang, ma_bien_the),
+    CONSTRAINT fk_chi_tiet_gio_hang_1 FOREIGN KEY (ma_gio_hang)
+        REFERENCES gio_hang (ma_gio_hang)
+        ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT fk_chi_tiet_gio_hang_2 FOREIGN KEY (ma_bien_the)
+        REFERENCES bien_the_san_pham (ma_bien_the)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_chi_tiet_gio_hang_so_luong
+        CHECK (so_luong > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 12. don_hang
+-- Lưu snapshot địa chỉ, khóa chống đặt lặp và tổng tiền nguyên VND.
+CREATE TABLE don_hang (
+    ma_don_hang BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_hien_thi_don_hang VARCHAR(40) NOT NULL,
+    ma_nguoi_dung BIGINT UNSIGNED NOT NULL,
+    khoa_yeu_cau_dat_hang VARCHAR(100) COLLATE utf8mb4_bin NOT NULL,
+    ten_nguoi_nhan VARCHAR(150) NOT NULL,
+    so_dien_thoai_nhan VARCHAR(20) NOT NULL,
+    dia_chi_giao_hang TEXT NOT NULL,
+    tam_tinh DECIMAL(14,0) NOT NULL,
+    phi_van_chuyen DECIMAL(14,0) NOT NULL DEFAULT 0,
+    tong_tien DECIMAL(14,0) NOT NULL,
+    don_vi_tien_te CHAR(3) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'VND',
+    trang_thai_don_hang VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'cho_thanh_toan',
+    ghi_chu TEXT NULL,
+    ngay_dat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    han_thanh_toan TIMESTAMP NOT NULL,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    ngay_xac_nhan TIMESTAMP NULL DEFAULT NULL,
+    ngay_giao_hang TIMESTAMP NULL DEFAULT NULL,
+    ngay_huy TIMESTAMP NULL DEFAULT NULL,
+    ly_do_huy VARCHAR(255) NULL DEFAULT NULL,
+    PRIMARY KEY (ma_don_hang),
+    UNIQUE KEY uq_don_hang_ma_hien_thi_don_hang (ma_hien_thi_don_hang),
+    UNIQUE KEY uq_don_hang_cap_2 (ma_nguoi_dung, khoa_yeu_cau_dat_hang),
+    KEY idx_don_hang_1 (ma_nguoi_dung, ngay_dat),
+    KEY idx_don_hang_2 (trang_thai_don_hang, ngay_dat),
+    KEY idx_don_hang_3 (trang_thai_don_hang, han_thanh_toan),
+    CONSTRAINT fk_don_hang_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_don_hang_so_tien
+        CHECK (tam_tinh >= 0 AND phi_van_chuyen >= 0
+        AND tong_tien > 0 AND tong_tien = tam_tinh + phi_van_chuyen),
+    CONSTRAINT ck_don_hang_tien_te
+        CHECK (don_vi_tien_te = 'VND'),
+    CONSTRAINT ck_don_hang_trang_thai
+        CHECK (trang_thai_don_hang IN ('cho_thanh_toan', 'cho_xac_nhan', 'da_xac_nhan', 'dang_giao', 'da_giao', 'da_huy')),
+    CONSTRAINT ck_don_hang_han_thanh_toan
+        CHECK (han_thanh_toan > ngay_dat),
+    CONSTRAINT ck_don_hang_huy
+        CHECK (trang_thai_don_hang <> 'da_huy'
+        OR (ngay_huy IS NOT NULL AND ly_do_huy IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 13. chi_tiet_don_hang
+CREATE TABLE chi_tiet_don_hang (
+    ma_chi_tiet_don_hang BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_don_hang BIGINT UNSIGNED NOT NULL,
+    ma_bien_the BIGINT UNSIGNED NOT NULL,
+    ma_sku_luc_mua VARCHAR(80) NOT NULL,
+    ten_san_pham_luc_mua VARCHAR(255) NOT NULL,
+    thong_tin_bien_the_luc_mua VARCHAR(150) NOT NULL,
+    so_luong INT NOT NULL,
+    don_gia_luc_mua DECIMAL(14,0) NOT NULL,
+    thanh_tien DECIMAL(14,0) NOT NULL,
+    PRIMARY KEY (ma_chi_tiet_don_hang),
+    UNIQUE KEY uq_chi_tiet_don_hang_cap_1 (ma_don_hang, ma_bien_the),
+    KEY idx_chi_tiet_don_hang_1 (ma_bien_the, ma_don_hang),
+    CONSTRAINT fk_chi_tiet_don_hang_1 FOREIGN KEY (ma_don_hang)
+        REFERENCES don_hang (ma_don_hang)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_chi_tiet_don_hang_2 FOREIGN KEY (ma_bien_the)
+        REFERENCES bien_the_san_pham (ma_bien_the)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_chi_tiet_don_hang_so_luong
+        CHECK (so_luong > 0),
+    CONSTRAINT ck_chi_tiet_don_hang_don_gia
+        CHECK (don_gia_luc_mua >= 0),
+    CONSTRAINT ck_chi_tiet_don_hang_thanh_tien
+        CHECK (thanh_tien = so_luong * don_gia_luc_mua)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 09. danh_gia
+-- UNIQUE theo dòng mua hàng; kiểm tra chủ đơn và trạng thái đã giao ở tầng nghiệp vụ.
+CREATE TABLE danh_gia (
+    ma_danh_gia BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_chi_tiet_don_hang BIGINT UNSIGNED NOT NULL,
+    so_sao SMALLINT NOT NULL,
+    noi_dung_danh_gia TEXT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_danh_gia),
+    UNIQUE KEY uq_danh_gia_ma_chi_tiet_don_hang (ma_chi_tiet_don_hang),
+    CONSTRAINT fk_danh_gia_1 FOREIGN KEY (ma_chi_tiet_don_hang)
+        REFERENCES chi_tiet_don_hang (ma_chi_tiet_don_hang)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_danh_gia_so_sao
+        CHECK (so_sao BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 14. thanh_toan
+-- Hai cột sinh tự động bảo đảm tối đa một lần thử đang mở và một giao dịch chốt cho mỗi đơn.
+CREATE TABLE thanh_toan (
+    ma_thanh_toan BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_don_hang BIGINT UNSIGNED NOT NULL,
+    phuong_thuc_thanh_toan VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'stripe',
+    ma_phien_stripe VARCHAR(255) COLLATE utf8mb4_bin NULL DEFAULT NULL,
+    ma_payment_intent_stripe VARCHAR(255) COLLATE utf8mb4_bin NULL DEFAULT NULL,
+    ma_charge_stripe VARCHAR(255) COLLATE utf8mb4_bin NULL DEFAULT NULL,
+    so_tien DECIMAL(14,0) NOT NULL,
+    don_vi_tien_te CHAR(3) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'VND',
+    trang_thai_thanh_toan VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'chua_thanh_toan',
+    khoa_yeu_cau VARCHAR(100) COLLATE utf8mb4_bin NOT NULL,
+    thoi_gian_thanh_toan TIMESTAMP NULL DEFAULT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    la_giao_dich_chot BOOLEAN NOT NULL DEFAULT FALSE,
+    /*!50708 ma_don_hang_dang_mo BIGINT UNSIGNED GENERATED ALWAYS AS (
+            CASE WHEN trang_thai_thanh_toan IN ('chua_thanh_toan', 'dang_xu_ly')
+                 THEN ma_don_hang ELSE NULL END
+        ) STORED, */
+    /*!50708 ma_don_hang_chot BIGINT UNSIGNED GENERATED ALWAYS AS (
+            CASE WHEN la_giao_dich_chot = 1 THEN ma_don_hang ELSE NULL END
+        ) STORED, */
+    thong_bao_loi TEXT NULL,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_thanh_toan),
+    UNIQUE KEY uq_thanh_toan_ma_phien_stripe (ma_phien_stripe),
+    UNIQUE KEY uq_thanh_toan_ma_payment_intent_stripe (ma_payment_intent_stripe),
+    UNIQUE KEY uq_thanh_toan_ma_charge_stripe (ma_charge_stripe),
+    UNIQUE KEY uq_thanh_toan_khoa_yeu_cau (khoa_yeu_cau),
+    /*!50708 UNIQUE KEY uq_thanh_toan_ma_don_hang_dang_mo (ma_don_hang_dang_mo), */
+    /*!50708 UNIQUE KEY uq_thanh_toan_ma_don_hang_chot (ma_don_hang_chot), */
+    KEY idx_thanh_toan_1 (ma_don_hang, ngay_tao),
+    CONSTRAINT fk_thanh_toan_1 FOREIGN KEY (ma_don_hang)
+        REFERENCES don_hang (ma_don_hang)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_thanh_toan_phuong_thuc
+        CHECK (phuong_thuc_thanh_toan = 'stripe'),
+    CONSTRAINT ck_thanh_toan_tien_te
+        CHECK (don_vi_tien_te = 'VND'),
+    CONSTRAINT ck_thanh_toan_so_tien
+        CHECK (so_tien > 0),
+    CONSTRAINT ck_thanh_toan_trang_thai
+        CHECK (trang_thai_thanh_toan IN ('chua_thanh_toan', 'dang_xu_ly', 'da_thanh_toan', 'that_bai', 'het_han', 'hoan_tien')),
+    CONSTRAINT ck_thanh_toan_giao_dich_chot
+        CHECK (la_giao_dich_chot IN (0, 1)
+        AND (la_giao_dich_chot = 0
+             OR trang_thai_thanh_toan IN ('da_thanh_toan', 'hoan_tien')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 15. ma_xac_thuc
+-- Chỉ lưu hash token, không lưu token gốc.
+CREATE TABLE ma_xac_thuc (
+    ma_ban_ghi BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_nguoi_dung BIGINT UNSIGNED NOT NULL,
+    ma_token_bam CHAR(64) COLLATE utf8mb4_bin NOT NULL,
+    loai_xac_thuc VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL,
+    thoi_gian_het_han TIMESTAMP NOT NULL,
+    thoi_gian_su_dung TIMESTAMP NULL DEFAULT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_ban_ghi),
+    UNIQUE KEY uq_ma_xac_thuc_ma_token_bam (ma_token_bam),
+    KEY idx_ma_xac_thuc_1 (ma_nguoi_dung, loai_xac_thuc, thoi_gian_het_han),
+    CONSTRAINT fk_ma_xac_thuc_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT ck_ma_xac_thuc_loai
+        CHECK (loai_xac_thuc IN ('xac_thuc_email', 'dat_lai_mat_khau')),
+    CONSTRAINT ck_ma_xac_thuc_het_han
+        CHECK (thoi_gian_het_han > ngay_tao),
+    CONSTRAINT ck_ma_xac_thuc_su_dung
+        CHECK (thoi_gian_su_dung IS NULL OR (thoi_gian_su_dung >= ngay_tao
+        AND thoi_gian_su_dung <= thoi_gian_het_han))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 16. lich_su_gui_mail
+CREATE TABLE lich_su_gui_mail (
+    ma_lich_su_mail BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_nguoi_dung BIGINT UNSIGNED NULL DEFAULT NULL,
+    ma_don_hang BIGINT UNSIGNED NULL DEFAULT NULL,
+    email_nguoi_nhan VARCHAR(255) NOT NULL,
+    tieu_de VARCHAR(255) NOT NULL,
+    loai_mau_mail VARCHAR(50) NOT NULL,
+    trang_thai_gui VARCHAR(20) COLLATE utf8mb4_0900_as_cs NOT NULL,
+    thong_bao_loi TEXT NULL,
+    thoi_gian_gui TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_lich_su_mail),
+    KEY idx_lich_su_gui_mail_1 (ma_don_hang, thoi_gian_gui),
+    CONSTRAINT fk_lich_su_gui_mail_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE SET NULL ON UPDATE RESTRICT,
+    CONSTRAINT fk_lich_su_gui_mail_2 FOREIGN KEY (ma_don_hang)
+        REFERENCES don_hang (ma_don_hang)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_lich_su_gui_mail_trang_thai
+        CHECK (trang_thai_gui IN ('thanh_cong', 'that_bai'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 17. phien_chat
+-- FK mặc định RESTRICT; CHECK yêu cầu đúng một loại chủ sở hữu.
+CREATE TABLE phien_chat (
+    ma_phien_chat BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_nguoi_dung BIGINT UNSIGNED NULL DEFAULT NULL,
+    ma_khach_vang_lai VARCHAR(100) COLLATE utf8mb4_bin NULL DEFAULT NULL,
+    tieu_de_phien VARCHAR(200) NULL DEFAULT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_phien_chat),
+    CONSTRAINT fk_phien_chat_1 FOREIGN KEY (ma_nguoi_dung)
+        REFERENCES nguoi_dung (ma_nguoi_dung),
+    CONSTRAINT ck_phien_chat_chu_so_huu
+        CHECK ((ma_nguoi_dung IS NULL) <> (ma_khach_vang_lai IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 18. tin_nhan_chat
+CREATE TABLE tin_nhan_chat (
+    ma_tin_nhan BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_phien_chat BIGINT UNSIGNED NOT NULL,
+    nguoi_gui VARCHAR(20) COLLATE utf8mb4_0900_as_cs NOT NULL,
+    noi_dung TEXT NOT NULL,
+    /*!50708 du_lieu_goi_y JSON NULL, */
+    thoi_gian_gui TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_tin_nhan),
+    KEY idx_tin_nhan_chat_1 (ma_phien_chat, thoi_gian_gui, ma_tin_nhan),
+    CONSTRAINT fk_tin_nhan_chat_1 FOREIGN KEY (ma_phien_chat)
+        REFERENCES phien_chat (ma_phien_chat)
+        ON DELETE CASCADE ON UPDATE RESTRICT,
+    CONSTRAINT ck_tin_nhan_chat_nguoi_gui
+        CHECK (nguoi_gui IN ('nguoi_dung', 'bot', 'quan_tri_vien')),
+    CONSTRAINT ck_tin_nhan_chat_goi_y
+        CHECK (du_lieu_goi_y IS NULL OR JSON_TYPE(du_lieu_goi_y) = 'ARRAY')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 19. su_kien_webhook_stripe
+CREATE TABLE su_kien_webhook_stripe (
+    ma_su_kien BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_su_kien_stripe VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    ma_thanh_toan BIGINT UNSIGNED NULL DEFAULT NULL,
+    loai_su_kien VARCHAR(100) NOT NULL,
+    /*!50708 du_lieu_su_kien JSON NULL, */
+    trang_thai_xu_ly VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'cho_xu_ly',
+    so_lan_xu_ly INT NOT NULL DEFAULT 0,
+    thong_bao_loi TEXT NULL,
+    ngay_nhan TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_xu_ly TIMESTAMP NULL DEFAULT NULL,
+    PRIMARY KEY (ma_su_kien),
+    UNIQUE KEY uq_su_kien_webhook_stripe_ma_su_kien_stripe (ma_su_kien_stripe),
+    KEY idx_su_kien_webhook_stripe_1 (trang_thai_xu_ly, ngay_nhan),
+    CONSTRAINT fk_su_kien_webhook_stripe_1 FOREIGN KEY (ma_thanh_toan)
+        REFERENCES thanh_toan (ma_thanh_toan)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_su_kien_webhook_stripe_trang_thai
+        CHECK (trang_thai_xu_ly IN ('cho_xu_ly', 'da_xu_ly', 'that_bai')),
+    CONSTRAINT ck_su_kien_webhook_stripe_so_lan
+        CHECK (so_lan_xu_ly >= 0),
+    CONSTRAINT ck_su_kien_webhook_stripe_ngay_xu_ly
+        CHECK (trang_thai_xu_ly <> 'da_xu_ly' OR ngay_xu_ly IS NOT NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 20. lich_su_trang_thai_don_hang
+CREATE TABLE lich_su_trang_thai_don_hang (
+    ma_lich_su BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_don_hang BIGINT UNSIGNED NOT NULL,
+    ma_nguoi_thuc_hien BIGINT UNSIGNED NULL DEFAULT NULL,
+    trang_thai_cu VARCHAR(30) COLLATE utf8mb4_0900_as_cs NULL DEFAULT NULL,
+    trang_thai_moi VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL,
+    ghi_chu TEXT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_lich_su),
+    KEY idx_lich_su_trang_thai_don_hang_1 (ma_don_hang, ngay_tao, ma_lich_su),
+    CONSTRAINT fk_lich_su_trang_thai_don_hang_1 FOREIGN KEY (ma_don_hang)
+        REFERENCES don_hang (ma_don_hang)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_lich_su_trang_thai_don_hang_2 FOREIGN KEY (ma_nguoi_thuc_hien)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE SET NULL ON UPDATE RESTRICT,
+    CONSTRAINT ck_lich_su_trang_thai_don_hang_trang_thai_cu
+        CHECK (trang_thai_cu IS NULL OR trang_thai_cu IN ('cho_thanh_toan', 'cho_xac_nhan', 'da_xac_nhan', 'dang_giao', 'da_giao', 'da_huy')),
+    CONSTRAINT ck_lich_su_trang_thai_don_hang_trang_thai_moi
+        CHECK (trang_thai_moi IN ('cho_thanh_toan', 'cho_xac_nhan', 'da_xac_nhan', 'dang_giao', 'da_giao', 'da_huy')),
+    CONSTRAINT ck_lich_su_trang_thai_don_hang_thay_doi
+        CHECK (trang_thai_cu IS NULL OR trang_thai_cu <> trang_thai_moi)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Bảng 21. lich_su_ton_kho
+-- FK đơn hàng dùng hành vi RESTRICT mặc định; UNIQUE ngăn ghi giữ/trả tồn lặp cho cùng đơn và biến thể.
+CREATE TABLE lich_su_ton_kho (
+    ma_lich_su_ton_kho BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ma_bien_the BIGINT UNSIGNED NOT NULL,
+    ma_don_hang BIGINT UNSIGNED NULL DEFAULT NULL,
+    ma_nguoi_thuc_hien BIGINT UNSIGNED NULL DEFAULT NULL,
+    loai_bien_dong VARCHAR(30) COLLATE utf8mb4_0900_as_cs NOT NULL,
+    so_luong_thay_doi INT NOT NULL,
+    so_luong_truoc INT NOT NULL,
+    so_luong_sau INT NOT NULL,
+    ghi_chu TEXT NULL,
+    ngay_tao TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (ma_lich_su_ton_kho),
+    UNIQUE KEY uq_lich_su_ton_kho_cap_1 (ma_don_hang, ma_bien_the, loai_bien_dong),
+    KEY idx_lich_su_ton_kho_1 (ma_bien_the, ngay_tao, ma_lich_su_ton_kho),
+    CONSTRAINT fk_lich_su_ton_kho_1 FOREIGN KEY (ma_bien_the)
+        REFERENCES bien_the_san_pham (ma_bien_the)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT fk_lich_su_ton_kho_2 FOREIGN KEY (ma_don_hang)
+        REFERENCES don_hang (ma_don_hang),
+    CONSTRAINT fk_lich_su_ton_kho_3 FOREIGN KEY (ma_nguoi_thuc_hien)
+        REFERENCES nguoi_dung (ma_nguoi_dung)
+        ON DELETE SET NULL ON UPDATE RESTRICT,
+    CONSTRAINT ck_lich_su_ton_kho_loai
+        CHECK (loai_bien_dong IN ('nhap_hang', 'giu_hang', 'tra_hang', 'dieu_chinh')),
+    CONSTRAINT ck_lich_su_ton_kho_so_luong
+        CHECK (so_luong_truoc >= 0 AND so_luong_sau >= 0
+        AND so_luong_thay_doi <> 0
+        AND so_luong_sau = so_luong_truoc + so_luong_thay_doi),
+    CONSTRAINT ck_lich_su_ton_kho_nghiep_vu
+        CHECK ((loai_bien_dong = 'giu_hang' AND ma_don_hang IS NOT NULL AND so_luong_thay_doi < 0)
+        OR (loai_bien_dong = 'tra_hang' AND ma_don_hang IS NOT NULL AND so_luong_thay_doi > 0)
+        OR (loai_bien_dong = 'nhap_hang' AND ma_don_hang IS NULL AND so_luong_thay_doi > 0)
+        OR (loai_bien_dong = 'dieu_chinh' AND ma_don_hang IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Kết thúc: 21 bảng, 27 ràng buộc FOREIGN KEY.
+-- Các điều kiện liên bảng (tổng chi tiết đơn, trạng thái đơn,
+-- quyền đánh giá, giữ/trả tồn, chống xử lý Webhook trùng, v.v.)
+-- cần được triển khai bằng transaction ở tầng nghiệp vụ.
