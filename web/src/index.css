@@ -1,0 +1,60 @@
+* { box-sizing: border-box; }
+
+:root {
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  color: #121519;
+  background: #fff;
+  --accent: #eb3f1c;
+  --line: #e3e5e7;
+  --muted: #585f68;
+  -webkit-font-smoothing: antialiased;
+}
+
+body, h1, h2, p { margin: 0; }
+button, input { color: inherit; font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { background: none; border: 0; cursor: pointer; padding: 0; }
+button:disabled { cursor: wait; opacity: .6; }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 3px solid #175cca; outline-offset: 3px; }
+svg { flex-shrink: 0; stroke-width: 1.85; }
+h2 { font-size: clamp(26px, 2.3vw, 38px); letter-spacing: -.045em; }
+.container { width: min(88%, 1500px); margin-inline: auto; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+
+.primary, .icon-button, footer a, .status-page a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.primary {
+  color: white;
+  background: var(--accent);
+  border-radius: 7px;
+  padding: 0 24px;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background .18s;
+}
+
+.primary:hover { background: #c82f10; }
+.icon-button { position: relative; width: 40px; height: 40px; border-radius: 50%; }
+.icon-button:hover { color: var(--accent); }
+.status-page { width: min(88%, 540px); margin: 16vh auto; display: grid; justify-items: start; gap: 22px; }
+.status-page a { margin-bottom: 24px; }
+.status-page code { white-space: normal; overflow-wrap: anywhere; }
+.status-page p { line-height: 1.6; }
+
+body:has(dialog[open]) { overflow: hidden; }
+dialog { color: inherit; width: min(92%, 500px); border: none; border-radius: 18px; padding: 0; }
+dialog::backdrop { background: rgb(13 20 27 / 46%); }
+.modal-body { padding: clamp(20px, 4vw, 32px); }
+.modal-body h2 { font-size: 23px; }
+.modal-body .row:first-child { margin-bottom: 20px; }
+.modal-body .icon-button { flex-shrink: 0; margin-right: -8px; }
+.modal-body p { color: var(--muted); line-height: 1.7; font-size: 15px; }
+.modal-body input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 16px; }
