@@ -8,9 +8,9 @@ Khách tìm xe theo nhu cầu, chọn đúng màu, cỡ khung và bánh, đặt 
 
 ## Bắt đầu trong 10 phút
 
-**Dựng MySQL** theo [hướng dẫn ở mục 2](https://github.com/ThoKhang/CNM-be/blob/main/docs/05-cong-nghe.md). Dùng hai tệp trong `CNM-be/database/mysql` cho DB trống. Tệp SQL gốc trong `CNM` có lệnh xóa bảng. React chỉ kết nối tới API Laravel.
+**[Chạy giao diện React](../web/README.md)** trong `CNM/web`. Dự án Vite đã được tạo sẵn. Trang mẫu chạy độc lập. Để thử kết nối Laravel và MySQL, làm theo `CNM-be/README.md`. Docker nạp SQL khi tạo volume mới. Không chạy tệp SQL ở gốc `CNM` vì tệp có lệnh xóa bảng.
 
-1. Đọc mô tả và đánh giá. Hai repo ban đầu chưa có ứng dụng chạy được.
+1. Đọc mô tả và đánh giá. Trang `/kiem-tra` dùng API thật, danh sách xe và giỏ hàng hiện dùng dữ liệu mẫu.
 2. Mở lịch và hai phiếu mang tên mình. Chốt với người phối hợp trường dữ liệu, lỗi và ngày bàn giao. Tạo nhánh theo mẫu trong phiếu.
 3. Khi hoàn thành một đầu việc, cập nhật phiếu ở **đúng repo**, gắn PR và bằng chứng kiểm thử. Người duyệt đối chiếu bảng kiểm chung trước khi đánh dấu đạt.
 
