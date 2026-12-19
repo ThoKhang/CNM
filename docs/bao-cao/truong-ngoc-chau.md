@@ -1,0 +1,110 @@
+# FE-NC · Trương Ngọc Châu
+
+**Hồ sơ, địa chỉ, đánh giá, lịch sử thư và tổng hợp hình cho PDF**  
+Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2026
+
+[Mục lục repo](../README.md) · [Phiếu BE của Trương Ngọc Châu](https://github.com/ThoKhang/CNM-be/blob/main/docs/bao-cao/truong-ngoc-chau.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/main/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/main/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/main/docs/08-hop-dong-api.md)
+
+| Trường theo dõi | Ghi nhận |
+| --- | --- |
+| Trạng thái | Chưa có báo cáo thực hiện |
+| Người duyệt đề xuất | Phạm Minh Huy (MH) |
+| Tên dùng trên nhánh | `ngocchau` |
+| Nhánh FE mẫu | `featurefe/ngocchau-diachi` |
+| Commit và tiêu đề PR mẫu | `featurefe/ngocchau-diachi: Chọn địa chỉ vừa thêm khi đặt hàng` |
+| Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
+| Giờ có thể làm ở FE và điều đang chờ | Chưa cập nhật |
+| Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+## Kết quả chịu trách nhiệm tại CNM
+
+Hồ sơ, địa chỉ, đánh giá theo dòng mua và bộ lọc nhật ký mail, hiển thị kết quả từng lần gửi do MH điều phối.
+
+**Điều kiện nghiệm thu chung** — Địa chỉ mặc định duy nhất, chỉ chủ dòng đã giao được đánh giá. Đối chiếu đủ tám mẫu trong Mailtrap.
+
+### Nhánh và commit của Trương Ngọc Châu trên CNM
+
+Dùng `featurefe/ngocchau-<chucnang>`. Giữ phần `featurefe/ngocchau-` khi đổi việc. Viết liền tên chức năng bằng chữ thường không dấu, ví dụ `hoso`, `danhgia`, `email`.
+
+Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/main/docs/09-quy-uoc-git.md).
+
+Xem trước mẫu tại gốc repo bằng lệnh sau.
+
+```powershell
+node tools/nhom-git.mjs mau ngocchau diachi "Chọn địa chỉ vừa thêm khi đặt hàng"
+```
+
+## Đầu vào và người cần phối hợp
+
+MH cung cấp /me cùng component liên kết, đổi mật khẩu. CH nhúng địa chỉ mới và nút đánh giá trong đơn đã giao. DH nhúng nhận xét tại chi tiết. Thu ảnh có chú thích của cả nhóm.
+
+## Việc phải giao tại FE
+
+Hạn tháng 12 thuộc năm 2026, tháng 01 thuộc năm 2027. Đánh dấu sau khi có minh chứng trong phần báo cáo bên dưới.
+
+- [ ] **FE-NC-1 · 21–23/12** — Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
+- [ ] **FE-NC-2 · 24–26/12** — Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
+- [ ] **FE-NC-3 · 27–28/12** — Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
+- [ ] **FE-NC-4 · 29–30/12** — Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
+- [ ] **FE-NC-5 · 31/12–02/01** — Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
+
+- [ ] **FE-NC-6 · 25–29/12** — Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
+
+## Trách nhiệm đối chiếu với Word
+
+Các mã dưới đây là trách nhiệm tổng thể của Trương Ngọc Châu qua cả hai repo. Ghi cách thấy kết quả trên giao diện. Với tác vụ chỉ có BE, ghi tác động hoặc lý do không có thay đổi FE và dẫn PR BE.
+
+| Nhóm | Dòng nhận chính | Hạn kiểm chung |
+| --- | --- | --- |
+| K02 · Quản lý tài khoản cá nhân | K02-01, K02-02, K02-03 | 26/12 |
+| K03 · Quản lý địa chỉ giao hàng | Toàn bộ 5 dòng | 23/12 |
+| K06 · Chi tiết sản phẩm | K06-12 | 28/12 |
+| K08 · Đặt hàng (Checkout) | K08-03 | 26/12 |
+| K11 · Đánh giá sản phẩm | Toàn bộ 6 dòng | 30/12 |
+| A01 · Xác thực quản trị viên | A01-04 | 24/12 |
+| A12 · Quản lý đánh giá | Toàn bộ 6 dòng | 30/12 |
+| A14 · Quản lý email | Toàn bộ 5 dòng | 29/12 |
+| H01 · Gửi email qua Mailtrap | H01-01, H01-02, H01-03, H01-04, H01-05, H01-06, H01-07, H01-08, H01-09 | 02/01 |
+
+## Tình huống phải tự kiểm
+
+- [ ] **FE-NC-T1** — Đặt mặc định địa chỉ thứ hai và mở lại checkout được đúng lựa chọn.
+- [ ] **FE-NC-T2** — Đơn chưa giao chưa hiện nút đánh giá, đơn đã giao có hai dòng đánh giá độc lập.
+- [ ] **FE-NC-T3** — Lọc mail thất bại và đánh giá theo sao cho đúng kết quả. Không lộ token trong chi tiết hoặc ảnh.
+
+- [ ] **FE-NC-T4** — Lọc lịch sử cùng mã sự kiện sau một lần thất bại rồi thành công, chỉ thấy thông báo đã ẩn dữ liệu nhạy cảm.
+
+**Bằng chứng cần có** — Ảnh hồ sơ và địa chỉ đã che dữ liệu, clip đánh giá từng dòng, trang lọc thư và chỉ mục các hình dùng cho PDF.
+
+**Phần đưa vào báo cáo chung** — Viết phần hồ sơ, đánh giá và email. Biên tập mục lục, thống nhất hình minh họa, kiểm ERD, phiên bản, liên kết và xuất PDF đã kiểm tra cùng TK. Tổng hợp bản đầu từ cả nhóm ngày 31/12, bổ sung kết quả thực trước 05/01. Phần viết chung giữa hai phiếu chỉ cần gửi một lần.
+
+## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
+
+Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dòng Word tương ứng. Mỗi lần giao thêm một dòng mới, giữ lại lịch sử cũ. Nếu bị chặn, ghi việc đang chờ, người hỗ trợ và thời điểm kiểm tra lại. Không đưa khóa dịch vụ, dữ liệu riêng hay thông tin thẻ vào minh chứng.
+
+| Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | — | — | — | — | — | — |
+
+### Nhật ký kiểm thử trên FE
+
+Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ liệu thật trong môi trường thử nghiệm sau khi ghép hai repo. Ghi “mô phỏng” nếu còn dùng mock.
+
+| Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| FE-NC-T1 | — | — | — | Chưa chạy | — |
+| FE-NC-T2 | — | — | — | Chưa chạy | — |
+| FE-NC-T3 | — | — | — | Chưa chạy | — |
+| FE-NC-T4 | — | — | — | Chưa chạy | — |
+
+### Chốt bàn giao
+
+- [ ] Đã đính kèm kết quả lint, build, test giao diện và ảnh trên màn hình nhỏ lẫn desktop.
+- [ ] Đã nêu cách chạy lại, lỗi còn tồn tại và phần ngoài phạm vi.
+- [ ] Đã liên kết PR của cả hai repo và cập nhật dòng phụ trách trong bảng kiểm chung sau khi được duyệt.
+- [ ] Đã gửi phần PDF, chuẩn bị demo và xác nhận không còn dữ liệu nhạy cảm trong bằng chứng.
+
+| Người xác nhận | Ngày | Phiên bản đã kiểm | Nhận xét, yêu cầu sửa hoặc kết luận |
+| --- | --- | --- | --- |
+| Trương Ngọc Châu | — | — | Chưa tự xác nhận |
+| Phạm Minh Huy | — | — | Chưa duyệt |
