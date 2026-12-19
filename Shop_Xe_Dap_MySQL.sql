@@ -7,13 +7,13 @@
 -- không phải ghi chú bỏ qua: MySQL 8.0/8.4 sẽ tạo các cột JSON
 -- và cột tự sinh đầy đủ. Cách viết này hạn chế cảnh báo của
 -- trình kiểm tra cú pháp đang đặt phiên bản MySQL cũ.
--- Chọn schema của đồ án trong MySQL Workbench trước khi chạy.
--- Ví dụ: USE shop_xe_dap;  (bỏ dấu chú thích nếu schema đã tồn tại)
+-- Tệp này tự chọn shop_xe_dap ở dòng USE, kể cả khi Workbench đang mở schema khác.
+-- Dựng DB trống không xóa bảng bằng các tệp trong CNM-be/database/mysql.
 --
 -- CẢNH BÁO: DROP TABLE sẽ xóa toàn bộ dữ liệu trong 21 bảng.
 -- Chỉ chạy trên schema dành cho đồ án, sau khi sao lưu nếu cần.
--- Script chỉ xóa và tạo bảng, không tạo database, chèn dữ liệu,
--- tạo view, trigger, stored procedure hay chạy nghiệp vụ.
+-- Script tạo database nếu chưa có, chọn shop_xe_dap rồi tạo lại các bảng.
+-- Không chèn dữ liệu, tạo view, trigger, stored procedure hay chạy nghiệp vụ.
 -- =============================================================
 
 CREATE DATABASE IF NOT EXISTS shop_xe_dap
