@@ -1,7 +1,23 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Apply the storefront preference before the first paint, even while React is loading.
+      try {
+        if (!/^\/admin(?:\/|$)/i.test(location.pathname) && localStorage.getItem('velo7-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch {
+        // Storage may be blocked. Keep the light default.
+      }
+    </script>
+    <style>
+      :root[data-theme='dark'] {
+        background-color: #080f1d;
+        color-scheme: dark;
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VELO7 | Xe đạp thể thao</title>

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Logo, SearchBox, Empty } from '../../components/UI'
 import { Modal } from '../../components/Modal'
+import { ThemeToggle } from '../../components/Theme'
 import { useDemo } from '../../demo'
 import { categories, formatPrice, filterBikes, type Bike, type Variant } from './sample'
 
@@ -100,6 +101,7 @@ export function Header() {
         <Logo />
         <nav>{navigation}</nav>
         <div className="actions">
+          <ThemeToggle />
           <button className="icon-button" aria-label="Tìm kiếm" onClick={() => open('Tìm xe đạp')}>
             <Search />
           </button>
