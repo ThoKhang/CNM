@@ -31,6 +31,15 @@
   flex-direction: column;
   gap: 44px;
 }
+.auth-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-nav .theme-toggle {
+  position: absolute;
+  right: 0;
+}
 .auth form {
   max-width: 466px;
   width: 100%;

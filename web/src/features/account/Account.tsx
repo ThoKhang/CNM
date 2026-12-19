@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Logo, Field, Crumb, Status, Empty } from '../../components/UI'
 import { Modal } from '../../components/Modal'
+import { ThemeToggle } from '../../components/Theme'
 import { useDemo, type Address, addressLine } from '../../demo'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
@@ -133,9 +134,12 @@ export function Auth() {
         </div>
       </section>
       <div>
-        <Link className="muted" to="/">
-          ←　Về cửa hàng
-        </Link>
+        <div className="auth-nav">
+          <Link className="muted" to="/">
+            ←　Về cửa hàng
+          </Link>
+          {!admin && <ThemeToggle />}
+        </div>
         <form
           className="stack"
           autoComplete="off"

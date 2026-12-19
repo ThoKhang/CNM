@@ -8,6 +8,9 @@ import '@fontsource/be-vietnam-pro/600.css'
 import '@fontsource/be-vietnam-pro/700.css'
 import './index.css'
 import App from './App.tsx'
+import { ThemeProvider } from './components/Theme'
+import './theme.css'
+import './components/storeMotion.css'
 
 const queryClient = new QueryClient()
 
@@ -15,7 +18,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

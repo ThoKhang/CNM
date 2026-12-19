@@ -1,0 +1,21 @@
+.store-pointer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--brand-highlight, var(--accent));
+}
+
+/* Outline each strand separately so adjacent strands stay distinct. */
+.store-pointer .wire-edge {
+  stroke: color-mix(in srgb, var(--wire) 54%, var(--label));
+  stroke-width: calc(var(--thickness) + 1.8px);
+}
+
+.store-pointer .wire-core {
+  stroke: var(--wire);
+  stroke-width: var(--thickness);
+}
