@@ -76,3 +76,10 @@ npm.cmd run build
 ```
 
 Các bài kiểm thử kiểm tra tìm kiếm, lọc theo cấu hình, sắp xếp, tồn kho và tính tiền giỏ hàng mẫu. Bản build nằm trong `dist`. Khi thay đổi thư viện, đưa cả `package.json` và `package-lock.json` vào Git. Xem [phiếu công việc từng người](../docs/README.md) để đặt tên nhánh và cập nhật báo cáo.
+
+## 5. Thêm một route
+
+1. Tạo component trang trong `src/features/<chuc-nang>`, rồi import component vào tệp định tuyến.
+2. Với trang cửa hàng, thêm route trong nhóm `ShopLayout` ở `src/App.tsx`, ví dụ `<Route path="/huong-dan" element={<Guide />} />`. Với trang quản trị, thêm route trong nhóm `AdminLayout` ở `src/features/admin/Admin.tsx`, ví dụ `<Route path="bao-cao" element={<Report />} />` để có địa chỉ `/admin/bao-cao`.
+3. Dùng `Link` hoặc `NavLink` từ `react-router` để dẫn tới trang. Nếu cần mục trong menu quản trị, cập nhật `src/features/admin/Layout.tsx`.
+4. Khi trang tải dữ liệu, hiển thị trạng thái đang tải, lỗi có cách thử lại và trạng thái không có dữ liệu. Trang `/kiem-tra` có ví dụ gọi API và thử lại. Mở đường dẫn mới trực tiếp và tải lại trang để kiểm tra trước khi gửi mã.
