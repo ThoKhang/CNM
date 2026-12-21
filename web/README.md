@@ -67,6 +67,22 @@ Với cổng mặc định, frontend tự dùng `http://localhost:8080`. Để �
 
 Thêm chức năng mới trong `src/features/<chuc-nang>`. Khi API sản phẩm sẵn sàng, đối chiếu `CNM-be/docs/08-hop-dong-api.md` trước khi thay dữ liệu mẫu bằng phản hồi từ Laravel. Ảnh sản phẩm và ảnh bìa nằm trong [public/images](public/images/). Ảnh phần tư vấn trên trang chủ nằm ở [alpine.webp](src/assets/alpine.webp).
 
+### Thanh toán Stripe (DQ)
+
+Mã nằm trong [src/features/payment](src/features/payment). Mở [http://localhost:5173/thanh-toan/stripe](http://localhost:5173/thanh-toan/stripe).
+
+| Đường dẫn | Màn hình |
+| --- | --- |
+| `/thanh-toan/stripe` | Nhập mã đơn. Khi chạy mô phỏng có danh sách đơn mẫu và nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
+| `/orders/:ma/payment` | Trạng thái đơn, hạn giữ hàng, nút mở Stripe Checkout, lịch sử từng lần trả và hoàn |
+| `/orders/:ma/payment-result` | `success_url` và `cancel_url` của Stripe. Chỉ đọc trạng thái từ BE, polling có giới hạn |
+| `/admin/payments`, `/admin/payments/:id` | Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
+| `/admin/webhooks` | Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
+
+`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `mock` (mặc định) mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. `api` gọi Laravel thật, cần đăng nhập bằng cookie Sanctum (phần của MH) và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
+
+Thêm chức năng mới trong `src/features/<chuc-nang>`. Khi API sản phẩm sẵn sàng, đối chiếu `CNM-be/docs/08-hop-dong-api.md` trước khi thay dữ liệu mẫu bằng phản hồi từ Laravel. Tệp `alpine.webp` và `bicycles.webp` trong `src/assets` là ảnh minh họa được tạo cho bản mẫu. Ảnh thứ hai gồm bốn xe xếp thành hai hàng, hai cột.
+
 ## 4. Kiểm tra trước khi gửi mã
 
 ```powershell
