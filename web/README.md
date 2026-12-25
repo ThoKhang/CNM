@@ -21,7 +21,7 @@ Mở [http://localhost:5173](http://localhost:5173/). Lưu tệp trong `src` đ�
 
 ### Xem giao diện VELO7
 
-Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 21 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Chỉ cần chạy Vite để xem các trang này.
+Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 21 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Trang chi tiết và sản phẩm liên quan đọc dữ liệu từ Laravel. Xem mục 2 để nạp xe mẫu.
 
 | Muốn thử | Bắt đầu tại |
 | --- | --- |
@@ -33,19 +33,30 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
-Các trang dùng dữ liệu mẫu. Dùng thông tin điền sẵn khi thử biểu mẫu. Giỏ hàng, đơn hàng và tin nhắn được giữ trong bộ nhớ React khi chuyển trang trong cùng tab. Tải lại trang để trở về dữ liệu ban đầu. Một số nút lưu trong khu vực quản trị chỉ hiện thông báo mô phỏng. Đăng nhập, Stripe, gửi email và trợ lý tư vấn đều là bản minh họa, chưa kết nối dịch vụ thật.
+Giỏ hàng, đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Đăng nhập trên giao diện mẫu chưa tạo phiên Sanctum. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
 
 ## 2. Thử kết nối backend
 
 Trang chủ hoạt động độc lập. Khi cần thử API, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`.
 
-- Nếu chưa cài backend, làm theo mục 1 của `CNM-be/README.md` để tạo `.env` riêng và dựng container.
+- Nếu chưa cài backend, làm theo mục 1 và 2 của `CNM-be/README.md` để tạo `.env` riêng và dựng container development.
 - Nếu đã chạy thành công và vừa dừng bằng `docker compose stop`, dùng `docker compose start`. Nếu đã gỡ container bằng `docker compose down`, dùng `docker compose up -d`.
 - Chạy `docker compose ps` và chờ `api` cùng `db` báo `healthy`.
 
 Mở [http://localhost:5173/kiem-tra](http://localhost:5173/kiem-tra). React gọi [GET /api/v1/health](http://localhost:8080/api/v1/health). Khi Laravel trả `{"status":"ok"}`, trang báo đã kết nối Laravel và MySQL. Nếu nhận `503`, kiểm tra `docker compose logs --tail=50 api db` ở backend. Nếu API mở riêng được nhưng React báo lỗi, kiểm tra hai địa chỉ đều dùng `localhost` và cổng frontend là `5173`.
 
 Với cổng mặc định, frontend tự dùng `http://localhost:8080`. Để đổi địa chỉ backend, sao chép [.env.example](.env.example) thành `.env.local`, sửa `VITE_API_ORIGIN` và khởi động lại Vite. Chỉ điền địa chỉ gốc, không thêm `/api/v1`. Các biến `VITE_` hiển thị được trên trình duyệt. Giữ mật khẩu MySQL, khóa Laravel và khóa dịch vụ ở backend.
+
+### Dữ liệu cho trang chi tiết sản phẩm
+
+Kiểm tra [API xe mẫu](http://localhost:8080/api/v1/products/xe-mau-di-hoc-01). Nếu health trả 200 nhưng xe mẫu trả 404, kiểm tra đúng nhánh BE và dữ liệu. Để nạp xe trên MySQL phát triển của nhóm, chạy trong `CNM-be` với Docker development đang hoạt động.
+
+```powershell
+docker compose exec api php artisan db:seed --class=CatalogTaxonomySeeder
+docker compose exec api php artisan db:seed --class=ProductDemoSeeder
+```
+
+Chỉ nạp trên DB phát triển dành cho dữ liệu mẫu. Nếu seeder báo xung đột, kiểm tra bản ghi được báo và giữ nguyên dữ liệu đang có. Mở [Đi Học 01](http://localhost:5173/san-pham/xe-mau-di-hoc-01) để kiểm tra khung M còn hàng và khung L hết hàng.
 
 ## 3. Bắt đầu sửa mã
 
@@ -54,6 +65,7 @@ Với cổng mặc định, frontend tự dùng `http://localhost:8080`. Để �
 | Khởi tạo React, Router, TanStack Query | [src/main.tsx](src/main.tsx) |
 | Thêm đường dẫn trang | [src/App.tsx](src/App.tsx) |
 | Sửa trang chủ và bộ lọc | [Storefront.tsx](src/features/catalog/Storefront.tsx) và [catalog.css](src/features/catalog/catalog.css) |
+| Sửa trang chi tiết xe và cách chọn SKU | [Product.tsx](src/features/catalog/Product.tsx) và [productSelection.ts](src/features/catalog/productSelection.ts) |
 | Sửa đầu trang, tìm kiếm, thẻ sản phẩm và chân trang | [ShopPanels.tsx](src/features/catalog/ShopPanels.tsx) |
 | Đối chiếu mã Figma với đường dẫn | [ScreenIndex.tsx](src/ScreenIndex.tsx) |
 | Xem dữ liệu xe và trạng thái dùng chung | [sample.ts](src/features/catalog/sample.ts) và [demo.ts](src/demo.ts) |
@@ -80,8 +92,6 @@ Mã nằm trong [src/features/payment](src/features/payment). Mở [http://local
 | `/admin/webhooks` | Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
 
 `VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `mock` (mặc định) mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. `api` gọi Laravel thật, cần đăng nhập bằng cookie Sanctum (phần của MH) và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
-
-Thêm chức năng mới trong `src/features/<chuc-nang>`. Khi API sản phẩm sẵn sàng, đối chiếu `CNM-be/docs/08-hop-dong-api.md` trước khi thay dữ liệu mẫu bằng phản hồi từ Laravel. Tệp `alpine.webp` và `bicycles.webp` trong `src/assets` là ảnh minh họa được tạo cho bản mẫu. Ảnh thứ hai gồm bốn xe xếp thành hai hàng, hai cột.
 
 ## 4. Kiểm tra trước khi gửi mã
 
