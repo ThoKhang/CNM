@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chưa có báo cáo thực hiện |
+| Trạng thái | FE-DH-1 đã tự kiểm, chờ CH duyệt |
 | Người duyệt đề xuất | Trần Công Huy (CH) |
 | Tên dùng trên nhánh | `duchuy` |
 | Nhánh FE mẫu | `featurefe/duchuy-sanpham` |
@@ -42,7 +42,7 @@ NH giao phân loại và router. CH cung cấp hai nút thêm giỏ, mua ngay. N
 
 Hạn tháng 12 thuộc năm 2026, tháng 01 thuộc năm 2027. Đánh dấu sau khi có minh chứng trong phần báo cáo bên dưới.
 
-- [ ] **FE-DH-1 · 21–23/12** — Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
+- [x] **FE-DH-1 · 21–23/12** — Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
 - [ ] **FE-DH-2 · 24–25/12** — Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
 - [ ] **FE-DH-3 · 26–28/12** — Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
 - [ ] **FE-DH-4 · 29/12** — Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
@@ -65,7 +65,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Đức Huy
 
 ## Tình huống phải tự kiểm
 
-- [ ] **FE-DH-T1** — Đổi 101 sang 102 đổi giá và tắt nút mua khi hết. Tổ hợp không có trong DB không được gửi.
+- [x] **FE-DH-T1** — Đổi 101 sang 102 đổi giá và tắt nút mua khi hết. Tổ hợp không có trong DB không được gửi.
 - [ ] **FE-DH-T2** — Đổi ảnh chính riêng một màu không thay ảnh chung của mẫu. Hiện lỗi ảnh không hợp lệ.
 - [ ] **FE-DH-T3** — Nhập và điều chỉnh có xác nhận. Số kho sau hủy chỉ tăng một lần.
 
@@ -81,7 +81,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — | — |
+| 25/12/2026 09:32 | FE-DH-1 · K06-01–11 và K06-13 | Chi tiết đọc API, gallery và chọn SKU | 81d3af7 + thay đổi DH cục bộ | b2c2a32 + thay đổi DH cục bộ | Chrome, xem dưới | Chờ ghép và duyệt, chưa tạo PR |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -89,10 +89,26 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| FE-DH-T1 | — | — | — | Chưa chạy | — |
+| FE-DH-T1 · 25/12 | Chrome, M → L, thử ID 999 | Đổi giá, khóa mua | 6.400.000đ còn 1 → 7.200.000đ hết, ID sai không có nút mua | Đạt tự kiểm | [M](dh/1280.jpg) · [L](dh/102.jpg) |
 | FE-DH-T2 | — | — | — | Chưa chạy | — |
 | FE-DH-T3 | — | — | — | Chưa chạy | — |
 | FE-DH-T4 | — | — | — | Chưa chạy | — |
+
+### FE-DH-1 · Kết quả tự kiểm
+
+Ghép `featurefe/duchuy-sanpham` với `featurebe/duchuy-sanpham` theo hai nền develop ở bảng. Trong `web`, `src/App.tsx` giữ route [chi tiết](http://localhost:5173/san-pham/xe-mau-di-hoc-01). Đã tách trang khỏi `src/features/catalog/Storefront.tsx` sang `Product.tsx`, bổ sung `productSelection.ts`, `catalog.css` và trường ID tùy chọn cho dòng giỏ trong `sample.ts`. Liên kết cũ từ danh sách, chatbot và màn demo đi qua `di-hoc-01` rồi chuyển sang slug API, giữ `?khung=L`.
+
+- K06-01–05 và K06-13 dùng Axios, TanStack Query và Laravel với MySQL 8.4.11 thật. Chrome ở [360](dh/360.jpg), [768](dh/768.jpg), [1280](dh/1280.jpg) không tràn ngang. Ảnh riêng xe3 của 101 đứng trước ảnh chung urban, 102 chỉ có ảnh chung. Enter mở phóng to, Escape đóng. Chuyển sang City S1 từ gợi ý, quay lại khi phản hồi chậm hủy yêu cầu cũ. Slug thiếu hiện 404. Riêng lỗi 503 được mô phỏng, thử lại tải thành công từ API thật.
+- K06-06–11 kiểm M/L trên trình duyệt, tăng số lượng City lên 2, khóa tăng khi chạm tồn, ẩn khung và bánh của [mũ V1](http://localhost:5173/san-pham/mu-v1). [Test lựa chọn](../../web/tests/product.test.mjs) dùng dữ liệu mô phỏng nhiều màu và cỡ bánh để kiểm tổ hợp không tồn tại, SKU ẩn và số lượng sai. Lint, build đạt, 10/10 test Node đạt.
+- Chạy BE theo phiếu BE-DH-1 tại localhost cổng 8080, sau đó trong `CNM/web` chạy `npm.cmd ci`, `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build`, `npm.cmd run dev`. Chạy [kịch bản Chrome](../../web/scripts/check-product.cjs) từ terminal PowerShell thứ hai trong cùng thư mục, có Chrome cài sẵn. Kịch bản ghi lại ảnh minh chứng.
+
+```powershell
+npm.cmd install --prefix "$env:TEMP\dh-browser" playwright-core
+$env:NODE_PATH="$env:TEMP\dh-browser\node_modules"
+node scripts/check-product.cjs
+```
+
+Chưa nghiệm thu K06-12, 14, 15. NC cần nối đánh giá vào Reviews. CH cần thay luồng demo của Purchase bằng giỏ và mua ngay thật. Đã thử thêm City số lượng 2 vào giỏ mô phỏng và kiểm URL mua ngay có ma_bien_the=101 và sl=1. Giỏ ban đầu đã chứa 1 chiếc 101 nên không cho thêm quá tồn. Chỉ bật mua thử nếu mã, giá và tồn khớp dữ liệu demo. NH cần nối danh sách thật, giữ slug và thống nhất lọc theo ID biến thể. Chưa thực hiện quản trị, kho, checkout hay thanh toán, chưa đánh dấu bảng kiểm chung.
 
 ### Chốt bàn giao
 
