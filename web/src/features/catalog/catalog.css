@@ -678,3 +678,25 @@ dialog:has(.zoom) {
     transition: none !important;
   }
 }
+
+.detail > *, .details > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.thumb, .config .actions {
+  flex-wrap: wrap;
+}
+.thumb button[aria-pressed="false"] {
+  border-color: var(--line);
+}
+.config .sku-options {
+  margin-top: 10px;
+  gap: 10px;
+}
+.zoom {
+  overflow: auto;
+}
+.zoom .bike-image {
+  min-width: 800px;
+  max-height: none;
+}
