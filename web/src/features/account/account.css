@@ -1,0 +1,174 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 48% 1fr;
+}
+.auth section {
+  padding: 55px 9% 100px;
+  display: flex;
+  justify-content: space-between;
+  flex-direction: column;
+  background-size: cover;
+  background-position: center;
+  color: white;
+}
+.auth .logo {
+  color: white;
+  filter: brightness(0) invert(1);
+}
+.auth section em,
+.auth h4 {
+  color: #b9dbff;
+}
+.auth h2 {
+  font-size: clamp(56px, 5.28vw, 90px);
+  line-height: 1.04;
+  margin-top: 42px;
+}
+.auth > div {
+  padding: 48px 12%;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+.auth form {
+  max-width: 466px;
+  width: 100%;
+  margin: auto;
+}
+.auth form > small {
+  text-align: center;
+  font-size: 12px;
+}
+.auth form > p {
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+.auth .pair {
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.auth .primary {
+  min-height: 52px;
+}
+.password {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.password input[type] {
+  width: 100%;
+  padding-right: 48px;
+}
+.password button {
+  position: absolute;
+  right: 6px;
+  color: var(--muted);
+}
+.end,
+.forgot {
+  align-self: flex-end;
+}
+.upload {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: 274px minmax(0, 1fr);
+  align-items: start;
+  gap: 38px;
+  margin-top: 42px;
+}
+.account-grid aside {
+  padding: 24px 14px;
+}
+.account-grid aside > .actions {
+  padding: 0 10px;
+}
+.account-grid aside nav {
+  display: grid;
+  gap: 8px;
+}
+.account-grid nav a {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 17px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.account-grid nav a.active {
+  background: var(--ice);
+  color: var(--accent);
+}
+.account-grid h1 {
+  font-size: 39px;
+}
+.account-grid .products {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 960px) {
+  .account-grid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin-top: 18px;
+  }
+  .account-grid aside.panel {
+    padding: 6px 0;
+    border: 0;
+    display: block;
+  }
+  .account-grid aside nav {
+    display: flex;
+    overflow: auto;
+    gap: 3px;
+  }
+  .account-grid nav a {
+    flex-shrink: 0;
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .account-grid aside > .actions,
+  .account-grid aside hr {
+    display: none;
+  }
+  .account-grid h1 {
+    font-size: 34px;
+  }
+  .auth > div {
+    padding: 36px 8%;
+  }
+}
+@media (max-width: 700px) {
+  .auth {
+    display: block;
+  }
+  .auth section {
+    height: 175px;
+    padding: 20px;
+    background-position: center 36%;
+  }
+  .auth h2 {
+    font-size: 31px;
+    margin-top: 0;
+  }
+  .auth h4 {
+    display: none;
+  }
+  .auth > div {
+    padding: 24px;
+    gap: 26px;
+  }
+  .account-grid .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

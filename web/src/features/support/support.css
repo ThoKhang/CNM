@@ -1,0 +1,200 @@
+.chat-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, 26%) 1fr;
+  gap: 22px;
+}
+.chat-grid.container {
+  margin-block: 60px;
+}
+.chat-grid aside {
+  padding: 24px 18px;
+}
+.threads {
+  flex: 1;
+  max-height: 470px;
+  overflow: auto;
+}
+.threads button {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  gap: 12px;
+  padding: 20px 12px;
+  border-left: 3px solid transparent;
+}
+.threads button.active {
+  background: var(--ice);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.threads span,
+.threads strong,
+.preview-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.threads span,
+.chat-room small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-room {
+  padding: 26px 32px;
+  gap: 18px;
+}
+.messages {
+  overflow: auto;
+  height: clamp(350px, 46vh, 600px);
+}
+.bubble {
+  margin: 8px 0 24px;
+  max-width: 92%;
+  line-height: 1.75;
+  white-space: pre-line;
+  font-size: 16px;
+}
+.bubble.customer {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  width: fit-content;
+  border-radius: 8px;
+  padding: 16px 22px;
+}
+.chat-product {
+  margin: 22px 0;
+  background: var(--ice);
+  padding: 18px;
+  border-radius: 6px;
+  max-width: 720px;
+}
+.chat-product .bike-image {
+  width: 25%;
+  height: auto;
+}
+.chat-product .link {
+  display: flex;
+  margin-top: 14px;
+}
+.compose {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.compose input:not([type]) {
+  flex: 1;
+  width: 0;
+  min-height: 52px;
+}
+.compose .primary {
+  width: 50px;
+  padding: 0;
+  height: 50px;
+}
+.welcome {
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 26px;
+  text-align: center;
+}
+.mail-space {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: var(--ice);
+  gap: 56px;
+  padding: 48px 22px;
+  min-height: 100vh;
+}
+.letter {
+  border-top: 5px solid var(--accent);
+  background: white;
+  max-width: 600px;
+  width: 100%;
+  padding: 36px 40px;
+  display: grid;
+  gap: 28px;
+}
+.letter p {
+  font-size: 16px;
+  line-height: 1.7;
+}
+.letter .panel {
+  background: var(--ice);
+  border: 0;
+  gap: 10px;
+}
+.letter .primary {
+  height: 52px;
+  font-size: 16px;
+}
+@media (max-width: 960px) {
+  .chat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chat-grid.container {
+    margin-block: 18px;
+  }
+  .chat-grid aside.panel {
+    gap: 12px;
+  }
+  .threads {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+  }
+  .threads button {
+    flex: 0 0 220px;
+    padding: 9px;
+    gap: 5px;
+  }
+  .chat-room {
+    padding: 16px;
+  }
+  .bubble {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .chat-product {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 15px;
+    padding: 12px;
+  }
+  .chat-product .link {
+    margin-top: 6px;
+  }
+  .chat-product b {
+    grid-column: 2;
+  }
+  .chat-product .bike-image {
+    width: 76px;
+  }
+  .mail-space {
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    gap: 24px;
+  }
+  .mail-space nav {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .mail-space nav h3 {
+    display: none;
+  }
+  .letter {
+    padding: 22px 18px;
+    gap: 22px;
+  }
+  .letter h1 {
+    font-size: 33px;
+  }
+}

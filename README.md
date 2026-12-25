@@ -14,7 +14,7 @@ npm.cmd run dev
 
 Từ `CNM` vào `web` rồi chạy `npm.cmd run dev`. Nếu đã ở `CNM/web`, chạy luôn lệnh npm. Dừng bằng **Ctrl+C** trong cửa sổ đang chạy Vite.
 
-Mở [trang chủ](http://localhost:5173/) để thử giao diện. Khi backend đang chạy, mở [kiểm tra kết nối](http://localhost:5173/kiem-tra) để thử gọi API Laravel.
+Mở [trang chủ](http://localhost:5173/) hoặc [thư viện giao diện](http://localhost:5173/giao-dien) để tìm theo mã Figma. Các trang cửa hàng và [quản trị](http://localhost:5173/admin) chạy độc lập bằng dữ liệu mẫu. Khi backend đang chạy, mở [kiểm tra kết nối](http://localhost:5173/kiem-tra) để thử gọi API Laravel.
 
 [Cấu trúc mã nguồn và cách chạy cùng Docker](web/README.md) · [Tài liệu và phiếu công việc](docs/README.md)
 

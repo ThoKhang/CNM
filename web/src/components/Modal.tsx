@@ -8,7 +8,7 @@ export function Modal({ title, onClose, children }: Props) {
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    dialog.querySelector('input')?.focus()
+    dialog.querySelector<HTMLElement>('input, textarea, select')?.focus()
     return () => dialog.close()
   }, [])
 

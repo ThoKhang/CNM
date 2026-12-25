@@ -7,13 +7,13 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chưa có báo cáo thực hiện |
+| Trạng thái | Đang thực hiện · FE-DQ-1 đến FE-DQ-6 đã có mã và test trên dữ liệu mô phỏng, chưa ghép đăng nhập và đơn thật |
 | Người duyệt đề xuất | Trần Văn Thọ Khang (TK) |
 | Tên dùng trên nhánh | `duyquoc` |
 | Nhánh FE mẫu | `featurefe/duyquoc-thanhtoan` |
 | Commit và tiêu đề PR mẫu | `featurefe/duyquoc-thanhtoan: Hiển thị kết quả thanh toán Stripe` |
 | Giờ dự kiến | 17 giờ FE ở mức cơ sở, tổng hai repo 45–59 giờ |
-| Giờ có thể làm ở FE và điều đang chờ | Chưa cập nhật |
+| Giờ có thể làm ở FE và điều đang chờ | Chờ MH mở đăng nhập Sanctum và CH mở API đơn để chạy `VITE_PAYMENT_MODE=api` với dữ liệu thật, chờ khóa `sk_test_` để chụp Checkout VND |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 ## Kết quả chịu trách nhiệm tại CNM
@@ -79,7 +79,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — | — |
+| 21/12/2026 (UTC+7) | FE-DQ-1…FE-DQ-6 · K09, A11, H02 | Thêm `src/features/payment`: lớp API Laravel (CSRF Sanctum, khóa chống lặp, ánh xạ lỗi) và bản mô phỏng bám luật BE. Trang đơn, trang quay về Stripe, quản trị giao dịch, chi tiết đối soát và hoàn, bảng webhook. Sửa `App.tsx`, `Modal.tsx`, `.env.example`, `README.md`. Thêm `tests/payment.test.mjs` | Chưa commit | `462870f` (đối chiếu route và TrinhBay) | lint sạch, 24/24 test đạt, build đạt. Chạy trên mô phỏng | Chưa có ảnh màn hình và clip. Chưa chạy với Laravel thật (chờ đăng nhập, đơn) |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -87,10 +87,10 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| FE-DQ-T1 | — | — | — | Chưa chạy | — |
-| FE-DQ-T2 | — | — | — | Chưa chạy | — |
-| FE-DQ-T3 | — | — | — | Chưa chạy | — |
-| FE-DQ-T4 | — | — | — | Chưa chạy | — |
+| FE-DQ-T1 · 21/12 | Đơn 0001 chưa trả. Mở `payment-result?session_id=…` trực tiếp | Báo chưa hoặc đang chờ thanh toán | `unpaid`, sau khi tạo phiên là `open`, không hiện thành công | Đạt (mô phỏng, `npm.cmd test`) | `tests/payment.test.mjs` |
+| FE-DQ-T2 · 21/12 | Trả đơn 0001, tạo phiên bản mới cùng storage (đóng tab), gửi tạo phiên lần nữa | Đã thanh toán, nút trả ẩn, BE chặn | `paid`, `canPay = false`, 409 `SAI_TRANG_THAI` | Đạt (mô phỏng, `npm.cmd test`) | `tests/payment.test.mjs` |
+| FE-DQ-T3 · 21/12 | Gửi hai yêu cầu hoàn cùng khóa cùng lúc cho đơn 0002 | Một yêu cầu, chỉ báo hoàn khi Stripe xác nhận | Một `ma_yeu_cau_hoan`, `202` rồi `thanh_cong` sau sự kiện, trạng thái lần thu đổi sau đó | Đạt (mô phỏng, `npm.cmd test`) | `tests/payment.test.mjs` |
+| FE-DQ-T4 · 21/12 | Hai phiên bản cùng storage. Tab A hoàn, tab B đọc lại rồi cố hoàn với khóa khác | Tab B bị khóa nút, có lịch sử, không có yêu cầu thứ hai | `canRefund` trả lý do, 409 `DA_CO_YEU_CAU_HOAN`, vẫn một dòng hoàn | Đạt (mô phỏng, `npm.cmd test`) | `tests/payment.test.mjs` |
 
 ### Chốt bàn giao
 

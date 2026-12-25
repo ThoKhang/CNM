@@ -19,7 +19,21 @@ npm.cmd run dev
 
 Mở [http://localhost:5173](http://localhost:5173/). Lưu tệp trong `src` để xem thay đổi. Bấm **Ctrl+C** trong terminal đang chạy để dừng. Nếu cổng 5173 đang được dùng, kiểm tra xem trang đã chạy chưa. Vite giữ cố định cổng này để khớp với CORS của Laravel.
 
-Trang chủ dùng **VELO7** làm tên tạm. Bốn mẫu xe, giá và ảnh minh họa phục vụ việc thử giao diện. Có thể tìm không dấu, lọc theo loại xe, xem chi tiết, bấm trái tim và đổi số lượng trong giỏ. Bộ lọc nằm trên URL. Danh sách yêu thích và giỏ hàng chỉ nằm trong bộ nhớ React, sẽ mất khi tải lại trang hoặc rời trang chủ. Chưa tạo đơn hay thanh toán.
+### Xem giao diện VELO7
+
+Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 21 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Chỉ cần chạy Vite để xem các trang này.
+
+| Muốn thử | Bắt đầu tại |
+| --- | --- |
+| Chọn xe, tìm kiếm, lọc và lưu yêu thích | [Trang chủ](http://localhost:5173/) hoặc [Danh sách xe](http://localhost:5173/xe-dap) |
+| Đổi giữa khung M còn hàng và khung L hết hàng | [Đi Học 01](http://localhost:5173/san-pham/di-hoc-01) |
+| Chọn sản phẩm, đặt hàng, kiểm tra kết quả và hủy đơn | [Giỏ hàng](http://localhost:5173/gio-hang) |
+| Thử luồng đăng ký và xem mẫu thư xác thực | [Tạo tài khoản](http://localhost:5173/dang-ky) và [Mẫu email](http://localhost:5173/email/xac-thuc) |
+| Xem hồ sơ, địa chỉ, đơn hàng và đánh giá | [Tài khoản](http://localhost:5173/tai-khoan) |
+| Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
+| Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
+
+Các trang dùng dữ liệu mẫu. Dùng thông tin điền sẵn khi thử biểu mẫu. Giỏ hàng, đơn hàng và tin nhắn được giữ trong bộ nhớ React khi chuyển trang trong cùng tab. Tải lại trang để trở về dữ liệu ban đầu. Một số nút lưu trong khu vực quản trị chỉ hiện thông báo mô phỏng. Đăng nhập, Stripe, gửi email và trợ lý tư vấn đều là bản minh họa, chưa kết nối dịch vụ thật.
 
 ## 2. Thử kết nối backend
 
@@ -40,10 +54,32 @@ Với cổng mặc định, frontend tự dùng `http://localhost:8080`. Để �
 | Khởi tạo React, Router, TanStack Query | [src/main.tsx](src/main.tsx) |
 | Thêm đường dẫn trang | [src/App.tsx](src/App.tsx) |
 | Sửa trang chủ và bộ lọc | [Storefront.tsx](src/features/catalog/Storefront.tsx) và [catalog.css](src/features/catalog/catalog.css) |
-| Sửa tìm kiếm và giỏ hàng mẫu | [ShopPanels.tsx](src/features/catalog/ShopPanels.tsx) |
-| Xem dữ liệu xe mẫu | [sample.ts](src/features/catalog/sample.ts) |
+| Sửa đầu trang, tìm kiếm, thẻ sản phẩm và chân trang | [ShopPanels.tsx](src/features/catalog/ShopPanels.tsx) |
+| Đối chiếu mã Figma với đường dẫn | [ScreenIndex.tsx](src/ScreenIndex.tsx) |
+| Xem dữ liệu xe và trạng thái dùng chung | [sample.ts](src/features/catalog/sample.ts) và [demo.ts](src/demo.ts) |
+| Sửa đăng nhập, hồ sơ và địa chỉ | [account](src/features/account/) |
+| Sửa giỏ hàng, thanh toán, đơn và đánh giá | [orders](src/features/orders/) |
+| Sửa trò chuyện và mẫu email | [support](src/features/support/) |
+| Sửa trang quản trị và bảng dữ liệu | [admin](src/features/admin/) |
+| Sửa màu, phông chữ và thành phần dùng chung | [index.css](src/index.css) và [UI.tsx](src/components/UI.tsx) |
 | Tái sử dụng hộp thoại | [Modal.tsx](src/components/Modal.tsx) |
 | Gọi API và xem ví dụ xử lý lỗi | [http.ts](src/lib/http.ts) và [HealthPage.tsx](src/features/health/HealthPage.tsx) |
+
+Thêm chức năng mới trong `src/features/<chuc-nang>`. Khi API sản phẩm sẵn sàng, đối chiếu `CNM-be/docs/08-hop-dong-api.md` trước khi thay dữ liệu mẫu bằng phản hồi từ Laravel. Ảnh sản phẩm và ảnh bìa nằm trong [public/images](public/images/). Ảnh phần tư vấn trên trang chủ nằm ở [alpine.webp](src/assets/alpine.webp).
+
+### Thanh toán Stripe (DQ)
+
+Mã nằm trong [src/features/payment](src/features/payment). Mở [http://localhost:5173/thanh-toan/stripe](http://localhost:5173/thanh-toan/stripe).
+
+| Đường dẫn | Màn hình |
+| --- | --- |
+| `/thanh-toan/stripe` | Nhập mã đơn. Khi chạy mô phỏng có danh sách đơn mẫu và nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
+| `/orders/:ma/payment` | Trạng thái đơn, hạn giữ hàng, nút mở Stripe Checkout, lịch sử từng lần trả và hoàn |
+| `/orders/:ma/payment-result` | `success_url` và `cancel_url` của Stripe. Chỉ đọc trạng thái từ BE, polling có giới hạn |
+| `/admin/payments`, `/admin/payments/:id` | Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
+| `/admin/webhooks` | Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
+
+`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `mock` (mặc định) mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. `api` gọi Laravel thật, cần đăng nhập bằng cookie Sanctum (phần của MH) và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
 
 Thêm chức năng mới trong `src/features/<chuc-nang>`. Khi API sản phẩm sẵn sàng, đối chiếu `CNM-be/docs/08-hop-dong-api.md` trước khi thay dữ liệu mẫu bằng phản hồi từ Laravel. Tệp `alpine.webp` và `bicycles.webp` trong `src/assets` là ảnh minh họa được tạo cho bản mẫu. Ảnh thứ hai gồm bốn xe xếp thành hai hàng, hai cột.
 
@@ -55,4 +91,4 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Các bài kiểm thử hiện kiểm tra tìm kiếm trên dữ liệu mẫu. Bản build nằm trong `dist`. Khi thay đổi thư viện, đưa cả `package.json` và `package-lock.json` vào Git. Xem [phiếu công việc từng người](../docs/README.md) để đặt tên nhánh và cập nhật báo cáo.
+Các bài kiểm thử kiểm tra tìm kiếm, lọc theo cấu hình, sắp xếp, tồn kho và tính tiền giỏ hàng mẫu. Bản build nằm trong `dist`. Khi thay đổi thư viện, đưa cả `package.json` và `package-lock.json` vào Git. Xem [phiếu công việc từng người](../docs/README.md) để đặt tên nhánh và cập nhật báo cáo.

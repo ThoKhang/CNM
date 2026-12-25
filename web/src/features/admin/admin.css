@@ -1,0 +1,419 @@
+.admin {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  background: var(--ice);
+  min-height: 100dvh;
+}
+.rail {
+  background: white;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  padding: 22px 14px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.rail > .row {
+  margin: 2px 14px 40px;
+}
+.rail h4 {
+  font-size: 11px;
+  margin: 0 16px 16px;
+  color: var(--muted);
+}
+.rail nav {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 36px;
+}
+.rail nav a,
+.rail-bottom a {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  font-weight: 500;
+  font-size: 14px;
+  min-height: 44px;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  padding: 9px 14px;
+}
+.rail nav a.active {
+  background: var(--ice);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.rail nav a:hover {
+  background: var(--ice);
+}
+.rail-bottom {
+  margin-top: auto;
+  display: grid;
+  gap: 12px;
+}
+.rail-bottom p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.admin-main {
+  min-width: 0;
+}
+.admin-main > header {
+  height: 79px;
+  padding: 0 clamp(22px, 3vw, 46px);
+  font-size: 14px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.admin-main main {
+  width: min(100%, 1500px);
+  padding: 27px clamp(24px, 3vw, 46px) 52px;
+  margin: auto;
+  gap: 28px;
+}
+.admin-title h1 {
+  font-size: 42px;
+}
+.admin-title .select {
+  min-width: 260px;
+}
+.admin .row,
+.admin .pair {
+  flex-wrap: wrap;
+}
+.admin .pair,
+.admin-split,
+.graphs,
+.metrics {
+  align-items: stretch;
+}
+.admin-split,
+.graphs,
+.metrics,
+.triple {
+  display: grid;
+  grid-template-columns: minmax(0, 1.56fr) minmax(330px, 1fr);
+  gap: 20px;
+}
+.triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.admin .panel,
+.admin-table {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 14px;
+}
+.admin .panel {
+  padding: 23px;
+}
+.admin .item .list-item {
+  flex-basis: 100%;
+}
+.admin .gallery-image {
+  width: 100%;
+  height: 320px;
+  object-fit: contain;
+}
+.metrics {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.metrics .panel {
+  gap: 17px;
+  padding: 20px;
+}
+.metrics strong {
+  font-size: clamp(22px, 1.8vw, 30px);
+  letter-spacing: -0.7px;
+}
+.metrics .row {
+  color: var(--muted);
+}
+.metrics small {
+  font-size: 13px;
+}
+.metrics .panel:first-child small,
+.metrics .panel:first-child svg {
+  color: var(--accent);
+}
+.graphs {
+  grid-template-columns: minmax(0, 1.72fr) minmax(300px, 1fr);
+}
+.chart {
+  display: flex;
+  justify-content: space-evenly;
+  position: relative;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--line) 0px,
+    var(--line) 1px,
+    transparent 1px,
+    transparent 25%
+  );
+  height: 212px;
+  margin: 24px 6px 36px 42px;
+  border-bottom: 1px solid var(--line);
+}
+.bar {
+  width: 7%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-direction: column;
+}
+.bar b {
+  width: 100%;
+  background: #87b2fb;
+  border-radius: 4px 4px 0 0;
+}
+.bar:last-child b,
+.bar:hover b {
+  background: var(--accent);
+}
+.bar span,
+.axis {
+  position: absolute;
+  color: var(--muted);
+  font-size: 12px;
+}
+.bar span {
+  bottom: -28px;
+}
+.axis {
+  top: -9px;
+  bottom: -9px;
+  left: -36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.breakdown {
+  display: flex;
+  gap: 3px;
+  margin: 20px 0;
+}
+.breakdown i {
+  height: 17px;
+  border-radius: 3px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.table-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 24px;
+}
+.table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.table-controls .select {
+  flex: 1 1 155px;
+  min-width: 0;
+}
+.table-controls .search {
+  flex: 2 1 250px;
+}
+.admin-table {
+  overflow: hidden;
+  flex: 1;
+}
+.admin-table h3,
+.admin-table > p,
+.pagination {
+  padding: 21px 23px;
+}
+.table-scroll {
+  overflow: auto;
+}
+.admin table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.admin td,
+.admin th {
+  padding: 18px 18px;
+  border-bottom: 1px solid var(--line);
+  height: 74px;
+}
+.admin th {
+  background: #edf5ff;
+  height: 53px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  padding-block: 12px;
+}
+.admin td:first-child {
+  font-weight: 600;
+}
+.admin tr:has(button) {
+  cursor: pointer;
+}
+.admin tbody tr:hover,
+.admin .current {
+  background: #f3f8ff;
+}
+.admin .current td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.admin .product-cell {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 14px;
+}
+.admin-table .bike-image {
+  width: 64px;
+  height: 44px;
+}
+.admin .pair .admin-table td,
+.admin .pair .admin-table th {
+  padding-inline: 13px;
+}
+.admin .pair .admin-table td {
+  height: 66px;
+  padding-block: 11px;
+}
+.admin .panel .row > strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1320px) {
+  .metrics {
+    gap: 10px;
+  }
+  .metrics .panel {
+    padding: 16px;
+    gap: 14px;
+  }
+  .metrics .panel svg {
+    display: none;
+  }
+  .admin-main main {
+    padding-inline: 24px;
+  }
+  .admin .pair:has(.admin-table) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1120px) {
+  .admin {
+    display: block;
+  }
+  .admin .mobile {
+    display: inline-flex;
+  }
+  .admin-main > header {
+    justify-content: flex-start;
+  }
+  .admin-main > header a {
+    margin-left: auto;
+  }
+  .rail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 6;
+    width: 260px;
+    display: none;
+  }
+  .rail.open {
+    display: flex;
+  }
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: #102b506b;
+    z-index: 5;
+  }
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .admin-title h1 {
+    font-size: 34px;
+  }
+  .admin-main main {
+    padding: 21px 16px 50px;
+    gap: 22px;
+  }
+  .admin-main > header {
+    height: 64px;
+    padding-inline: 10px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .admin-main > header a {
+    gap: 5px;
+  }
+  .admin-split,
+  .graphs,
+  .triple,
+  .admin .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metrics .panel {
+    padding: 14px;
+  }
+  .metrics .panel:first-child {
+    grid-column: span 2;
+  }
+  .metrics .panel:first-child svg {
+    display: block;
+  }
+  .bar span {
+    font-size: 10px;
+  }
+  .chart {
+    margin-left: 24px;
+    margin-right: 0;
+  }
+  .axis {
+    left: -25px;
+  }
+  .admin .panel {
+    padding: 16px;
+  }
+  .admin-title .select,
+  .admin-title .primary {
+    width: 100%;
+    min-width: 0;
+  }
+  .admin-main .link {
+    font-size: 13px;
+  }
+  .admin .table-controls {
+    gap: 10px;
+  }
+  .admin-title {
+    gap: 15px;
+  }
+}
+@media (max-width: 520px) {
+  .admin .pair .admin-table td,
+  .admin .pair .admin-table th {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .admin .pair .product-cell .bike-image {
+    display: none;
+  }
+}
