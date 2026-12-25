@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chưa có báo cáo thực hiện |
+| Trạng thái | Đang thực hiện (`FE-NC-1` đã hoàn thiện trong `CNM-be/web` và qua `lint`/`test`/`build`; chờ đồng bộ sang `CNM` & ghép phiên đăng nhập MH) |
 | Người duyệt đề xuất | Phạm Minh Huy (MH) |
 | Tên dùng trên nhánh | `ngocchau` |
 | Nhánh FE mẫu | `featurefe/ngocchau-diachi` |
@@ -84,7 +84,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — | — |
+| 20/12/2026 | `FE-NC-1` · `K03-01..05`, `K08-03` | Triển khai tại `CNM-be/web/src` (`demo.ts`, `addressModel.ts`, `addressApi.ts`, `AddressBook.tsx`, `Account.tsx`, `Shopping.tsx`, `account.css`, `tests/addresses.test.mjs`): trang địa chỉ thêm/sửa/xóa/đặt mặc định, bỏ ô nhập quận/huyện trên UI theo bộ máy 2 cấp (gửi `quan_huyen: null`), hiển thị lỗi từng trường (validation + `422`), trạng thái chưa có địa chỉ ở cả trang địa chỉ và checkout, chọn địa chỉ mới ngay khi checkout, đồng bộ mặc định khi mở lại checkout (`FE-NC-T1`). | Chưa commit trên `CNM` (đang ở `CNM-be/web` nhánh `featurebe/ngocchau-diachi`) | `BE-NC-1` cục bộ (`http://localhost:8080`, fallback xem trước khi `401`) | `oxlint`: **0 cảnh báo, 0 lỗi**; `node --test`: **11/11 đạt**; `tsc -b && vite build`: **thành công**. | Chờ đồng bộ mã FE sang `CNM` nhánh `featurefe/ngocchau-diachi` và test E2E với đăng nhập MH thật. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -92,7 +92,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| FE-NC-T1 | — | — | — | Chưa chạy | — |
+| FE-NC-T1 · 20/12/2026 | Chạy `tests/addresses.test.mjs` (`FE-NC-T1`) + bật Vite `http://localhost:5173` (mô phỏng khi chưa có đăng nhập MH) | Đặt mặc định địa chỉ thứ 2 → mở lại `/thanh-toan` chọn đúng địa chỉ thứ 2 | `node --test` đạt 11/11 (`applyDefaultAddress` + `resolveDefaultAddress` chọn đúng id `'2'`); đang mở Vite để test tay trên trình duyệt | Đạt unit test (mô phỏng; chờ E2E sau khi có login MH) | `CNM-be/web/tests/addresses.test.mjs` |
 | FE-NC-T2 | — | — | — | Chưa chạy | — |
 | FE-NC-T3 | — | — | — | Chưa chạy | — |
 | FE-NC-T4 | — | — | — | Chưa chạy | — |

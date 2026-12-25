@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   Trash2,
@@ -15,6 +15,8 @@ import { addressLine, orderTotal, useDemo, type Order } from '../../demo'
 import { Crumb, Empty, Field, Quantity, Status } from '../../components/UI'
 import { Modal } from '../../components/Modal'
 import { AddressForm } from '../account/Account'
+import { fetchAddresses, isUnauthenticatedOrOffline } from '../account/addressApi'
+import { resolveDefaultAddress } from '../account/addressModel'
 import { BikeImage } from '../catalog/ShopPanels'
 import {
   type BagItem,
@@ -206,13 +208,29 @@ export function Cart() {
 
 export function Checkout() {
   const [params] = useSearchParams()
-  const { bag, setBag, addresses, orders, setOrders } = useDemo()
-  const [id, pick] = useState(addresses[0]?.id)
+  const { bag, setBag, addresses, setAddresses, orders, setOrders } = useDemo()
+  const [manualId, pick] = useState<string | null>(null)
   const [choosing, choose] = useState(false)
   const [adding, add] = useState(false)
   const [note, setNote] = useState('')
   const nav = useNavigate()
-  const address = addresses.find((a) => a.id === id)
+  useEffect(() => {
+    let active = true
+    fetchAddresses()
+      .then((list) => {
+        if (active) setAddresses(list)
+      })
+      .catch((error) => {
+        if (!active || isUnauthenticatedOrOffline(error)) return
+      })
+    return () => {
+      active = false
+    }
+  }, [setAddresses])
+  const address =
+    (manualId ? addresses.find((a) => a.id === manualId) : undefined) ??
+    resolveDefaultAddress(addresses)
+  const id = address?.id
   const direct = variants.find((v) => v.sku === params.get('sku') && v.stock)
   const items = params.has('sku')
     ? direct
@@ -277,13 +295,17 @@ export function Checkout() {
                       {addressLine(a)}
                     </label>
                   ))
-                : address && (
+                : address ? (
                     <>
                       <strong>
                         {address.name}　/　{address.phone}
                       </strong>
                       <p>{addressLine(address)}</p>
                     </>
+                  ) : (
+                    <p className="muted">
+                      Chưa có địa chỉ giao hàng. Vui lòng thêm địa chỉ mới để tiếp tục đặt hàng.
+                    </p>
                   )}
               <button className="link" onClick={() => add(true)}>
                 ＋ Thêm địa chỉ mới

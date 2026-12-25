@@ -1,24 +1,38 @@
 import { createContext, useContext, useState } from 'react'
 import { type BagItem, shipping, subtotal } from './features/catalog/sample'
 
-export type Address = { id: number; name: string; phone: string; city: string; area: string; street: string }
-export const addressLine = (a: Address) => [a.street, a.area, a.city].filter(Boolean).join(', ')
+export type Address = {
+  id: string
+  name: string
+  phone: string
+  city: string
+  district: string
+  area: string
+  street: string
+  isDefault?: boolean
+}
+export const addressLine = (a: Address) =>
+  [a.street, a.area, a.district, a.city].filter(Boolean).join(', ')
 export const initialAddresses: Address[] = [
   {
-    id: 1,
+    id: '1',
     name: 'Minh An',
-    phone: '09•• ••• 582',
+    phone: '0901234582',
     city: 'Đà Nẵng',
-    area: 'Hải Châu',
+    district: '',
+    area: 'Phường Thạch Thang',
     street: '12 đường Mẫu',
+    isDefault: true,
   },
   {
-    id: 2,
+    id: '2',
     name: 'Minh An',
-    phone: '09•• ••• 582',
+    phone: '0901234582',
     city: 'Đà Nẵng',
-    area: 'Sơn Trà',
+    district: '',
+    area: 'Phường An Hải Bắc',
     street: '08 đường Minh Họa',
+    isDefault: false,
   },
 ]
 export const states = ['Chờ xác nhận', 'Đã xác nhận', 'Đang giao', 'Đã giao', 'Đã hủy']
