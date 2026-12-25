@@ -3,18 +3,36 @@
 **Đăng nhập, đăng ký, liên kết xã hội và quản trị tài khoản**  
 Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2026
 
-[Mục lục repo](../README.md) · [Phiếu BE của Phạm Minh Huy](https://github.com/ThoKhang/CNM-be/blob/main/docs/bao-cao/pham-minh-huy.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/main/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/main/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/main/docs/08-hop-dong-api.md)
+[Mục lục repo](../README.md) · [Phiếu BE của Phạm Minh Huy](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/pham-minh-huy.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/develop/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/develop/docs/08-hop-dong-api.md)
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chưa có báo cáo thực hiện |
+| Trạng thái | Đã có giao diện sáng tối. Ưu tiên thay đăng nhập mẫu bằng phiên Sanctum và kiểm quyền khi vào trang quản trị. |
 | Người duyệt đề xuất | Trương Ngọc Châu (NC) |
 | Tên dùng trên nhánh | `minhhuy` |
 | Nhánh FE mẫu | `featurefe/minhhuy-dangnhap` |
 | Commit và tiêu đề PR mẫu | `featurefe/minhhuy-dangnhap: Đồng bộ đăng nhập giữa các tab` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 45–59 giờ |
-| Giờ có thể làm ở FE và điều đang chờ | Chưa cập nhật |
+| Phối hợp trong buổi tới | Cùng Nguyễn Huỳnh gắn kiểm tra phiên vào router. Giao trạng thái người dùng cho Châu, Công Huy và Quốc. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+## Kết quả kiểm tra chung ngày 25/12/2026
+
+[FE `7954182`](https://github.com/ThoKhang/CNM/commit/7954182a56bd5edeb4b97c36b7d2a4c8838088a1) · [BE `7dcdc53`](https://github.com/ThoKhang/CNM-be/commit/7dcdc53fb4e7caf81be3614a5fa9990a85d3c072) · [Việc của tôi ở cả hai repo](https://github.com/ThoKhang/CNM-be/blob/develop/docs/11-cong-viec-tung-thanh-vien.md#mh)
+
+### Phần đã làm và kết quả kiểm thử
+
+Commit `646b9a9` bổ sung chuyển sáng tối, lưu lựa chọn, đồng bộ giữa các tab và hiệu ứng cửa hàng. [5 bài kiểm thử giao diện](../../web/tests/theme.test.mjs) đều đạt. Chức năng đồng bộ hiện áp dụng cho màu giao diện.
+
+### Lỗi và giới hạn hiện tại
+
+Thử đăng nhập trên [trang tài khoản](../../web/src/features/account/Account.tsx) thấy thông báo và chuyển trang nhưng không có yêu cầu đăng nhập tới Laravel. Có thể mở thẳng `/admin` ở bản mẫu. `POST /api/v1/auth/login` và `GET /api/v1/me` còn trả 404 ở BE. Chưa thể dùng giao diện này để xác nhận quyền hoặc thử khóa tài khoản.
+
+### Việc còn lại theo thứ tự ưu tiên
+
+1. Làm `FE-MH-1, 2, 6` cùng phần BE của mình. Đọc `/me` trước khi vẽ trang riêng, đăng nhập bằng tên hoặc email, thoát, trở lại đúng trang và giữ SKU. Cho Châu và Công Huy thử hai tài khoản khác nhau.
+2. Chặn khách và người dùng thường ở [đường dẫn quản trị](../../web/src/App.tsx). Thử T1, T3 và T4 với hai tab. Đăng xuất hoặc khóa ở tab A phải làm mất dữ liệu riêng ở B, kể cả khi phản hồi cũ đến muộn.
+3. Tiếp tục `FE-MH-2–5` với OAuth, xác minh, khôi phục mật khẩu, quản lý tài khoản và lỗi phiên. Lưu kết quả T2 cho cả Google và Facebook, che thông tin tài khoản.
 
 ## Kết quả chịu trách nhiệm tại CNM
 
@@ -26,7 +44,7 @@ Quản lý đăng nhập nhiều tab, chuyển tài khoản, xóa dữ liệu ri
 
 Dùng `featurefe/minhhuy-<chucnang>`. Giữ phần `featurefe/minhhuy-` khi đổi việc. Viết liền tên chức năng bằng chữ thường không dấu, ví dụ `dangky`, `phanquyen`, `quenmatkhau`.
 
-Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/main/docs/09-quy-uoc-git.md).
+Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/develop/docs/09-quy-uoc-git.md).
 
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
@@ -40,15 +58,15 @@ NH giao HTTP client và router 20/12. NC giữ trang hồ sơ. Giao cho NC khố
 
 ## Việc phải giao tại FE
 
-Hạn tháng 12 thuộc năm 2026, tháng 01 thuộc năm 2027. Đánh dấu sau khi có minh chứng trong phần báo cáo bên dưới.
+Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nhận đến 25/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
 
-- [ ] **FE-MH-1 · 20–21/12** — Định nghĩa AuthProvider hoặc hook đọc /me. Có trạng thái chưa biết phiên, khách, user, admin. Chuyển hướng lại đúng trang và giữ SKU sau đăng nhập.
-- [ ] **FE-MH-2 · 22–24/12** — Làm form định danh username hoặc email, mật khẩu, nút Google và Facebook. Xử lý callback thành công, từ chối, thiếu email, sai quyền. Tạo cổng admin, thoát, gắn form hồ sơ NC và đổi mật khẩu.
-- [ ] **FE-MH-3 · 25–26/12** — Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
-- [ ] **FE-MH-4 · 27–28/12** — Trang quản trị tìm, lọc theo vai trò và trạng thái, xem chi tiết và đơn của đúng khách, tạo, sửa, khóa, mở và vô hiệu hóa theo quyết định B02. Có bước xác nhận.
-- [ ] **FE-MH-5 · 02/01** — Khi hết phiên hoặc bị khóa, xóa cache cá nhân và điều hướng an toàn. Kiểm giao diện lỗi 401, 403, 419, 422, 429 trên máy nhỏ.
+- [ ] **FE-MH-1 · 20–21/12** — **Chưa nối API.** Định nghĩa AuthProvider hoặc hook đọc /me. Có trạng thái chưa biết phiên, khách, user, admin. Chuyển hướng lại đúng trang và giữ SKU sau đăng nhập.
+- [ ] **FE-MH-2 · 22–24/12** — **Mẫu giao diện.** Làm form định danh username hoặc email, mật khẩu, nút Google và Facebook. Xử lý callback thành công, từ chối, thiếu email, sai quyền. Tạo cổng admin, thoát, gắn form hồ sơ NC và đổi mật khẩu.
+- [ ] **FE-MH-3 · 25–26/12** — **Mẫu giao diện.** Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
+- [ ] **FE-MH-4 · 27–28/12** — **Mẫu giao diện.** Trang quản trị tìm, lọc theo vai trò và trạng thái, xem chi tiết và đơn của đúng khách, tạo, sửa, khóa, mở và vô hiệu hóa theo quyết định B02. Có bước xác nhận.
+- [ ] **FE-MH-5 · 02/01** — **Chưa kiểm đủ.** Khi hết phiên hoặc bị khóa, xóa cache cá nhân và điều hướng an toàn. Kiểm giao diện lỗi 401, 403, 419, 422, 429 trên máy nhỏ.
 
-- [ ] **FE-MH-6 · 24–28/12** — Tách trạng thái chưa biết phiên, đang xác minh, hợp lệ, hết hạn và tài khoản bị khóa. Phát tín hiệu đăng xuất giữa các tab, không truyền cookie hoặc token. Khi nhận tín hiệu, hủy yêu cầu cũ, xóa cache và quay về đăng nhập. Cho phép gửi lại thư trong giới hạn server trả về.
+- [ ] **FE-MH-6 · 24–28/12** — **Chưa có đồng bộ phiên.** Tách trạng thái chưa biết phiên, đang xác minh, hợp lệ, hết hạn và tài khoản bị khóa. Phát tín hiệu đăng xuất giữa các tab, không truyền cookie hoặc token. Khi nhận tín hiệu, hủy yêu cầu cũ, xóa cache và quay về đăng nhập. Cho phép gửi lại thư trong giới hạn server trả về.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -77,11 +95,13 @@ Các mã dưới đây là trách nhiệm tổng thể của Phạm Minh Huy qua
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
+Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
+
 Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dòng Word tương ứng. Mỗi lần giao thêm một dòng mới, giữ lại lịch sử cũ. Nếu bị chặn, ghi việc đang chờ, người hỗ trợ và thời điểm kiểm tra lại. Không đưa khóa dịch vụ, dữ liệu riêng hay thông tin thẻ vào minh chứng.
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — | — |
+| 25/12/2026 · **Kiểm tra chung** | FE-MH-1, 2, 6 · K01, A01 | Đối chiếu giao diện và phiên tại `646b9a9` | `7954182` | `7dcdc53` | 5/5 test theme đạt. Chưa tạo phiên đăng nhập | Ghép `/me`, bảo vệ trang quản trị |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -89,10 +109,11 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| FE-MH-T1 | — | — | — | Chưa chạy | — |
+| FE-MH-T1 · 25/12/2026 | Đăng nhập lại sau khi có API và kiểm tra nút Quay lại | Theo T1 ở trên | Chưa tạo được phiên từ giao diện mẫu | Kiểm tra một phần | Xem kết quả chung |
 | FE-MH-T2 | — | — | — | Chưa chạy | — |
-| FE-MH-T3 | — | — | — | Chưa chạy | — |
+| FE-MH-T3 · 25/12/2026 | Dùng phiên khách vào trang quản trị và thử khóa tài khoản | Theo T3 ở trên | Mở được trang mẫu, chưa thử với phiên thật | Kiểm tra một phần | Xem kết quả chung |
 | FE-MH-T4 | — | — | — | Chưa chạy | — |
+| FE-MH-T1, T3 · một phần · 25/12/2026 | Đăng nhập mẫu rồi mở trực tiếp `/admin` | Phiên thật và kiểm tra quyền | Không gọi login, vẫn mở được bản mẫu | Chưa đạt tích hợp | [Auth](../../web/src/features/account/Account.tsx) |
 
 ### Chốt bàn giao
 

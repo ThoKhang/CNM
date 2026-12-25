@@ -3,18 +3,36 @@
 **Hành động mua, giỏ, xác nhận đơn và giao hàng**  
 Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2026
 
-[Mục lục repo](../README.md) · [Phiếu BE của Trần Công Huy](https://github.com/ThoKhang/CNM-be/blob/main/docs/bao-cao/tran-cong-huy.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/main/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/main/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/main/docs/08-hop-dong-api.md)
+[Mục lục repo](../README.md) · [Phiếu BE của Trần Công Huy](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/tran-cong-huy.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/develop/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/develop/docs/08-hop-dong-api.md)
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chưa có báo cáo thực hiện |
+| Trạng thái | Đã có giỏ và đặt hàng mẫu trong giao diện chung. Cần nối React với 9 API giỏ hàng đã có ở BE. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
 | Commit và tiêu đề PR mẫu | `featurefe/conghuy-dathang: Khôi phục đơn khi mất kết nối` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 47–61 giờ |
-| Giờ có thể làm ở FE và điều đang chờ | Chưa cập nhật |
+| Phối hợp trong buổi tới | Cần phiên từ Minh Huy, mã biến thể từ Đức Huy và ID địa chỉ từ Châu. Giao mã đơn cho Quốc. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+## Kết quả kiểm tra chung ngày 25/12/2026
+
+[FE `7954182`](https://github.com/ThoKhang/CNM/commit/7954182a56bd5edeb4b97c36b7d2a4c8838088a1) · [BE `7dcdc53`](https://github.com/ThoKhang/CNM-be/commit/7dcdc53fb4e7caf81be3614a5fa9990a85d3c072) · [Việc của tôi ở cả hai repo](https://github.com/ThoKhang/CNM-be/blob/develop/docs/11-cong-viec-tung-thanh-vien.md#ch)
+
+### Phần đã làm và kết quả kiểm thử
+
+Có thể chọn dòng, đổi số lượng, vào trang thanh toán và thử đặt đơn trên [giao diện chung](../../web/src/features/orders/Shopping.tsx). Bài K07 trong [shopping.test.mjs](../../web/tests/shopping.test.mjs) đạt với dữ liệu mẫu. Đã có phần chọn biến thể của Đức Huy và chọn địa chỉ của Châu. Commit `87d4a21` của Công Huy ở CNM là hàm và kiểm thử SQL. Chưa thấy thay đổi React riêng của Công Huy để nối API giỏ.
+
+### Lỗi và giới hạn hiện tại
+
+Thao tác giỏ và đặt đơn chưa ghi vào API giỏ và đơn. `Shopping.tsx` tạo mã `XD-DEMO-…` trong bộ nhớ và tự đổi trạng thái tiền ở trang kết quả mẫu. Tải lại trang không khôi phục được đơn vừa tạo từ MySQL. Phần này tách biệt với trang Stripe của Quốc.
+
+### Việc còn lại theo thứ tự ưu tiên
+
+1. Làm `FE-CH-1` trước. Dùng phiên của Minh Huy gọi `/api/v1/cart`, thêm theo mã biến thể từ Đức Huy, cập nhật lượng, chọn dòng và lấy tổng từ BE. Thử đăng nhập hai khách, tải lại và xác nhận giỏ tách biệt.
+2. Nối báo giá, địa chỉ mặc định của Châu, đặt hàng và tra lại theo khóa (`FE-CH-2, 3, 6`). Gửi mã đơn BE cho Quốc. Thử T1, T2, T4 với hai dòng, giá thay đổi và ngắt mạng sau khi gửi.
+3. Hoàn thiện danh sách, chi tiết, hủy, mua lại, quản trị và cập nhật trạng thái tiền từ BE (`FE-CH-4, 5`). Chạy T3. Đơn đã giao phải bị chặn hủy.
 
 ## Kết quả chịu trách nhiệm tại CNM
 
@@ -26,7 +44,7 @@ Giỏ chọn dòng, mua ngay và checkout có báo giá. Khôi phục đúng ý 
 
 Dùng `featurefe/conghuy-<chucnang>`. Giữ phần `featurefe/conghuy-` khi đổi việc. Viết liền tên chức năng bằng chữ thường không dấu, ví dụ `giohang`, `baogia`, `huydon`.
 
-Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/main/docs/09-quy-uoc-git.md).
+Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/develop/docs/09-quy-uoc-git.md).
 
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
@@ -40,15 +58,15 @@ DH gửi SKU được chọn. NC giao form địa chỉ 23/12. DQ nhận mã đ�
 
 ## Việc phải giao tại FE
 
-Hạn tháng 12 thuộc năm 2026, tháng 01 thuộc năm 2027. Đánh dấu sau khi có minh chứng trong phần báo cáo bên dưới.
+Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nhận đến 25/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
 
-- [ ] **FE-CH-1 · 21–24/12** — Tạo nút thêm và mua ngay dùng chung với DH. Giỏ có chỉnh lượng, xóa một dòng, chọn một số hoặc tất cả, bỏ toàn bộ có xác nhận. Hiển thị tổng phần chọn, giá thay đổi và hết hàng.
-- [ ] **FE-CH-2 · 25–26/12** — Checkout hiển thị sản phẩm, địa chỉ mặc định, thêm mới tại chỗ, ghi chú, phí và tổng từ quote. Vô hiệu nút đang gửi, giữ khóa khi mất kết nối. Chuyển mã đơn cho DQ.
-- [ ] **FE-CH-3 · 27–28/12** — Tích hợp cả hai nút tại chi tiết và mua ngay không làm mất giỏ. Xử lý báo giá hết hạn, xác nhận lại trước khi thay đổi tổng. Màn hình lịch sử theo tài khoản.
-- [ ] **FE-CH-4 · 29–30/12** — Danh sách và chi tiết đơn, tìm mã, lọc, timeline, yêu cầu hủy, lý do, mua lại theo giá mới. Trang admin lọc ngày, trạng thái đơn và tiền, hiển thị thao tác hợp lệ.
-- [ ] **FE-CH-5 · 30/12** — Kết hợp DQ để tránh báo thành công trước xác nhận. Khi trạng thái đã đổi ở tab khác thì tải mới và giải thích xung đột.
+- [ ] **FE-CH-1 · 21–24/12** — **Có mẫu, chưa nối API.** Tạo nút thêm và mua ngay dùng chung với DH. Giỏ có chỉnh lượng, xóa một dòng, chọn một số hoặc tất cả, bỏ toàn bộ có xác nhận. Hiển thị tổng phần chọn, giá thay đổi và hết hàng.
+- [ ] **FE-CH-2 · 25–26/12** — **Có mẫu, thiếu báo giá.** Checkout hiển thị sản phẩm, địa chỉ mặc định, thêm mới tại chỗ, ghi chú, phí và tổng từ quote. Vô hiệu nút đang gửi, giữ khóa khi mất kết nối. Chuyển mã đơn cho DQ.
+- [ ] **FE-CH-3 · 27–28/12** — **Có nút mua thử.** Tích hợp cả hai nút tại chi tiết và mua ngay không làm mất giỏ. Xử lý báo giá hết hạn, xác nhận lại trước khi thay đổi tổng. Màn hình lịch sử theo tài khoản.
+- [ ] **FE-CH-4 · 29–30/12** — **Giao diện mẫu.** Danh sách và chi tiết đơn, tìm mã, lọc, timeline, yêu cầu hủy, lý do, mua lại theo giá mới. Trang admin lọc ngày, trạng thái đơn và tiền, hiển thị thao tác hợp lệ.
+- [ ] **FE-CH-5 · 30/12** — **Chưa ghép trạng thái thật.** Kết hợp DQ để tránh báo thành công trước xác nhận. Khi trạng thái đã đổi ở tab khác thì tải mới và giải thích xung đột.
 
-- [ ] **FE-CH-6 · 25–30/12** — Lưu mã ý định và trạng thái chờ theo phiên tài khoản, không lưu địa chỉ hay bí mật. Nếu mất phản hồi, gửi lại đúng khóa cùng nội dung khi còn dữ liệu, nếu đã tải lại thì tra đơn theo khóa qua API của chủ. Đổi nội dung phải xác nhận báo giá mới.
+- [ ] **FE-CH-6 · 25–30/12** — **Chưa khôi phục đơn.** Lưu mã ý định và trạng thái chờ theo phiên tài khoản, không lưu địa chỉ hay bí mật. Nếu mất phản hồi, gửi lại đúng khóa cùng nội dung khi còn dữ liệu, nếu đã tải lại thì tra đơn theo khóa qua API của chủ. Đổi nội dung phải xác nhận báo giá mới.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -77,11 +95,13 @@ Các mã dưới đây là trách nhiệm tổng thể của Trần Công Huy qu
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
+Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
+
 Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dòng Word tương ứng. Mỗi lần giao thêm một dòng mới, giữ lại lịch sử cũ. Nếu bị chặn, ghi việc đang chờ, người hỗ trợ và thời điểm kiểm tra lại. Không đưa khóa dịch vụ, dữ liệu riêng hay thông tin thẻ vào minh chứng.
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — | — |
+| 25/12/2026 · **Kiểm tra chung** | FE-CH-1, 2, 5 · K07, K08 | Kiểm tra luồng mua mẫu và giới hạn của `Shopping.tsx` | `7954182` | `7dcdc53` | K07 mẫu đạt. Đơn vẫn mang mã XD-DEMO | Nối API giỏ, sau đó báo giá và đặt đơn |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -93,6 +113,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-CH-T2 | — | — | — | Chưa chạy | — |
 | FE-CH-T3 | — | — | — | Chưa chạy | — |
 | FE-CH-T4 | — | — | — | Chưa chạy | — |
+| FE-CH-1 · K07 · 25/12/2026 | `node --test tests/shopping.test.mjs` từ `web/` | Không gộp sai SKU hoặc vượt tồn | Bài K07 đạt trên dữ liệu mẫu | Chưa kiểm lưu giỏ thật | [Bài thử K07](../../web/tests/shopping.test.mjs) |
 
 ### Chốt bàn giao
 

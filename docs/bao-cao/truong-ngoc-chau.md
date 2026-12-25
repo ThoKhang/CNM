@@ -3,18 +3,36 @@
 **Hồ sơ, địa chỉ, đánh giá, lịch sử thư và tổng hợp hình cho PDF**  
 Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2026
 
-[Mục lục repo](../README.md) · [Phiếu BE của Trương Ngọc Châu](https://github.com/ThoKhang/CNM-be/blob/main/docs/bao-cao/truong-ngoc-chau.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/main/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/main/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/main/docs/08-hop-dong-api.md)
+[Mục lục repo](../README.md) · [Phiếu BE của Trương Ngọc Châu](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/truong-ngoc-chau.md) · [Phân công](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md) · [Bảng kiểm](https://github.com/ThoKhang/CNM-be/blob/develop/docs/07-bang-kiem-yeu-cau.md) · [API](https://github.com/ThoKhang/CNM-be/blob/develop/docs/08-hop-dong-api.md)
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đang thực hiện (`FE-NC-1` đã hoàn thiện trong `CNM-be/web` và qua `lint`/`test`/`build`; chờ đồng bộ sang `CNM` & ghép phiên đăng nhập MH) |
+| Trạng thái | Sổ địa chỉ đã ghép vào CNM và chọn được địa chỉ khi thanh toán mẫu. Cần kiểm tra lưu thật sau khi có phiên Sanctum. |
 | Người duyệt đề xuất | Phạm Minh Huy (MH) |
 | Tên dùng trên nhánh | `ngocchau` |
 | Nhánh FE mẫu | `featurefe/ngocchau-diachi` |
 | Commit và tiêu đề PR mẫu | `featurefe/ngocchau-diachi: Chọn địa chỉ vừa thêm khi đặt hàng` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Giờ có thể làm ở FE và điều đang chờ | Chưa cập nhật |
+| Phối hợp trong buổi tới | Ghép phiên của Minh Huy và kiểm tra địa chỉ tại trang thanh toán cùng Công Huy. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+## Kết quả kiểm tra chung ngày 25/12/2026
+
+[FE `7954182`](https://github.com/ThoKhang/CNM/commit/7954182a56bd5edeb4b97c36b7d2a4c8838088a1) · [BE `7dcdc53`](https://github.com/ThoKhang/CNM-be/commit/7dcdc53fb4e7caf81be3614a5fa9990a85d3c072) · [Việc của tôi ở cả hai repo](https://github.com/ThoKhang/CNM-be/blob/develop/docs/11-cong-viec-tung-thanh-vien.md#nc)
+
+### Phần đã làm và kết quả kiểm thử
+
+`cf51ae5` đã vào `develop` qua `9426a05`. [Sổ địa chỉ](../../web/src/features/account/AddressBook.tsx) hỗ trợ thêm, sửa, xóa, đặt mặc định và hiển thị lỗi từng trường. [4/4 bài địa chỉ](../../web/tests/addresses.test.mjs) đạt, gồm chọn lại địa chỉ thứ hai ở checkout. Mã hiện tại nằm trong `CNM/web`. Ghi chú `CNM-be/web` ở nhật ký 20/12 mô tả thời điểm trước khi ghép.
+
+### Lỗi và giới hạn hiện tại
+
+Đăng nhập mẫu rồi mở `/tai-khoan/dia-chi`, API trả 401 vì chưa có phiên Sanctum. [Lớp gọi API](../../web/src/features/account/addressApi.ts) cho xem trước khi gặp 401, 419 hoặc mất mạng. Các thay đổi trong chế độ đó mất khi tải lại. Chưa xác minh được việc lưu địa chỉ từ trình duyệt vào MySQL.
+
+### Việc còn lại theo thứ tự ưu tiên
+
+1. Cùng Minh Huy tách rõ xem mẫu và sử dụng API. Hết phiên thì yêu cầu đăng nhập lại, lỗi mạng cho phép thử lại. Chỉ báo lưu thành công sau khi máy chủ xác nhận.
+2. Với Công Huy, tạo hai địa chỉ, chọn địa chỉ thứ hai, tải lại trang rồi mở `/thanh-toan`. T1 phải trả đúng ID đã lưu. Kiểm tra lỗi 422 và trường hợp không có địa chỉ. Kiểm tra tài khoản khóa không thấy dữ liệu cũ.
+3. Làm hồ sơ, ảnh đại diện, đánh giá theo dòng đơn, quản trị đánh giá và nhật ký email (`FE-NC-2–6`). Thử T2–T4. Gom ảnh cho PDF, ghi rõ ảnh nào dùng dữ liệu mẫu, ảnh nào dùng API.
 
 ## Kết quả chịu trách nhiệm tại CNM
 
@@ -26,7 +44,7 @@ Hồ sơ, địa chỉ, đánh giá theo dòng mua và bộ lọc nhật ký mai
 
 Dùng `featurefe/ngocchau-<chucnang>`. Giữ phần `featurefe/ngocchau-` khi đổi việc. Viết liền tên chức năng bằng chữ thường không dấu, ví dụ `hoso`, `danhgia`, `email`.
 
-Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/main/docs/09-quy-uoc-git.md).
+Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội dung đã làm. Ghi mã yêu cầu ở phần báo cáo và mô tả PR. [Xem quy ước Git](https://github.com/ThoKhang/CNM-be/blob/develop/docs/09-quy-uoc-git.md).
 
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
@@ -40,15 +58,15 @@ MH cung cấp /me cùng component liên kết, đổi mật khẩu. CH nhúng đ
 
 ## Việc phải giao tại FE
 
-Hạn tháng 12 thuộc năm 2026, tháng 01 thuộc năm 2027. Đánh dấu sau khi có minh chứng trong phần báo cáo bên dưới.
+Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nhận đến 25/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
 
-- [ ] **FE-NC-1 · 21–23/12** — Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
-- [ ] **FE-NC-2 · 24–26/12** — Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
-- [ ] **FE-NC-3 · 27–28/12** — Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
-- [ ] **FE-NC-4 · 29–30/12** — Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
-- [ ] **FE-NC-5 · 31/12–02/01** — Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
+- [ ] **FE-NC-1 · 21–23/12** — **Đã ghép, chờ thử phiên.** Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
+- [ ] **FE-NC-2 · 24–26/12** — **Giao diện mẫu.** Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
+- [ ] **FE-NC-3 · 27–28/12** — **Đã chọn địa chỉ, thiếu đánh giá thật.** Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
+- [ ] **FE-NC-4 · 29–30/12** — **Giao diện mẫu.** Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
+- [ ] **FE-NC-5 · 31/12–02/01** — **Có mẫu thư, chưa đối chiếu.** Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
 
-- [ ] **FE-NC-6 · 25–29/12** — Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
+- [ ] **FE-NC-6 · 25–29/12** — **Chưa nối nhật ký.** Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -80,11 +98,14 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Ngọc Ch�
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
+Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
+
 Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dòng Word tương ứng. Mỗi lần giao thêm một dòng mới, giữ lại lịch sử cũ. Nếu bị chặn, ghi việc đang chờ, người hỗ trợ và thời điểm kiểm tra lại. Không đưa khóa dịch vụ, dữ liệu riêng hay thông tin thẻ vào minh chứng.
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
 | 20/12/2026 | `FE-NC-1` · `K03-01..05`, `K08-03` | Triển khai tại `CNM-be/web/src` (`demo.ts`, `addressModel.ts`, `addressApi.ts`, `AddressBook.tsx`, `Account.tsx`, `Shopping.tsx`, `account.css`, `tests/addresses.test.mjs`): trang địa chỉ thêm/sửa/xóa/đặt mặc định, bỏ ô nhập quận/huyện trên UI theo bộ máy 2 cấp (gửi `quan_huyen: null`), hiển thị lỗi từng trường (validation + `422`), trạng thái chưa có địa chỉ ở cả trang địa chỉ và checkout, chọn địa chỉ mới ngay khi checkout, đồng bộ mặc định khi mở lại checkout (`FE-NC-T1`). | Chưa commit trên `CNM` (đang ở `CNM-be/web` nhánh `featurebe/ngocchau-diachi`) | `BE-NC-1` cục bộ (`http://localhost:8080`, fallback xem trước khi `401`) | `oxlint`: **0 cảnh báo, 0 lỗi**; `node --test`: **11/11 đạt**; `tsc -b && vite build`: **thành công**. | Chờ đồng bộ mã FE sang `CNM` nhánh `featurefe/ngocchau-diachi` và test E2E với đăng nhập MH thật. |
+| 25/12/2026 · **Kiểm tra chung** | FE-NC-1 · K03, K08-03 | Đồng bộ mã vào CNM qua `cf51ae5`, `9426a05` | `7954182` | `7dcdc53` | 4/4 bài đạt. Giao diện chuyển sang xem trước khi API trả 401 | Kiểm tra phiên và lưu địa chỉ sau tải lại |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -96,6 +117,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-NC-T2 | — | — | — | Chưa chạy | — |
 | FE-NC-T3 | — | — | — | Chưa chạy | — |
 | FE-NC-T4 | — | — | — | Chưa chạy | — |
+| FE-NC-T1 · một phần · 25/12/2026 | `node --test tests/addresses.test.mjs` từ `web/`, mở sổ khi chưa có phiên | Đúng địa chỉ mặc định và biết trạng thái lưu | Hàm chọn đúng ID, Chrome nhận 401 rồi xem trước | Đạt kiểm thử hàm, chờ phiên thật | [Bài kiểm tra](../../web/tests/addresses.test.mjs) |
 
 ### Chốt bàn giao
 
