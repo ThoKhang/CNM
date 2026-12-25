@@ -1,7 +1,9 @@
 import { useEffect, lazy, Suspense } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router'
+import { Link, Route, Routes, useLocation, useMatch } from 'react-router'
+import { StoreMotion } from './components/StoreMotion'
 import { Demo, useDemoState } from './demo'
-import { Storefront, Catalog, Product } from './features/catalog/Storefront'
+import { Storefront, Catalog } from './features/catalog/Storefront'
+import { Product } from './features/catalog/Product'
 import { ShopLayout } from './features/catalog/ShopPanels'
 import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
@@ -31,6 +33,7 @@ const loading = (
 export default function App() {
   const data = useDemoState()
   const { pathname } = useLocation()
+  const admin = useMatch('/admin/*')
   const { toast, notify } = data
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -43,6 +46,7 @@ export default function App() {
   }, [toast, notify])
   return (
     <Demo.Provider value={data}>
+      {!admin && <StoreMotion />}
       <Suspense fallback={loading}>
         <Routes>
           <Route element={<ShopLayout />}>

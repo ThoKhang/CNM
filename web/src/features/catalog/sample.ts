@@ -153,7 +153,7 @@ export function filterBikes(params: URLSearchParams) {
     rows.sort((a, b) => (a.variant.price - b.variant.price) * (order === 'tang' ? 1 : -1))
   return rows
 }
-export type BagItem = { sku: string; quantity: number; checked: boolean }
+export type BagItem = { ma_bien_the?: string; sku: string; quantity: number; checked: boolean }
 export function setQuantity(bag: BagItem[], sku: string, qty: number): BagItem[] {
   if (qty <= 0) return bag.filter((l) => l.sku !== sku)
   const quantity = Math.min(skuInfo(sku).stock, qty)

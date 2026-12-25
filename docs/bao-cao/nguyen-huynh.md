@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chưa có báo cáo thực hiện |
+| Trạng thái | FE-NH-1 đã hoàn thành và tự kiểm, chờ duyệt |
 | Người duyệt đề xuất | Trương Đức Huy (DH) |
 | Tên dùng trên nhánh | `nguyenhuynh` |
 | Nhánh FE mẫu | `featurefe/nguyenhuynh-timkiem` |
@@ -42,7 +42,7 @@ MH cung cấp /me và lỗi phiên. DH giao kiểu sản phẩm, NC/DQ/CH chốt
 
 Hạn tháng 12 thuộc năm 2026, tháng 01 thuộc năm 2027. Đánh dấu sau khi có minh chứng trong phần báo cáo bên dưới.
 
-- [ ] **FE-NH-1 · 20–21/12** — Khởi tạo web, lockfile, router công khai và admin, HTTP client, layout, điều hướng, component nhập liệu, thông báo, modal và mẫu loading, lỗi, rỗng. Hướng dẫn cách thêm một route.
+- [x] **FE-NH-1 · 20–21/12** — Khởi tạo web, lockfile, router công khai và admin, HTTP client, layout, điều hướng, component nhập liệu, thông báo, modal và mẫu loading, lỗi, rỗng. Hướng dẫn cách thêm một route.
 - [ ] **FE-NH-2 · 22–24/12** — Trang admin danh mục cha con và hãng có logo. Tạo, chi tiết, sửa, ẩn hiện, tìm, xác nhận xóa và giải thích khi bị chặn do dữ liệu liên quan.
 - [ ] **FE-NH-3 · 25–27/12** — Đồng bộ từ khóa, danh mục, hãng, khoảng giá, màu, khung, bánh, còn hàng, sắp xếp và trang lên URL. Đổi tiêu chí về trang 1, loại phản hồi cũ, hiển thị giá đúng SKU.
 - [ ] **FE-NH-4 · 28/12** — Hoàn banner, khối danh mục, hãng, mới, nổi bật, bán chạy và theo danh mục. Gắn thẻ vào trang DH. Chừa chỗ cho chat trên màn hình nhỏ.
@@ -80,7 +80,9 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | — | — | — | — | — | — |
+| 20/12/2026 19:49 (UTC+7) | FE-NH-1 · Khung React dùng chung | [Hướng dẫn thêm route](../../web/README.md#5-thêm-một-route) và kiểm tra kết nối trên khung React hiện có | `0efff04` | `1ed5db5` (local) | Lint, build và 7/7 test đạt. Chrome mở được `/`, `/admin` và `/kiem-tra`. | Chờ duyệt |
+
+Kiểm tra tích hợp FE-NH-1 chạy trên Chrome headless ở 764 × 485 và tải lại `/kiem-tra` ở 390 × 844. Vite dùng `http://localhost:5173`, Laravel dùng cổng 8080 và kết nối MySQL cục bộ ở cổng 3308. API trả HTTP 200 với `{"status":"ok"}` và cho phép origin của Vite. Trang hiển thị “Đã kết nối Laravel và MySQL.” Nút “Kiểm tra lại” gửi yêu cầu mới và nhận HTTP 200.
 
 ### Nhật ký kiểm thử trên FE
 

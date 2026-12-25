@@ -31,6 +31,15 @@
   flex-direction: column;
   gap: 44px;
 }
+.auth-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-nav .theme-toggle {
+  position: absolute;
+  right: 0;
+}
 .auth form {
   max-width: 466px;
   width: 100%;
@@ -114,6 +123,19 @@
 }
 .account-grid .products {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.field-error {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+.form-error {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 14px;
 }
 @media (max-width: 960px) {
   .account-grid {

@@ -26,6 +26,23 @@
   gap: 18px;
   flex-wrap: nowrap;
 }
+/* Occupy the free space before search without moving the original navigation. */
+@media (min-width: 961px) {
+  .shop-header .theme-toggle {
+    margin-left: -62px;
+  }
+}
+@media (801px <= width <= 960px) {
+  .shop-header .actions {
+    gap: 4px;
+  }
+  .shop-header .theme-toggle {
+    margin-left: -20px;
+  }
+  .shop-header nav {
+    white-space: nowrap;
+  }
+}
 .shop-header .icon-button b {
   font-size: 11px;
   line-height: 18px;
@@ -472,6 +489,27 @@ dialog:has(.zoom) {
 .zoom img {
   max-height: 70dvh;
 }
+.detail > *, .details > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.thumb, .config .actions {
+  flex-wrap: wrap;
+}
+.thumb button[aria-pressed="false"] {
+  border-color: var(--line);
+}
+.config .sku-options {
+  margin-top: 10px;
+  gap: 10px;
+}
+.zoom {
+  overflow: auto;
+}
+.zoom .bike-image {
+  min-width: 800px;
+  max-height: none;
+}
 @media (max-width: 1060px) {
   .shop-header nav {
     gap: 22px;
@@ -676,5 +714,147 @@ dialog:has(.zoom) {
   *:after,
   *:before {
     transition: none !important;
+  }
+}
+
+:root[data-theme='dark'] {
+  .shop-header {
+    background: var(--bg-primary);
+    color: var(--icon-primary);
+  }
+  .logo {
+    color: var(--text-primary);
+  }
+  .shop-header nav,
+  .filters label {
+    color: #e3edff;
+  }
+  .shop-header a.active {
+    color: var(--brand-highlight);
+  }
+  .shop-header .icon-button b {
+    background: var(--brand-primary);
+  }
+  .hero,
+  .hero-art {
+    background: var(--bg-primary);
+  }
+  .hero-art img {
+    filter: none;
+  }
+  .hero-art::after {
+    content: none;
+  }
+  .hero::before,
+  .hero::after {
+    pointer-events: none;
+  }
+  .hero::before {
+    background:
+      radial-gradient(ellipse 38% 50% at 28% 49%, rgb(18 56 140 / 31%), transparent),
+      linear-gradient(
+        90deg,
+        var(--bg-primary) 0% 9%,
+        rgb(8 15 29 / 99%) 23%,
+        rgb(8 15 29 / 95%) 33%,
+        rgb(8 15 29 / 79%) 42%,
+        rgb(8 15 29 / 38%) 52%,
+        rgb(8 15 29 / 5%) 66%,
+        transparent 74%
+      );
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      180deg,
+      rgb(8 15 29 / 22%),
+      transparent 20% 68%,
+      rgb(8 15 29 / 18%) 84%,
+      rgb(8 15 29 / 65%) 94%,
+      var(--bg-primary)
+    );
+  }
+  .hero h1 {
+    color: #f7faff;
+  }
+  .hero h1 em {
+    color: var(--brand-highlight);
+  }
+  .types a::after {
+    background: linear-gradient(0deg, #060b14f0, transparent 72%);
+  }
+  .guide::after {
+    background: linear-gradient(90deg, #0a1426fa, #0a14268c 54%, transparent 90%);
+  }
+  .product-card .row svg,
+  .list-item > svg {
+    color: var(--icon-secondary);
+  }
+  .product-card a:hover .row svg {
+    color: var(--brand-highlight);
+  }
+  .spec i,
+  .color {
+    border: 1px solid var(--text-muted);
+  }
+  .color[aria-pressed='true'],
+  .color.selected,
+  .thumb button {
+    outline-color: var(--border-active);
+    border-color: var(--border-active);
+  }
+  /* Keep white product photography, with contrasting controls over the image. */
+  .bike-image,
+  .thumb button,
+  .zoom {
+    background: white;
+  }
+  .main-image,
+  .product-card .like {
+    color: var(--bg-secondary);
+  }
+  .product-card .like:is(:hover, [aria-pressed='true']),
+  .main-image:hover {
+    color: var(--brand-primary);
+  }
+  footer.container {
+    background: var(--bg-deep);
+    box-shadow: 0 0 0 100vmax var(--bg-deep);
+    clip-path: inset(0 -100vmax);
+  }
+  @media (max-width: 800px) {
+    .hero::before {
+      background: linear-gradient(
+        0deg,
+        var(--bg-primary) 0% 30%,
+        rgb(8 15 29 / 85%) 39%,
+        rgb(8 15 29 / 32%) 53%,
+        transparent 66%
+      );
+    }
+    .hero::after {
+      background: linear-gradient(180deg, var(--bg-primary), transparent 11%);
+    }
+    .guide::after {
+      background: linear-gradient(90deg, #080f1df0, #080f1d52);
+    }
+  }
+  @media (max-width: 600px) {
+    /* Keep the front wheel above the headline without moving the text or CTA. */
+    .hero-art {
+      height: 60%;
+    }
+    .hero::before {
+      background: linear-gradient(
+        0deg,
+        var(--bg-primary) 0% 40%,
+        rgb(8 15 29 / 52%) 43%,
+        rgb(8 15 29 / 12%) 50%,
+        transparent 60%
+      );
+    }
   }
 }

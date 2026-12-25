@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
+﻿import { useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import {
   Eye,
   EyeOff,
@@ -10,14 +10,13 @@ import {
   MessagesSquare,
   LockKeyhole,
   LogOut,
-  Plus,
   MailCheck,
   Camera,
   Heart,
 } from 'lucide-react'
-import { Logo, Field, Crumb, Status, Empty } from '../../components/UI'
-import { Modal } from '../../components/Modal'
-import { useDemo, type Address, addressLine } from '../../demo'
+import { Logo, Field, Crumb, Empty } from '../../components/UI'
+import { ThemeToggle } from '../../components/Theme'
+import { useDemo } from '../../demo'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
@@ -133,9 +132,12 @@ export function Auth() {
         </div>
       </section>
       <div>
-        <Link className="muted" to="/">
-          ←　Về cửa hàng
-        </Link>
+        <div className="auth-nav">
+          <Link className="muted" to="/">
+            ←　Về cửa hàng
+          </Link>
+          {!admin && <ThemeToggle />}
+        </div>
         <form
           className="stack"
           autoComplete="off"
@@ -352,105 +354,4 @@ export function Favorites() {
   )
 }
 
-export function AddressForm({ address, finish }: { address?: Address; finish: (a?: Address) => void }) {
-  const { addresses, setAddresses } = useDemo()
-  const [primary, toggle] = useState(!addresses.length || addresses[0]?.id === address?.id)
-  return (
-    <Modal title="Địa chỉ giao hàng" onClose={() => finish()}>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const data = new FormData(e.currentTarget)
-          const value = (k: string) => String(data.get(k)).trim()
-          const a = {
-            id: address?.id || Date.now(),
-            name: value('name'),
-            phone: value('phone'),
-            area: value('area'),
-            city: value('city'),
-            street: value('street'),
-          }
-          const others = addresses.filter((x) => x.id !== a.id)
-          setAddresses(primary ? [a, ...others] : [...others, a])
-          finish(a)
-        }}
-      >
-        <div className="pair">
-          {(['name', 'phone', 'city', 'area', 'street'] as const).map((key, i) => (
-            <Field
-              key={key}
-              title={
-                ['Người nhận', 'Số điện thoại', 'Tỉnh / thành phố', 'Phường / xã', 'Số nhà, tên đường'][i]
-              }
-            >
-              <input required name={key} defaultValue={address?.[key]} />
-            </Field>
-          ))}
-        </div>
-        <label className="actions">
-          <input
-            type="checkbox"
-            checked={primary}
-            onChange={() => toggle(!primary)}
-            disabled={!addresses.length}
-          />
-          Dùng làm địa chỉ mặc định
-        </label>
-        <div className="row">
-          <button type="button" className="secondary" onClick={() => finish()}>
-            Hủy
-          </button>
-          <button className="primary">Lưu địa chỉ</button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-export function Addresses() {
-  const { addresses, setAddresses } = useDemo()
-  const [params] = useSearchParams()
-  const [edit, setEdit] = useState<Address | 'new' | null>(params.has('them') ? 'new' : null)
-  return (
-    <Account
-      title="Địa chỉ giao hàng"
-      action={
-        <button className="primary" onClick={() => setEdit('new')}>
-          <Plus size={18} />
-          Thêm địa chỉ
-        </button>
-      }
-    >
-      {addresses.map((a, i) => (
-        <article key={a.id} className="panel">
-          <div className="row">
-            <div className="actions">
-              <h3>{a.name}</h3>
-              {i === 0 && <Status>Mặc định</Status>}
-            </div>
-            <div className="actions">
-              <button className="link" onClick={() => setEdit(a)}>
-                Chỉnh sửa
-              </button>
-              <button className="danger" onClick={() => setAddresses(addresses.filter((b) => b.id !== a.id))}>
-                Xóa
-              </button>
-            </div>
-          </div>
-          <strong>{a.phone}</strong>
-          <p>{addressLine(a)}</p>
-          {i > 0 && (
-            <button
-              className="link"
-              onClick={() => setAddresses([a, ...addresses.filter((b) => b.id !== a.id)])}
-            >
-              Đặt làm mặc định
-            </button>
-          )}
-        </article>
-      ))}
-      {!addresses.length && <Empty>Chưa có địa chỉ giao hàng.</Empty>}
-      {edit && <AddressForm address={edit === 'new' ? undefined : edit} finish={() => setEdit(null)} />}
-    </Account>
-  )
-}
+export { AddressForm, Addresses } from './AddressBook'
