@@ -9,7 +9,6 @@ import { BikeImage } from '../catalog/ShopPanels'
 
 const people = ['Minh An', 'Đức Lâm', 'Linh Chi', 'Hoàng Nam', 'Khánh Vy', 'Quỳnh Anh']
 const email = ['minh.an', 'lam', 'chi', 'nam', 'vy', 'qa']
-const visibility = ['Hiển thị', 'Đang ẩn']
 function Input({ title, value = '', options }: { title: string; value?: string; options?: string[] }) {
   return (
     <Field title={title}>
@@ -171,99 +170,6 @@ export function Users({ edit = false }: { edit?: boolean }) {
           url: base + '/' + i,
         }))}
       />
-    </>
-  )
-}
-export function Taxonomy({ brand = false }: { brand?: boolean }) {
-  const word = brand ? 'thương hiệu' : 'danh mục'
-  const [items, list] = useState(
-    (brand
-      ? ['VELO7', 'Aero', 'Ridge', 'Terra', 'City']
-      : ['Xe đạp', 'Địa hình', 'Đường trường', 'Đường phố', 'Phụ kiện', 'Mũ bảo hiểm']
-    ).map((name, i) => ({
-      name,
-      count: [35, 12, 8, 15, 29, 7][i],
-      state: brand && i === 3 ? 'Đang ẩn' : 'Hiển thị',
-      parent: brand || i === 0 || i === 4 ? 'Không có' : i === 5 ? 'Phụ kiện' : 'Xe đạp',
-    })),
-  )
-  const [index, pick] = useState(brand ? 0 : 1)
-  const item = items[index]
-  return (
-    <>
-      <Heading
-        action={
-          <button className="primary" onClick={() => pick(items.length)}>
-            <Plus size={18} />
-            Thêm {word}
-          </button>
-        }
-      >
-        {brand ? 'Thương hiệu' : 'Danh mục sản phẩm'}
-      </Heading>
-      <div className="admin-split">
-        <Table
-          placeholder={'Tìm ' + word}
-          columns={[brand ? 'Tên và logo' : 'Tên danh mục', 'Sản phẩm', 'Trạng thái']}
-          rows={items.map((o) => ({
-            cells: [
-              (o.parent !== 'Không có' ? '　↳　' : '') + o.name,
-              o.count,
-              <Status key="status">{o.state}</Status>,
-            ],
-          }))}
-          selected={index}
-          onSelect={pick}
-        />
-        <form
-          className="panel"
-          key={index}
-          onSubmit={(e) => {
-            e.preventDefault()
-            const d = new FormData(e.currentTarget),
-              next = items.slice()
-            next[index] = {
-              name: String(d.get('Tên ' + word)),
-              count: item?.count || 0,
-              state: String(d.get('Trạng thái')),
-              parent: String(d.get('Danh mục cha') || 'Không có'),
-            }
-            list(next)
-          }}
-        >
-          <h3>
-            {item ? 'Sửa' : 'Thêm'} {word}
-          </h3>
-          <Input title={'Tên ' + word} value={item?.name} />
-          {brand ? (
-            <Field title="Logo thương hiệu">
-              <input type="file" accept="image/*" />
-            </Field>
-          ) : (
-            <Input
-              title="Danh mục cha"
-              value={item?.parent}
-              options={['Không có', ...items.filter((o) => o !== item).map((o) => o.name)]}
-            />
-          )}
-          <Input title="Trạng thái" value={item?.state} options={visibility} />
-          {!!item?.count && <p className="notice warn">Đã có sản phẩm liên kết. Không thể xóa.</p>}
-          <div className="row">
-            <button
-              type="button"
-              className="secondary"
-              disabled={!item || !!item.count}
-              onClick={() => {
-                list(items.filter((o) => o !== item))
-                pick(0)
-              }}
-            >
-              Xóa
-            </button>
-            <button className="primary">Lưu thay đổi</button>
-          </div>
-        </form>
-      </div>
     </>
   )
 }
