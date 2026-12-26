@@ -7,6 +7,8 @@ type AuthValue = {
   isAuthenticated: boolean
   isAdmin: boolean
   isUser: boolean
+  isLoggingOut: boolean
+  sessionCheckFailed: boolean
   refreshMe: () => Promise<void>
   setAuthenticatedUser: (user: AuthUser) => void
   logout: () => Promise<void>

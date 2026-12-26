@@ -54,6 +54,12 @@
   display: grid;
   gap: 12px;
 }
+.rail-bottom a.actions {
+  flex-wrap: nowrap;
+}
+.rail-bottom a.actions > div:last-child {
+  min-width: 0;
+}
 .rail-bottom p {
   font-size: 12px;
   color: var(--muted);

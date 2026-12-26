@@ -107,6 +107,59 @@ h3 {
   width: 40px;
   height: 40px;
 }
+.session-links,
+.session-links > *,
+.menu-list .logout-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.session-links > * {
+  white-space: nowrap;
+  min-height: 40px;
+  border-radius: 24px;
+  padding-inline: 8px;
+}
+.session-links .login-link {
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  padding-inline: 15px;
+}
+.session-links .account-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: clamp(90px, 10vw, 160px);
+}
+.pay-header .session-links {
+  flex-wrap: wrap;
+}
+.menu-list :is(.account-link, .login-link) {
+  justify-content: flex-start;
+  gap: 8px;
+}
+@media (max-width: 1350px) {
+  .shop-header .logout-link span {
+    display: none;
+  }
+  .shop-header .session-links {
+    gap: 0;
+  }
+  .shop-header nav {
+    gap: 18px;
+  }
+}
+@media (min-width: 961px) and (max-width: 1140px) {
+  .shop-header:has(.account-link) nav {
+    display: none;
+  }
+  .shop-header:has(.account-link) .mobile {
+    display: inline-flex;
+  }
+  .shop-header:has(.account-link) .logo {
+    margin-right: auto;
+  }
+}
 .home-header {
   position: fixed;
   inset: 0 0 auto;
@@ -254,7 +307,7 @@ h3 {
   }
 }
 @media (max-width: 620px) {
-  .shop-header .account-icon {
+  .shop-header .session-links {
     display: none;
   }
   .shop-header .logo {

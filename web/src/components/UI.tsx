@@ -10,6 +10,11 @@ export function Logo() {
     </Link>
   )
 }
+export function Initials({ name }: { name: string }) {
+  const initials = name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase()
+  return <div className="avatar" aria-hidden="true">{initials}</div>
+}
+
 export function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
     <label className="field">

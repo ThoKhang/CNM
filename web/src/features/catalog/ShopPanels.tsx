@@ -8,13 +8,15 @@ import {
   Menu,
   Search,
   ShoppingBag,
-  UserRound,
   ArrowRight,
 } from 'lucide-react'
 import { Logo, SearchBox, Empty } from '../../components/UI'
 import { Modal } from '../../components/Modal'
 import { ThemeToggle } from '../../components/Theme'
 import { useDemo } from '../../demo'
+import { SessionLinks } from '../auth/SessionLinks'
+import { shopLoginLink } from '../auth/loginRedirect'
+import { useAuth } from '../auth/useAuth'
 import { categories, formatPrice, filterBikes, type Bike, type Variant } from './sample'
 
 export function BikeImage({ bike }: { bike: Bike }) {
@@ -132,13 +134,11 @@ export function Header() {
           <button className="icon-button" aria-label="Tìm kiếm" onClick={() => open('Tìm xe đạp')}>
             <Search />
           </button>
-          <Link to="/tai-khoan" className="icon-button account-icon" aria-label="Tài khoản">
-            <UserRound />
-          </Link>
           <Link to="/gio-hang" className="icon-button" aria-label={'Giỏ hàng, ' + count + ' sản phẩm'}>
             <ShoppingBag />
             {count > 0 && <b>{count}</b>}
           </Link>
+          <div className="session-links"><SessionLinks /></div>
         </div>
       </div>
       {panel && (
@@ -147,9 +147,9 @@ export function Header() {
             <div className="stack menu-list" onClick={() => open('')}>
               {navigation}
               <Link to="/tai-khoan/yeu-thich">Xe yêu thích</Link>
-              <Link to="/tai-khoan">Tài khoản</Link>
               <Link to="/don-hang">Đơn hàng</Link>
-              <Link to="/dang-nhap">Đăng nhập</Link>
+              <hr />
+              <SessionLinks />
             </div>
           ) : (
             <>
@@ -205,6 +205,8 @@ export function Header() {
   )
 }
 export function Footer() {
+  const { user } = useAuth()
+  const location = useLocation()
   return (
     <footer className="store-footer">
       <div className="container footer-grid">
@@ -217,7 +219,9 @@ export function Footer() {
         </div>
         <div>
           <h4>Tài khoản</h4>
-          <Link to="/dang-nhap">Đăng nhập</Link>
+          {user ? <Link to="/tai-khoan">Hồ sơ cá nhân</Link> : (
+            <Link {...shopLoginLink(location)}>Đăng nhập</Link>
+          )}
           <Link to="/don-hang">Đơn hàng</Link>
           <Link to="/tai-khoan/yeu-thich">Xe yêu thích</Link>
         </div>

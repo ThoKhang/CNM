@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Wallet, Package, Users, Bike, ShoppingBag, Check } from 'lucide-react'
-import { Field, Select, Status } from '../../components/UI'
+import { Field, Initials, Select, Status } from '../../components/UI'
 import { Password } from '../account/Account'
 import { BikeImage } from '../catalog/ShopPanels'
 import { bikes, formatPrice } from '../catalog/sample'
@@ -9,16 +9,16 @@ import { useDemo, orderTotal } from '../../demo'
 import { Heading, Table } from './Layout'
 
 export function AdminProfile() {
-  const { notify } = useDemo()
+  const { notify, profile } = useDemo()
   return (
     <>
       <Heading>Hồ sơ quản trị</Heading>
       <div className="panel">
         <div className="actions">
-          <div className="avatar">QA</div>
+          <Initials name={profile.name} />
           <div>
-            <h3>Quỳnh Anh</h3>
-            <small>Quản trị viên　/　@quynhanh</small>
+            <h3>{profile.name}</h3>
+            <small>Quản trị viên　/　@{profile.username}</small>
           </div>
         </div>
       </div>
@@ -36,13 +36,13 @@ export function AdminProfile() {
             {i === 0 ? (
               <>
                 <Field title="Họ và tên">
-                  <input defaultValue="Quỳnh Anh" />
+                  <input defaultValue={profile.name} />
                 </Field>
                 <Field title="Email">
-                  <input defaultValue="qa@example.com" />
+                  <input defaultValue={profile.email} />
                 </Field>
                 <Field title="Số điện thoại">
-                  <input defaultValue="09•• ••• 240" />
+                  <input defaultValue={profile.phone} />
                 </Field>
               </>
             ) : (

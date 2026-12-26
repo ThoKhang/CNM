@@ -22,6 +22,7 @@ type Runtime = {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: 'unknown', user: null })
   const [failure, setFailure] = useState<'me' | 'logout' | null>(null)
+  const [isLoggingOut, setLoggingOut] = useState(false)
   const runtime = useRef<Runtime>({ user: null })
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -131,13 +132,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (active.logout) return
     const request = new AbortController()
     active.logout = request
+    setLoggingOut(true)
     try {
       await logoutSession(request.signal)
       if (!request.signal.aborted) clear('guest')
     } catch {
       if (!request.signal.aborted) setFailure('logout')
     } finally {
-      if (active.logout === request) active.logout = undefined
+      if (active.logout === request) {
+        active.logout = undefined
+        setLoggingOut(false)
+      }
     }
   }, [clear])
 
@@ -149,6 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: status === 'authenticated',
       isAdmin: user?.vai_tro === 'admin',
       isUser: user?.vai_tro === 'user',
+      isLoggingOut,
+      sessionCheckFailed: failure === 'me',
       refreshMe,
       setAuthenticatedUser: user => authenticate(user, true),
       logout,
@@ -157,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {failure && (
         <div role="alert">
           {failure === 'me' ? 'Không thể kiểm tra phiên.' : 'Chưa thể đăng xuất.'}{' '}
-          <button className="link" onClick={() => void (failure === 'me' ? refreshMe() : logout())}>
+          <button className="link" disabled={isLoggingOut} onClick={() => void (failure === 'me' ? refreshMe() : logout())}>
             Thử lại
           </button>
         </div>

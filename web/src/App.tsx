@@ -1,4 +1,5 @@
 import { useAuth } from './features/auth/useAuth'
+import { LoginPage } from './features/auth/LoginPage'
 import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
@@ -87,13 +88,13 @@ function SessionRoutes() {
             />
           </Route>
 
+          <Route path="/dang-nhap" element={<LoginPage />} />
+          <Route path="/admin/dang-nhap" element={<LoginPage />} />
           {[
-            'dang-nhap',
             'dang-ky',
             'xac-thuc',
             'quen-mat-khau',
             'dat-lai-mat-khau',
-            'admin/dang-nhap',
           ].map((s) => (
             <Route key={s} path={'/' + s} element={<Auth key={s} />} />
           ))}
