@@ -1,3 +1,4 @@
+import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
 import { About } from './features/catalog/About'
@@ -56,17 +57,17 @@ export default function App() {
             <Route path="/phu-kien" element={<Catalog accessories />} />
             <Route path="/san-pham/:slug" element={<Product key={pathname} />} />
 
-            <Route path="/tai-khoan" element={<Profile />} />
-            <Route path="/tai-khoan/yeu-thich" element={<Favorites />} />
-            <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
-            <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
-            <Route path="/tai-khoan/tu-van" element={<History />} />
+            <Route path="/tai-khoan" element={<RequireAuth><Profile /></RequireAuth>} />
+            <Route path="/tai-khoan/yeu-thich" element={<RequireAuth><Favorites /></RequireAuth>} />
+            <Route path="/tai-khoan/dia-chi" element={<RequireAuth><Addresses /></RequireAuth>} />
+            <Route path="/tai-khoan/danh-gia" element={<RequireAuth><Reviews /></RequireAuth>} />
+            <Route path="/tai-khoan/tu-van" element={<RequireAuth><History /></RequireAuth>} />
             <Route path="/gio-hang" element={<Cart />} />
-            <Route path="/thanh-toan" element={<Checkout />} />
-            <Route path="/ket-qua" element={<Payment />} />
-            <Route path="/don-hang" element={<Orders />} />
-            <Route path="/don-hang/:id" element={<OrderDetail />} />
-            <Route path="/danh-gia/:id" element={<Reviews />} />
+            <Route path="/thanh-toan" element={<RequireAuth><Checkout /></RequireAuth>} />
+            <Route path="/ket-qua" element={<RequireAuth><Payment /></RequireAuth>} />
+            <Route path="/don-hang" element={<RequireAuth><Orders /></RequireAuth>} />
+            <Route path="/don-hang/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
+            <Route path="/danh-gia/:id" element={<RequireAuth><Reviews /></RequireAuth>} />
             <Route
               path="/tu-van"
               element={
@@ -91,15 +92,15 @@ export default function App() {
           <Route path="/email/:slug?" element={<Mail />} />
 
           {/* DQ · Thanh toán Stripe */}
-          <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
-          <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
-          <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
+          <Route path="/thanh-toan/stripe" element={<RequireAuth><PaymentHub /></RequireAuth>} />
+          <Route path="/orders/:ma/payment" element={<RequireAuth><OrderPaymentPage /></RequireAuth>} />
+          <Route path="/orders/:ma/payment-result" element={<RequireAuth><PaymentResultPage /></RequireAuth>} />
           <Route path="/mock-stripe/:session" element={<MockStripePage />} />
-          <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-          <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
-          <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
+          <Route path="/admin/payments" element={<RequireAdmin><AdminPaymentsPage /></RequireAdmin>} />
+          <Route path="/admin/payments/:id" element={<RequireAdmin><AdminPaymentDetailPage /></RequireAdmin>} />
+          <Route path="/admin/webhooks" element={<RequireAdmin><AdminWebhooksPage /></RequireAdmin>} />
 
-          <Route path="/admin/*" element={<Admin />} />
+          <Route path="/admin/*" element={<RequireAdmin><Admin /></RequireAdmin>} />
           <Route path="/giao-dien" element={<ScreenIndex />} />
           <Route path="/kiem-tra" element={<HealthPage />} />
           <Route
