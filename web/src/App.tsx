@@ -1,6 +1,7 @@
 import { useEffect, lazy, Suspense } from 'react'
-import { Link, Route, Routes, useLocation, useMatch } from 'react-router'
-import { StoreMotion } from './components/StoreMotion'
+import { Link, Route, Routes, useLocation } from 'react-router'
+import { About } from './features/catalog/About'
+import { Showroom } from './features/studio/Showroom'
 import { Demo, useDemoState } from './demo'
 import { Storefront, Catalog } from './features/catalog/Storefront'
 import { Product } from './features/catalog/Product'
@@ -33,7 +34,6 @@ const loading = (
 export default function App() {
   const data = useDemoState()
   const { pathname } = useLocation()
-  const admin = useMatch('/admin/*')
   const { toast, notify } = data
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -46,11 +46,12 @@ export default function App() {
   }, [toast, notify])
   return (
     <Demo.Provider value={data}>
-      {!admin && <StoreMotion />}
       <Suspense fallback={loading}>
         <Routes>
           <Route element={<ShopLayout />}>
             <Route index element={<Storefront />} />
+            <Route path="/xe-3d/:slug?" element={<Showroom />} />
+            <Route path="/gioi-thieu" element={<About />} />
             <Route path="/xe-dap" element={<Catalog />} />
             <Route path="/phu-kien" element={<Catalog accessories />} />
             <Route path="/san-pham/:slug" element={<Product key={pathname} />} />

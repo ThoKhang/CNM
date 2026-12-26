@@ -112,13 +112,12 @@ export function Auth() {
     nav(next)
   }
   return (
-    <main className="auth">
+    <main className={'auth' + (!admin && !signup ? ' auth-road' : '')}>
       <section
         style={{
           backgroundImage:
-            'linear-gradient(180deg,#102b5099,transparent 40%,#102b50fa),url(/images/' +
-            (admin ? 'race' : signup ? 'urban' : 'trail') +
-            '.jpg)',
+            'linear-gradient(180deg,#03102077,transparent 40%,#031020cd),url(/images/' +
+            (admin ? 'race.jpg' : signup ? 'urban.jpg' : 'summit.webp') + ')',
         }}
       >
         <Logo />

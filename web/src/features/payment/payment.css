@@ -1,11 +1,10 @@
+@scope (.pay-shell, .mock-stripe) {
 .pay-shell { min-height: 100vh; background: #f6f7f8; }
 .pay-container { width: min(92%, 1240px); margin-inline: auto; }
 .pay-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 .pay-header > .row { min-height: 64px; flex-wrap: wrap; padding-block: 8px; }
 .pay-header nav { display: flex; gap: clamp(14px, 2.4vw, 32px); font-size: 15px; font-weight: 500; }
 .pay-header nav a.active { color: var(--accent); }
-.wordmark.small { font: italic 1000 24px/1 Arial, sans-serif; letter-spacing: -1.5px; }
-.wordmark.small span { color: var(--accent); }
 .pay-main { display: grid; gap: 20px; padding-block: 28px 64px; align-content: start; }
 .pay-main > * { min-width: 0; }
 
@@ -167,4 +166,5 @@ dialog { width: min(94%, 640px); }
   th, td { padding: 9px 10px; }
   .action-bar > * { flex: 1 1 100%; }
   .checkout-action .primary { width: 100%; }
+}
 }
