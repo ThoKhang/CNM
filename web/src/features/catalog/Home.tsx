@@ -1,44 +1,35 @@
+import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Box } from 'lucide-react'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { ProductCard } from './ShopPanels'
-import { featuredBikes, categories } from './sample'
+import { CatalogCard } from './CatalogCard'
+import { http } from '../../lib/http'
+import type { BrandOption, CategoryOption } from './catalogApi'
+import type { ProductData } from './productSelection'
 import { Studio } from '../studio/Showroom'
 import { Story } from './About'
 import './home.css'
 
-const rides = [
-  {
-    title: ['Bứt phá', 'mọi giới hạn.'],
-    art: 'summit.webp',
-    bike: 'aero-r1',
-    type: 0,
-    line: 'Xe đạp đường trường',
-    alt: 'Tay đua áo xanh trên cung đường đèo lúc bình minh',
-  },
-  {
-    title: ['Làm chủ', 'đường mòn.'],
-    art: 'rider.jpg',
-    bike: 'ridge-x3',
-    type: 1,
-    line: 'Xe đạp địa hình',
-    alt: 'Vượt đường núi gồ ghề trong nắng cuối ngày',
-  },
-  {
-    title: ['Rời phố,', 'tìm tự do.'],
-    art: 'expedition.webp',
-    bike: 'terra-g2',
-    type: 3,
-    line: 'Xe đạp Gravel',
-    alt: 'Đạp xe trên đường sỏi qua thảo nguyên',
-  },
-]
-const collections = ['race.jpg', 'trail.jpg', 'urban.jpg', 'expedition.webp']
+type Banner = { tieu_de: [string, string]; anh: string; danh_muc: string; mo_hinh: string; nhan: string; mo_ta_anh: string }
+type HomeData = {
+  banner: Banner[]
+  danh_muc: CategoryOption[]
+  thuong_hieu: (BrandOption & { logo_url: string | null })[]
+  moi: ProductData[]
+  noi_bat: ProductData[]
+  ban_chay: ProductData[]
+  theo_danh_muc: { danh_muc: CategoryOption; san_pham: ProductData[] }[]
+}
 
-function Cover() {
+const collections: Record<string, string> = {
+  'duong-truong': 'race.jpg', 'dia-hinh': 'trail.jpg', 'do-thi': 'urban.jpg', gravel: 'expedition.webp',
+}
+
+function Cover({ rides }: { rides: Banner[] }) {
   const [current, setCurrent] = useState(0)
   const start = useRef<{ x: number; y: number } | null>(null)
-  const ride = rides[current]
+  const active = current % rides.length
+  const ride = rides[active]
   const move = (step: number) => setCurrent((i) => (i + step + rides.length) % rides.length)
   return (
     <section
@@ -60,40 +51,40 @@ function Cover() {
     >
       {rides.map((item, i) => (
         <img
-          key={item.art}
-          className={'cover-art' + (current === i ? ' is-current' : '')}
-          src={'/images/' + item.art}
-          alt={item.alt}
+          key={item.anh}
+          className={'cover-art' + (active === i ? ' is-current' : '')}
+          src={item.anh}
+          alt={item.mo_ta_anh}
           aria-hidden={current !== i}
           fetchPriority={i === 0 ? 'high' : 'low'}
         />
       ))}
       <div className="container cover-inner">
-        <div key={ride.bike} className="cover-text" aria-live="polite">
-          <p className="kicker">{ride.line}</p>
+        <div key={ride.mo_hinh} className="cover-text" aria-live="polite">
+          <p className="kicker">{ride.nhan}</p>
           <h1>
-            {ride.title[0]}
+            {ride.tieu_de[0]}
             <br />
-            {ride.title[1]}
+            {ride.tieu_de[1]}
           </h1>
           <div className="cover-links">
-            <Link className="cta" to={'/xe-dap?danh_muc=' + categories[ride.type].slug}>
+            <Link className="cta" to={'/xe-dap?danh_muc=' + ride.danh_muc}>
               Khám phá xe <ArrowUpRight size={20} />
             </Link>
-            <Link className="cta glass" to={'/xe-3d/' + ride.bike}>
+            <Link className="cta glass" to={'/xe-3d/' + ride.mo_hinh}>
               <Box size={20} /> Xem xe 3D
             </Link>
           </div>
         </div>
         <div className="cover-foot">
           <div className="slides">
-            0{current + 1}
+            0{active + 1}
             <div>
               {rides.map((item, i) => (
                 <button
-                  key={item.art}
-                  aria-label={'Xem ' + item.line}
-                  aria-pressed={current === i}
+                  key={item.anh}
+                  aria-label={'Xem ' + item.nhan}
+                  aria-pressed={active === i}
                   onClick={() => setCurrent(i)}
                 />
               ))}
@@ -114,7 +105,7 @@ function Cover() {
   )
 }
 
-function Highlights() {
+function ProductRail({ title, products, href }: { title: string; products: ProductData[]; href?: string }) {
   const rail = useRef<HTMLDivElement>(null)
   function slide(direction: number) {
     const row = rail.current!
@@ -132,10 +123,12 @@ function Highlights() {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     })
   }
+  if (!products.length) return null
   return (
     <section className="container collection">
       <div className="section-top">
-        <h2>Xe đạp nổi bật</h2>
+        <h2>{title}</h2>
+        {href && <Link to={href}>Xem tất cả <ArrowUpRight size={19} /></Link>}
         <div className="slide-nav">
           <button aria-label="Xe trước" onClick={() => slide(-1)}>
             <ArrowLeft />
@@ -146,8 +139,8 @@ function Highlights() {
         </div>
       </div>
       <div className="highlight-rail" ref={rail}>
-        {featuredBikes.map((bike) => (
-          <ProductCard key={bike.id} bike={bike} />
+        {products.map((product) => (
+          <CatalogCard key={product.ma_san_pham} product={product} />
         ))}
       </div>
     </section>
@@ -156,11 +149,31 @@ function Highlights() {
 
 export function Storefront() {
   const [params] = useSearchParams()
+  const query = useQuery({
+    queryKey: ['store-home'],
+    queryFn: async ({ signal }) => (await http.get<{ data: HomeData }>('/api/v1/home', { signal })).data.data,
+    enabled: !params.has('danh_muc'),
+    retry: false,
+  })
   if (params.has('danh_muc')) return <Navigate replace to={'/xe-dap?' + params} />
   return (
     <main className="home">
-      <Cover />
-      <section className="container collection">
+      {query.isPending && <p className="container" role="status">Đang tải trang chủ…</p>}
+      {query.isError && <div className="container actions" role="alert">
+        Không tải được dữ liệu trang chủ. <button className="secondary" onClick={() => query.refetch()}>Thử lại</button>
+      </div>}
+      {query.data && <HomeCatalog home={query.data} />}
+      <Studio />
+      <Story />
+    </main>
+  )
+}
+
+function HomeCatalog({ home }: { home: HomeData }) {
+  return (
+    <>
+      {home.banner.length > 0 && <Cover rides={home.banner} />}
+      {home.danh_muc.length > 0 && <section className="container collection">
         <div className="section-top">
           <h2>Khám phá dòng xe</h2>
           <Link to="/xe-dap">
@@ -168,19 +181,36 @@ export function Storefront() {
           </Link>
         </div>
         <div className="collection-grid">
-          {collections.map((cover, i) => (
-            <Link key={cover} to={'/xe-dap?danh_muc=' + categories[i].slug}>
-              <img src={'/images/' + cover} alt="" />
+          {home.danh_muc.map((category) => (
+            <Link key={category.ma_danh_muc} to={'/xe-dap?danh_muc=' + category.duong_dan_tinh}>
+              <img src={'/images/' + (collections[category.duong_dan_tinh] ?? 'urban.jpg')} alt="" />
               <span>
-                {categories[i].name} <ArrowUpRight />
+                {category.ten_danh_muc} <ArrowUpRight />
               </span>
             </Link>
           ))}
         </div>
-      </section>
-      <Highlights />
-      <Studio />
-      <Story />
-    </main>
+      </section>}
+      {home.thuong_hieu.length > 0 && (
+        <section className="container collection">
+          <div className="section-top"><h2>Thương hiệu</h2></div>
+          <div className="actions">
+            {home.thuong_hieu.map((brand) => (
+              <Link className="secondary" key={brand.ma_thuong_hieu} to={'/xe-dap?thuong_hieu=' + brand.duong_dan_tinh}>
+                {brand.logo_url && <img src={brand.logo_url.startsWith('/api/') ? (http.defaults.baseURL ?? '') + brand.logo_url : brand.logo_url} alt="" width={28} height={28} />}
+                {brand.ten_thuong_hieu}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <ProductRail title="Sản phẩm mới" products={home.moi} href="/xe-dap?sort=moi_nhat" />
+      <ProductRail title="Xe đạp nổi bật" products={home.noi_bat} />
+      <ProductRail title="Sản phẩm bán chạy" products={home.ban_chay} />
+      {home.theo_danh_muc.map(({ danh_muc, san_pham }) => (
+        <ProductRail key={danh_muc.ma_danh_muc} title={danh_muc.ten_danh_muc} products={san_pham}
+          href={'/xe-dap?danh_muc=' + danh_muc.duong_dan_tinh} />
+      ))}
+    </>
   )
 }
