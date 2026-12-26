@@ -110,6 +110,17 @@ export const bikes: Bike[] = [
     variants: [{ sku: 'V1-DEN', size: '', price: 390000, stock: 12 }],
   },
 ]
+
+// Order shared by the featured rail and the 3D showroom.
+export const featuredBikes = ['aero-r1', 'ridge-x3', 'terra-g2', 'city-s1', 'di-hoc-01']
+  .map(id => bikes.find(bike => bike.id === id))
+  .filter((bike): bike is Bike => Boolean(bike?.wheel))
+
+export function previewBike(slug: string) {
+  const id = slug === 'xe-mau-di-hoc-01' ? 'di-hoc-01' : slug
+  return bikes.find(bike => bike.id === id)
+}
+
 export const variants = bikes.flatMap((bike) => bike.variants.map((v) => ({ ...v, bike })))
 export const skuInfo = (sku: string) => variants.find((v) => v.sku === sku)!
 export const spec = (bike: Bike, size: string) => [bike.color, size, bike.wheel].filter(Boolean).join(' / ')

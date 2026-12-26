@@ -6,7 +6,7 @@ export function Logo() {
   return (
     <Link to="/" className="logo" aria-label="VELO7 - Trang chủ">
       <img src="/favicon.svg" alt="" />
-      VELO7
+      <span>VELO7</span>
     </Link>
   )
 }

@@ -21,10 +21,12 @@ Mở [http://localhost:5173](http://localhost:5173/). Lưu tệp trong `src` đ�
 
 ### Xem giao diện VELO7
 
-Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 21 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Trang chi tiết và sản phẩm liên quan đọc dữ liệu từ Laravel. Xem mục 2 để nạp xe mẫu.
+Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 23 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Trang chi tiết và sản phẩm liên quan đọc dữ liệu từ Laravel. Xem mục 2 để nạp xe mẫu.
 
 | Muốn thử | Bắt đầu tại |
 | --- | --- |
+| Chuyển mẫu, xoay xe và thu phóng | [Trải nghiệm 3D](http://localhost:5173/xe-3d) |
+| Tìm hiểu VELO7 và các cách chọn xe | [Về VELO7](http://localhost:5173/gioi-thieu) |
 | Chọn xe, tìm kiếm, lọc và lưu yêu thích | [Trang chủ](http://localhost:5173/) hoặc [Danh sách xe](http://localhost:5173/xe-dap) |
 | Đổi giữa khung M còn hàng và khung L hết hàng | [Đi Học 01](http://localhost:5173/san-pham/di-hoc-01) |
 | Chọn sản phẩm, đặt hàng, kiểm tra kết quả và hủy đơn | [Giỏ hàng](http://localhost:5173/gio-hang) |
@@ -34,6 +36,16 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
 Giỏ hàng, đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Đăng nhập trên giao diện mẫu chưa tạo phiên Sanctum. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
+
+### Xem xe 3D
+
+Có thể mở trực tiếp [Aero R1 Carbon](http://localhost:5173/xe-3d/aero-r1), chọn mẫu khác ở dải ảnh dưới khung xe hoặc bấm **3D** trên thẻ xe. Trên trang chi tiết, dùng **Xem 3D** để đổi giữa ảnh và mô hình.
+
+- Kéo để xoay ngang hoặc dọc. Bấm vào khung xe rồi lăn chuột để thu phóng, kéo chuột phải để dịch chuyển. Trên điện thoại, dùng hai ngón tay để thu phóng.
+- Dùng các nút **−**, **+**, **Tự xoay** và **Góc nhìn ban đầu**. Nút toàn màn hình xuất hiện khi trình duyệt hỗ trợ. Khi khung xe có tiêu điểm, có thể dùng các phím mũi tên, `+`, `-` và `Home`.
+- Năm mô hình minh họa được dựng từ ảnh tham khảo. Luôn xem thông số sản phẩm để chọn kích cỡ. Trình duyệt cần WebGL 2 để xoay xe. Nếu không khởi tạo được 3D, trang hiển thị ảnh và nút **Thử lại**.
+
+Trang chủ, bộ sưu tập và khu xem 3D dùng dữ liệu mẫu tại frontend. Trang chi tiết ưu tiên dữ liệu Laravel. Khi mất kết nối hoặc API chưa có sản phẩm mẫu, trang có bản xem trước và không cho đặt mua từ dữ liệu chưa xác nhận.
 
 ## 2. Thử kết nối backend
 
@@ -64,7 +76,9 @@ Chỉ nạp trên DB phát triển dành cho dữ liệu mẫu. Nếu seeder bá
 | --- | --- |
 | Khởi tạo React, Router, TanStack Query | [src/main.tsx](src/main.tsx) |
 | Thêm đường dẫn trang | [src/App.tsx](src/App.tsx) |
-| Sửa trang chủ và bộ lọc | [Storefront.tsx](src/features/catalog/Storefront.tsx) và [catalog.css](src/features/catalog/catalog.css) |
+| Sửa trang chủ và trang giới thiệu | [Home.tsx](src/features/catalog/Home.tsx), [About.tsx](src/features/catalog/About.tsx) và [home.css](src/features/catalog/home.css) |
+| Sửa mô hình, camera và điều khiển | [bicycle.ts](src/features/studio/bicycle.ts), [scene.ts](src/features/studio/scene.ts) và [Viewer.tsx](src/features/studio/Viewer.tsx) |
+| Sửa danh sách sản phẩm và bộ lọc | [Storefront.tsx](src/features/catalog/Storefront.tsx) và [catalog.css](src/features/catalog/catalog.css) |
 | Sửa trang chi tiết xe và cách chọn SKU | [Product.tsx](src/features/catalog/Product.tsx) và [productSelection.ts](src/features/catalog/productSelection.ts) |
 | Sửa đầu trang, tìm kiếm, thẻ sản phẩm và chân trang | [ShopPanels.tsx](src/features/catalog/ShopPanels.tsx) |
 | Đối chiếu mã Figma với đường dẫn | [ScreenIndex.tsx](src/ScreenIndex.tsx) |

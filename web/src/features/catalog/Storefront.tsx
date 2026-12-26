@@ -1,66 +1,13 @@
 import { useState } from 'react'
-import { ArrowRight, SlidersHorizontal } from 'lucide-react'
-import { Link, Navigate, useSearchParams } from 'react-router'
-import alpine from '../../assets/alpine.webp'
+import { SlidersHorizontal } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
-import { Categories, ProductCard } from './ShopPanels'
+import { ProductCard } from './ShopPanels'
 import { bikes, categories, filterBikes, formatPrice, variants } from './sample'
 import './catalog.css'
 
-export function Storefront() {
-  const [params] = useSearchParams()
-  if (params.has('danh_muc')) return <Navigate replace to={'/xe-dap?' + params} />
-  return (
-    <main className="home">
-      <section className="hero">
-        <div className="hero-art">
-          <img src="/images/rider.jpg" alt="Tay đua xe địa hình trên đường núi" />
-        </div>
-        <div className="container">
-          <h1 className="display">
-            Bứt phá
-            <br />
-            <em>Giới hạn</em>
-          </h1>
-          <Link to="/xe-dap" className="primary">
-            Khám phá xe <ArrowRight size={21} />
-          </Link>
-        </div>
-      </section>
-      <div className="container">
-        <section className="by-type">
-          <h2 className="display">Chọn dòng xe</h2>
-          <Categories />
-        </section>
-        <section className="featured">
-          <div className="row">
-            <h2 className="display">Xe nổi bật</h2>
-            <Link className="link" to="/xe-dap">
-              Xem tất cả xe <ArrowRight size={17} />
-            </Link>
-          </div>
-          <div className="products">
-            {[bikes[0], bikes[3], bikes[2], bikes[1]].map((b) => (
-              <ProductCard key={b.id} bike={b} />
-            ))}
-          </div>
-        </section>
-        <section className="guide">
-          <img src={alpine} alt="Xe đạp đua trên cung đường núi" />
-          <h2 className="display">
-            Bạn thường đạp xe
-            <br />
-            <em>ở đâu?</em>
-          </h2>
-          <Link to="/tu-van" className="primary">
-            Tư vấn chọn xe <ArrowRight size={20} />
-          </Link>
-        </section>
-      </div>
-    </main>
-  )
-}
+export { Storefront } from './Home'
 
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const [params, setParams] = useSearchParams()
@@ -193,7 +140,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     </>
   )
   return (
-    <main className="container page">
+    <main className="container page catalog-page">
       <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
       <h1 className="display">
         {filters.getAll('danh_muc').length === 1 ? selected?.name : 'Xe đạp & phụ kiện'}

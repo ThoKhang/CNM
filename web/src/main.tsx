@@ -10,6 +10,7 @@ import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './components/Theme'
 import './theme.css'
+import './design.css'
 import './components/storeMotion.css'
 
 const queryClient = new QueryClient()

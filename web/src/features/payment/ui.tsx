@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
+import { NavLink } from 'react-router'
+import { Logo } from '../../components/UI'
 import { AlertTriangle, CheckCircle2, Copy, Info, XCircle } from 'lucide-react'
 import { ApiError, type Payment } from './types.ts'
 import { errorHint } from './errors.ts'
@@ -117,7 +118,7 @@ export function PaymentLayout({ children, admin = false }: { children: ReactNode
     <div className="pay-shell">
       <header className="pay-header">
         <div className="pay-container row">
-          <Link className="wordmark small" to="/" aria-label="VELO7 trang chủ">VELO<span>7</span></Link>
+          <Logo />
           <nav aria-label="Thanh toán">
             <NavLink to="/thanh-toan/stripe" end>Thanh toán đơn</NavLink>
             <NavLink to="/admin/payments">Giao dịch</NavLink>
