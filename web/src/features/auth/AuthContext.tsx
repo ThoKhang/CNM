@@ -1,90 +1,168 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
-import { ApiError, onSessionError } from '../../lib/http'
+import { abortSessionRequests, ApiError, setUnauthorizedHandler } from '../../lib/http'
 import { getMe, logoutSession } from './api'
-import type { AuthStatus, AuthUser } from './types'
+import { loginRedirect } from './loginRedirect'
 import { createSessionSync } from './sessionSync'
-type Reason = 'guest' | 'expired' | 'locked'
-type Context = {
-  user: AuthUser | null; status: AuthStatus; isAuthenticated: boolean; isAdmin: boolean; isUser: boolean
-  refreshMe: () => Promise<void>; setAuthenticatedUser: (user: AuthUser) => void
-  logout: () => Promise<void>; clearSessionLocally: (reason: Reason) => void
+import type { AuthUser, SessionEnd } from './types'
+import { AuthContext } from './useAuth'
+
+type Session =
+  | { status: 'unknown' | SessionEnd; user: null }
+  | { status: 'authenticated'; user: AuthUser }
+
+type Runtime = {
+  user: AuthUser | null
+  me?: AbortController
+  logout?: AbortController
+  sync?: ReturnType<typeof createSessionSync>
 }
-const AuthContext = createContext<Context | null>(null)
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [status, setStatus] = useState<AuthStatus>('unknown')
-  const [failure, setFailure] = useState(false)
-  const current = useRef<AuthStatus>('unknown')
-  const controller = useRef<AbortController | null>(null)
-  const generation = useRef(0)
-  const sync = useRef<ReturnType<typeof createSessionSync> | null>(null)
+  const [session, setSession] = useState<Session>({ status: 'unknown', user: null })
+  const [failure, setFailure] = useState<'me' | 'logout' | null>(null)
+  const runtime = useRef<Runtime>({ user: null })
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
-  const locationRef = useRef(location)
-  locationRef.current = location
-  const clear = useCallback((reason: Reason, broadcast = true, redirect = true) => {
-    generation.current++
-    controller.current?.abort()
-    current.current = reason
-    setUser(null); setStatus(reason); setFailure(false)
-    void queryClient.cancelQueries()
-    queryClient.removeQueries()
-    queryClient.getMutationCache().clear()
-    if (broadcast) sync.current?.send('LOGOUT')
-    const from = locationRef.current.pathname + locationRef.current.search
-    if (redirect && !locationRef.current.pathname.endsWith('/dang-nhap')) {
-      navigate('/dang-nhap?returnTo=' + encodeURIComponent(from), { replace: true, state: { from } })
+  const locationRef = useRef({ location, navigate })
+
+  // useNavigate có thể thay đổi khi chuyển trang. Chỉ đăng ký phiên một lần.
+  useEffect(() => {
+    locationRef.current = { location, navigate }
+  }, [location, navigate])
+
+  const discardPrivateData = useCallback(() => {
+    const active = runtime.current
+    active.me?.abort()
+    active.logout?.abort()
+    active.user = null
+    abortSessionRequests()
+    const privateQueries = {
+      predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+        queryKey[0] !== 'products' && queryKey[0] !== 'health',
     }
-  }, [navigate, queryClient])
+    void queryClient.cancelQueries(privateQueries)
+    queryClient.removeQueries(privateQueries)
+    queryClient.getMutationCache().clear()
+  }, [queryClient])
+
+  const clear = useCallback((reason: SessionEnd, broadcast = true, redirect = true) => {
+    discardPrivateData()
+    setSession({ status: reason, user: null })
+    setFailure(null)
+    if (broadcast) runtime.current.sync?.send('LOGOUT')
+
+    const { location, navigate } = locationRef.current
+    if (redirect && !/^\/(admin\/)?dang-nhap\/?$/.test(location.pathname)) {
+      const { to, state } = loginRedirect(location)
+      void navigate(to, { replace: true, state })
+    }
+  }, [discardPrivateData])
+
+  const authenticate = useCallback((user: AuthUser, broadcast: boolean) => {
+    const active = runtime.current
+    if (user.trang_thai_hoat_dong !== true) {
+      clear('locked', broadcast || !!active.user, !!active.user)
+      return
+    }
+    active.me?.abort()
+    if (active.user && active.user.ma_nguoi_dung !== user.ma_nguoi_dung) discardPrivateData()
+    active.user = user
+    setSession({ status: 'authenticated', user })
+    setFailure(null)
+    if (broadcast) active.sync?.send('SESSION_UPDATED')
+  }, [clear, discardPrivateData])
+
   const refreshMe = useCallback(async () => {
-    controller.current?.abort()
-    const abort = new AbortController()
-    controller.current = abort
-    const version = ++generation.current
-    setFailure(false)
+    const active = runtime.current
+    active.me?.abort()
+    const request = new AbortController()
+    active.me = request
     try {
-      const next = await getMe(abort.signal)
-      if (abort.signal.aborted || version !== generation.current) return
-      if (!next.trang_thai_hoat_dong) { clear('locked'); return }
-      setUser(next); setStatus('authenticated'); current.current = 'authenticated'
+      const user = await getMe(request.signal)
+      if (!request.signal.aborted) authenticate(user, false)
     } catch (error) {
-      if (abort.signal.aborted || version !== generation.current) return
+      // Nếu interceptor đã kết thúc phiên, giữ nguyên trạng thái expired hoặc locked.
+      if (request.signal.aborted) return
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
         clear(error.status === 403 ? 'locked' : 'guest', false, false)
-      } else setFailure(true)
+      } else {
+        setFailure('me')
+      }
+    } finally {
+      if (active.me === request) active.me = undefined
+    }
+  }, [authenticate, clear])
+
+  useEffect(() => {
+    const active = runtime.current
+    const sync = createSessionSync(event => {
+      if (event.type === 'LOGOUT') {
+        clear('guest', false)
+      } else {
+        // Cookie phiên có thể thuộc tài khoản khác. Ẩn dữ liệu cũ trước khi đọc lại.
+        discardPrivateData()
+        setSession({ status: 'unknown', user: null })
+        setFailure(null)
+        void refreshMe()
+      }
+    })
+    active.sync = sync
+    const unsubscribe = setUnauthorizedHandler(error => {
+      if (active.user) clear(error.status === 401 ? 'expired' : 'locked')
+    })
+    // StrictMode có thể dọn effect đầu tiên ngay khi mount. Chỉ gửi GET cho lần còn hiệu lực.
+    queueMicrotask(() => {
+      if (active.sync === sync) void refreshMe()
+    })
+    return () => {
+      active.me?.abort()
+      active.logout?.abort()
+      unsubscribe()
+      sync.close()
+      active.sync = undefined
+    }
+  }, [clear, discardPrivateData, refreshMe])
+
+  const logout = useCallback(async () => {
+    const active = runtime.current
+    if (active.logout) return
+    const request = new AbortController()
+    active.logout = request
+    try {
+      await logoutSession(request.signal)
+      if (!request.signal.aborted) clear('guest')
+    } catch {
+      if (!request.signal.aborted) setFailure('logout')
+    } finally {
+      if (active.logout === request) active.logout = undefined
     }
   }, [clear])
-  useEffect(() => {
-    sync.current = createSessionSync(event => {
-      if (event.type === 'LOGOUT') clear('guest', false)
-      else void refreshMe()
-    })
-    const unsubscribe = onSessionError(error => {
-      if (current.current === 'authenticated' && (error.status === 401 || error.status === 403)) clear(error.status === 401 ? 'expired' : 'locked')
-    })
-    void refreshMe()
-    return () => { generation.current++; controller.current?.abort(); unsubscribe(); sync.current?.close() }
-  }, [clear, refreshMe])
-  const setAuthenticatedUser = (next: AuthUser) => {
-    if (!next.trang_thai_hoat_dong) { clear('locked'); return }
-    generation.current++; controller.current?.abort()
-    setUser(next); setStatus('authenticated'); current.current = 'authenticated'
-    sync.current?.send('SESSION_UPDATED')
-  }
-  const logout = async () => {
-    clear('guest')
-    await logoutSession()
-  }
-  return <AuthContext.Provider value={{ user, status, isAuthenticated: status === 'authenticated', isAdmin: status === 'authenticated' && user?.vai_tro === 'admin', isUser: status === 'authenticated' && user?.vai_tro === 'user', refreshMe, setAuthenticatedUser, logout, clearSessionLocally: clear }}>
-    {failure && <div role="alert">Kh?ng th? ki?m tra phi?n. <button onClick={() => void refreshMe()}>Th? l?i</button></div>}
-    {children}
-  </AuthContext.Provider>
-}
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) throw new Error('Thi?u AuthProvider')
-  return context
+
+  const { user, status } = session
+  return (
+    <AuthContext.Provider value={{
+      user,
+      status,
+      isAuthenticated: status === 'authenticated',
+      isAdmin: user?.vai_tro === 'admin',
+      isUser: user?.vai_tro === 'user',
+      refreshMe,
+      setAuthenticatedUser: user => authenticate(user, true),
+      logout,
+      clearSessionLocally: clear,
+    }}>
+      {failure && (
+        <div role="alert">
+          {failure === 'me' ? 'Không thể kiểm tra phiên.' : 'Chưa thể đăng xuất.'}{' '}
+          <button className="link" onClick={() => void (failure === 'me' ? refreshMe() : logout())}>
+            Thử lại
+          </button>
+        </div>
+      )}
+      {children}
+    </AuthContext.Provider>
+  )
 }

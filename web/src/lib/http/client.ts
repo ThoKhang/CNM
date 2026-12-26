@@ -26,7 +26,7 @@ export function setUnauthorizedHandler(handler: Handler | null) {
   }
 }
 
-// Giữ hỗ trợ đăng ký và hủy theo từng listener cho AuthProvider hiện có.
+// Giữ tương thích với các listener dùng API cũ.
 const listeners = new Set<Handler>()
 export function onSessionError(listener: Handler) {
   listeners.add(listener)
@@ -39,7 +39,7 @@ function isSessionError(error: ApiError, url = '') {
   // Laravel còn trả KHONG_CO_QUYEN khi middleware khóa phiên trên các API này.
   // 403 trên API quản trị cũng có thể chỉ là thiếu quyền.
   return error.code === 'TAI_KHOAN_BI_KHOA' ||
-    /^\/api\/v1\/(?:me(?:\/password|\/social\/[^/]+(?:\/link)?)?|auth\/(?:login|logout))\/?$/.test(url.split('?')[0])
+    /^\/api\/v1\/(?:me(?:\/.*)?|auth\/(?:login|logout))\/?$/.test(url.split('?')[0])
 }
 
 export async function ensureCsrfCookie(signal?: AbortSignal): Promise<void> {
@@ -47,7 +47,21 @@ export async function ensureCsrfCookie(signal?: AbortSignal): Promise<void> {
 }
 
 const writes = new Set(['post', 'patch', 'put', 'delete'])
+let sessionRequests = new AbortController()
+
+export function abortSessionRequests() {
+  sessionRequests.abort()
+  sessionRequests = new AbortController()
+}
+
 http.interceptors.request.use(async config => {
+  // Các API riêng tư gọi trực tiếp (ví dụ sổ địa chỉ) cũng phải dừng khi đổi phiên.
+  if (/^\/api\/v1\/(?!products\b|health\b)/.test(config.url ?? '')) {
+    const session = sessionRequests.signal
+    config.signal = config.signal
+      ? AbortSignal.any([session, config.signal as AbortSignal])
+      : session
+  }
   if (writes.has(config.method ?? '')) {
     await ensureCsrfCookie(config.signal as AbortSignal | undefined)
   }

@@ -1,13 +1,26 @@
+type SocialProvider = 'google' | 'facebook'
+
 export type AuthUser = {
   ma_nguoi_dung: string
   ho_ten: string
   ten_dang_nhap: string
   email: string
-  so_dien_thoai?: string | null
+  so_dien_thoai: string | null
+  anh_dai_dien: string | null
   vai_tro: 'user' | 'admin'
   trang_thai_hoat_dong: boolean
-  thoi_gian_xac_thuc_email?: string | null
-  nha_cung_cap_da_lien_ket: Array<'google' | 'facebook'>
+  thoi_gian_xac_thuc_email: string | null
+  ngay_tao: string | null
+  ngay_cap_nhat: string | null
+  nha_cung_cap_da_lien_ket: SocialProvider[]
+  socialAccounts: Array<{
+    ma_tai_khoan_mxh: string
+    nha_cung_cap: SocialProvider
+    ngay_lien_ket: string | null
+  }>
+  // UserResource hiện chưa cung cấp cờ này.
   co_mat_khau?: boolean
 }
+
 export type AuthStatus = 'unknown' | 'guest' | 'authenticated' | 'expired' | 'locked'
+export type SessionEnd = Exclude<AuthStatus, 'unknown' | 'authenticated'>

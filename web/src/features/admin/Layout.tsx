@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Logo, SearchBox, Select } from '../../components/UI'
 import { normalize } from '../catalog/sample'
+import { useAuth } from '../auth/useAuth'
 import './admin.css'
 
 const nav = [
@@ -40,6 +41,7 @@ const nav = [
   ['Email', '/email', Mail],
 ] as const
 export function AdminLayout() {
+  const { logout } = useAuth()
   const [menu, setMenu] = useState(false)
   const { pathname } = useLocation()
   const title =
@@ -73,10 +75,10 @@ export function AdminLayout() {
               <p>Quản trị viên</p>
             </div>
           </Link>
-          <Link className="actions" to="/admin/dang-nhap">
+          <button className="actions" type="button" onClick={() => void logout()}>
             <LogOut size={18} />
             Đăng xuất
-          </Link>
+          </button>
         </div>
       </aside>
       <div className="admin-main">

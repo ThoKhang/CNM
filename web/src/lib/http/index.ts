@@ -1,2 +1,2 @@
 export { ApiError } from './ApiError'
-export { http, ensureCsrfCookie, setUnauthorizedHandler, onSessionError } from './client'
+export { http, ensureCsrfCookie, setUnauthorizedHandler, onSessionError, abortSessionRequests } from './client'

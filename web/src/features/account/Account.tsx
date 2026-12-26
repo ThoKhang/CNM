@@ -17,6 +17,7 @@ import {
 import { Logo, Field, Crumb, Empty } from '../../components/UI'
 import { ThemeToggle } from '../../components/Theme'
 import { useDemo } from '../../demo'
+import { useAuth } from '../auth/useAuth'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
@@ -211,7 +212,6 @@ const links = [
   ['Lịch sử tư vấn', '/tai-khoan/tu-van', MessagesSquare],
   ['Xe yêu thích', '/tai-khoan/yeu-thich', Heart],
   ['Đổi mật khẩu', '/doi-mat-khau', LockKeyhole],
-  ['Đăng xuất', '/dang-nhap', LogOut],
 ] as const
 export function Account({
   title,
@@ -223,6 +223,7 @@ export function Account({
   action?: ReactNode
 }) {
   const { profile } = useDemo()
+  const { logout } = useAuth()
   return (
     <main className="container page">
       <Crumb>Tài khoản　/　{title}</Crumb>
@@ -249,6 +250,10 @@ export function Account({
                 {s}
               </NavLink>
             ))}
+            <button type="button" onClick={() => void logout()}>
+              <LogOut size={19} />
+              Đăng xuất
+            </button>
           </nav>
         </aside>
         <section className="stack">

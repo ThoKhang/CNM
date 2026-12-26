@@ -501,12 +501,12 @@ h3 {
   color: #a8bdd6;
 }
 .admin .rail nav a,
-.admin .rail-bottom a {
+.admin .rail-bottom :is(a, button) {
   border-radius: 8px;
   border: none;
 }
 .admin .rail nav a:hover,
-.admin .rail-bottom a:hover {
+.admin .rail-bottom :is(a, button):hover {
   background: #ffffff12;
   color: white;
 }

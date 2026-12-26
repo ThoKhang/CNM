@@ -29,7 +29,7 @@
   margin-bottom: 36px;
 }
 .rail nav a,
-.rail-bottom a {
+.rail-bottom :is(a, button) {
   display: flex;
   align-items: center;
   gap: 17px;
