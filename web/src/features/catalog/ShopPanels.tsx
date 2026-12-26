@@ -16,6 +16,8 @@ import { Modal } from '../../components/Modal'
 import { ThemeToggle } from '../../components/Theme'
 import { useDemo } from '../../demo'
 import { categories, formatPrice, filterBikes, type Bike, type Variant } from './sample'
+import { gallery } from './productSelection'
+import { useProductListing, useSettledSearch } from './useCatalog'
 
 export function BikeImage({ bike }: { bike: Bike }) {
   return (
@@ -93,9 +95,12 @@ export function Header() {
     return () => window.removeEventListener('scroll', update)
   }, [home])
   const favorites = panel === 'Xe yêu thích'
-  const list = filterBikes(new URLSearchParams({ q: favorites ? '' : q })).filter(
-    ({ bike }) => !favorites || saved.includes(bike.id),
-  )
+  const list = favorites ? filterBikes(new URLSearchParams()).filter(({ bike }) => saved.includes(bike.id)) : []
+  const searching = panel === 'Tìm xe đạp'
+  const term = searching ? q.trim() : ''
+  const settled = useSettledSearch(term)
+  const request = new URLSearchParams({ q: term, per_page: '5' }).toString()
+  const matches = useProductListing(request, Boolean(term) && settled)
   const navigation = (
     <>
       <div className="nav-bikes">
@@ -164,12 +169,26 @@ export function Header() {
                   <SearchBox value={q} onChange={setQ} placeholder="Tên xe, loại xe hoặc SKU" />
                 </form>
               )}
-              {!list.length && (
-                <Empty>
-                  {panel === 'Xe yêu thích'
-                    ? 'Bấm vào trái tim trên thẻ xe để lưu mẫu yêu thích.'
-                    : 'Không tìm thấy xe phù hợp.'}
-                </Empty>
+              {favorites && !list.length && <Empty>Bấm vào trái tim trên thẻ xe để lưu mẫu yêu thích.</Empty>}
+              {searching && term && (
+                !settled || matches.isPending || matches.isPlaceholderData ? <p role="status">Đang tìm xe…</p>
+                  : matches.isError ? (
+                    <div role="alert">
+                      Không tải được kết quả. <button className="link" onClick={() => matches.refetch()}>Thử lại</button>
+                    </div>
+                  ) : !matches.data?.data.length ? <Empty>Không tìm thấy xe phù hợp.</Empty>
+                    : matches.data.data.map((product) => {
+                      const sku = product.bien_the[0]
+                      const photo = gallery(product, sku)[0]
+                      return (
+                        <Link className="list-item" key={product.ma_san_pham} onClick={() => open('')}
+                          to={'/san-pham/' + product.duong_dan_tinh + '?ma_bien_the=' + sku.ma_bien_the}>
+                          {photo && <img className="bike-image" src={photo.duong_dan_anh} alt="" />}
+                          <span><strong>{product.ten_san_pham}</strong>{formatPrice(sku.gia_ban)}</span>
+                          <ArrowRight size={19} />
+                        </Link>
+                      )
+                    })
               )}
               {list.map(({ bike: b, variant }) => (
                 <Link

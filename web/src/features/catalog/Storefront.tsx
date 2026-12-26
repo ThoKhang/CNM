@@ -1,35 +1,94 @@
-import { useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
-import { useSearchParams } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { Box, SlidersHorizontal } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
-import { ProductCard } from './ShopPanels'
-import { bikes, categories, filterBikes, formatPrice, variants } from './sample'
+import { http } from '../../lib/http'
+import { Favorite } from './ShopPanels'
+import { catalogRequest, type BrandOption, type CategoryOption } from './catalogApi'
+import { gallery, type ProductData } from './productSelection'
+import { formatPrice, previewBike } from './sample'
+import { useProductListing, useSettledSearch } from './useCatalog'
 import './catalog.css'
 
 export { Storefront } from './Home'
 
+function CatalogCard({ product }: { product: ProductData }) {
+  const sku = product.bien_the[0]
+  const photo = gallery(product, sku)[0]
+  const details = new URLSearchParams({ ma_bien_the: sku.ma_bien_the })
+  const preview = previewBike(product.duong_dan_tinh)
+  return (
+    <article className="product-card">
+      <Link to={'/san-pham/' + product.duong_dan_tinh + '?' + details}>
+        <div className="photo">
+          {photo && <img className="bike-image" src={photo.duong_dan_anh} alt={product.ten_san_pham} />}
+        </div>
+        <div className="row muted"><span>{product.danh_muc.ten_danh_muc}</span></div>
+        <h3>{product.ten_san_pham}</h3>
+        <strong className="price">{formatPrice(sku.gia_ban)}</strong>
+        <div className="spec">{sku.ma_sku} · {sku.so_luong_ton > 0 ? 'Còn hàng' : 'Hết hàng'}</div>
+      </Link>
+      {preview && <Favorite bike={preview} />}
+      {preview?.wheel && (
+        <Link className="card-view" to={'/xe-3d/' + preview.id} aria-label={'Xem 3D ' + product.ten_san_pham}>
+          <Box size={15} /> 3D
+        </Link>
+      )}
+    </article>
+  )
+}
+
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const [params, setParams] = useSearchParams()
   const [show, setShow] = useState(false)
+  const term = params.get('q') || ''
+  const lastTyping = useRef(0)
+  const request = catalogRequest(params, accessories)
+  const settled = useSettledSearch(term)
+  const products = useProductListing(request, settled)
+  const categoryQuery = useQuery({
+    queryKey: ['catalog-categories'],
+    queryFn: async ({ signal }) => (await http.get<{ data: CategoryOption[] }>('/api/v1/categories', { signal })).data.data,
+    retry: false,
+  })
+  const brandQuery = useQuery({
+    queryKey: ['catalog-brands'],
+    queryFn: async ({ signal }) => (await http.get<{ data: BrandOption[] }>('/api/v1/brands', { signal })).data.data,
+    retry: false,
+  })
+  const categories = categoryQuery.data ?? []
+  const brands = brandQuery.data ?? []
+  const meta = products.data?.meta
+  const loading = !settled || products.isPending || products.isPlaceholderData
+  const rows = loading ? [] : products.data?.data ?? []
+  const selected = categories.find((item) => item.duong_dan_tinh === params.get('danh_muc'))
+
   function change(key: string, value: string, multiple = false) {
     const next = new URLSearchParams(params)
+    if (key !== 'page') next.delete('page')
+    if (key === 'sort') next.delete('sap_xep')
+    if (key === 'gia_den') next.delete('gia')
+    if (key === 'thuong_hieu' && next.has('hang')) {
+      for (const brand of next.getAll('hang')) next.append('thuong_hieu', brand.toLowerCase())
+      next.delete('hang')
+    }
     if (multiple) {
       if (next.has(key, value)) next.delete(key, value)
       else next.append(key, value)
     } else if (value) next.set(key, value)
     else next.delete(key)
-    setParams(next, { replace: true })
+    const now = Date.now()
+    const replace = key === 'q' && now - lastTyping.current < 250
+    lastTyping.current = key === 'q' ? now : 0
+    setParams(next, { replace })
   }
-  const filters = new URLSearchParams(params)
-  if (accessories) filters.set('danh_muc', 'phu-kien')
-  const rows = filterBikes(filters)
-  const selected = categories.find((c) => c.slug === filters.get('danh_muc'))
   const chips = (title: string, key: string, options: string[]) => (
     <fieldset>
       <legend>{title}</legend>
       <div className="actions">
-        {[...new Set(options)].filter(Boolean).map((v) => (
+        {[...new Set([...options, ...params.getAll(key)])].map((v) => (
           <button
             key={v}
             className="chip"
@@ -50,74 +109,59 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
           Xóa lọc
         </button>
       </div>
+      {(categoryQuery.isError || brandQuery.isError) && (
+        <div role="alert">
+          Không tải được danh mục hoặc thương hiệu.{' '}
+          <button className="link" onClick={() => {
+            if (categoryQuery.isError) void categoryQuery.refetch()
+            if (brandQuery.isError) void brandQuery.refetch()
+          }}>Thử lại</button>
+        </div>
+      )}
       {!accessories && (
         <fieldset>
           <legend>Danh mục</legend>
           {categories.map((c) => (
-            <label key={c.slug}>
+            <label key={c.ma_danh_muc}>
               <input
                 type="checkbox"
-                checked={params.has('danh_muc', c.slug)}
-                onChange={() => change('danh_muc', c.slug, true)}
+                checked={params.has('danh_muc', c.duong_dan_tinh)}
+                onChange={() => change('danh_muc', c.duong_dan_tinh, true)}
               />
-              {c.name}
+              {c.ten_danh_muc}
             </label>
           ))}
         </fieldset>
       )}
       <fieldset>
         <legend>Thương hiệu</legend>
-        {[...new Set((accessories ? bikes.filter((b) => !b.wheel) : bikes).map((b) => b.brand))].map((v) => (
-          <label key={v}>
-            <input type="checkbox" checked={params.has('hang', v)} onChange={() => change('hang', v, true)} />
-            {v}
+        {brands.map((brand) => (
+          <label key={brand.ma_thuong_hieu}>
+            <input type="checkbox"
+              checked={params.has('thuong_hieu', brand.duong_dan_tinh) ||
+                params.getAll('hang').some((item) => item.toLowerCase() === brand.duong_dan_tinh)}
+              onChange={() => change('thuong_hieu', brand.duong_dan_tinh, true)}
+            />
+            {brand.ten_thuong_hieu}
           </label>
         ))}
       </fieldset>
       <fieldset>
         <legend>Khoảng giá</legend>
-        <select
-          aria-label="Khoảng giá"
-          value={params.get('gia') || ''}
-          onChange={(e) => change('gia', e.target.value)}
-        >
-          <option value="">Tất cả mức giá</option>
-          {[2000000, 6500000, 15000000, 25000000].map((p) => (
-            <option key={p} value={p}>
-              Đến {formatPrice(p)}
-            </option>
-          ))}
-        </select>
+        <label>
+          Từ
+          <input type="number" min={0} value={params.get('gia_tu') || ''} onChange={(e) => change('gia_tu', e.target.value)} />
+        </label>
+        <label>
+          Đến
+          <input type="number" min={0} value={params.get('gia_den') || params.get('gia') || ''} onChange={(e) => change('gia_den', e.target.value)} />
+        </label>
       </fieldset>
       {!accessories && (
         <>
-          <fieldset>
-            <legend>Màu sắc</legend>
-            <div className="actions">
-              {[...new Map(bikes.map((b) => [b.color, b])).values()].map((b) => (
-                <button
-                  key={b.color}
-                  type="button"
-                  aria-label={b.color}
-                  title={b.color}
-                  aria-pressed={params.has('mau', b.color)}
-                  className="color"
-                  style={{ background: b.swatch }}
-                  onClick={() => change('mau', b.color, true)}
-                />
-              ))}
-            </div>
-          </fieldset>
-          {chips(
-            'Khung xe',
-            'khung',
-            variants.map((v) => v.size),
-          )}
-          {chips(
-            'Bánh xe',
-            'banh',
-            bikes.map((b) => b.wheel),
-          )}
+          {chips('Màu sắc', 'mau', meta?.bo_loc.mau ?? [])}
+          {chips('Khung xe', 'khung', meta?.bo_loc.khung ?? [])}
+          {chips('Bánh xe', 'banh', meta?.bo_loc.banh ?? [])}
         </>
       )}
       <label className="actions">
@@ -143,41 +187,42 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     <main className="container page catalog-page">
       <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
       <h1 className="display">
-        {filters.getAll('danh_muc').length === 1 ? selected?.name : 'Xe đạp & phụ kiện'}
+        {accessories ? 'Phụ kiện' : params.getAll('danh_muc').length === 1 && selected ? selected.ten_danh_muc : 'Xe đạp & phụ kiện'}
       </h1>
       <div className="find-row">
         <SearchBox
           placeholder="Tên xe hoặc mã sản phẩm"
-          value={params.get('q') || ''}
+          value={term}
           onChange={(v) => change('q', v)}
         />
-        <strong aria-live="polite">{rows.length} sản phẩm</strong>
+        {!loading && !products.isError && <strong aria-live="polite">{meta?.total ?? 0} sản phẩm</strong>}
         <button className="secondary mobile" onClick={() => setShow(true)}>
           <SlidersHorizontal size={18} />
           Lọc
         </button>
         <select
           aria-label="Sắp xếp"
-          value={params.get('sap_xep') || ''}
-          onChange={(e) => change('sap_xep', e.target.value)}
+          value={new URLSearchParams(request).get('sort') || ''}
+          onChange={(e) => change('sort', e.target.value)}
         >
           <option value="">Sắp xếp　/　Mới nhất</option>
-          <option value="tang">Giá tăng dần</option>
-          <option value="giam">Giá giảm dần</option>
+          <option value="gia_tang">Giá tăng dần</option>
+          <option value="gia_giam">Giá giảm dần</option>
         </select>
       </div>
       <div className="catalog-grid">
         <aside className="filters">{groups}</aside>
         <section id="results">
-          {rows.length ? (
+          {loading ? (
+            <p role="status">Đang tải sản phẩm…</p>
+          ) : products.isError ? (
+            <div role="alert">
+              Không tải được danh sách. Kiểm tra bộ lọc hoặc thử lại.{' '}
+              <button className="secondary" onClick={() => products.refetch()}>Thử lại</button>
+            </div>
+          ) : rows.length ? (
             <div className="products">
-              {rows.map((r) => (
-                <ProductCard
-                  key={r.bike.id}
-                  {...r}
-                  filtered={params.has('khung') || r.variant !== r.bike.variants[0]}
-                />
-              ))}
+              {rows.map((product) => <CatalogCard key={product.ma_san_pham} product={product} />)}
             </div>
           ) : (
             <Empty>
@@ -186,6 +231,15 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
                 Xóa bộ lọc
               </button>
             </Empty>
+          )}
+          {!loading && !products.isError && meta && (meta.last_page > 1 || meta.page > 1) && (
+            <nav className="actions" aria-label="Phân trang sản phẩm">
+              <button className="secondary" disabled={meta.page <= 1}
+                onClick={() => change('page', String(Math.min(meta.page - 1, meta.last_page)))}>Trang trước</button>
+              <span>Trang {meta.page} / {meta.last_page}</span>
+              <button className="secondary" disabled={meta.page >= meta.last_page}
+                onClick={() => change('page', String(meta.page + 1))}>Trang sau</button>
+            </nav>
           )}
         </section>
       </div>
