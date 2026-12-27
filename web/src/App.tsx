@@ -21,6 +21,8 @@ import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
 import { Account, Profile, Favorites, Addresses } from './features/account/Account'
 import { Cart, Checkout, Payment } from './features/orders/Shopping'
+import { isDemoCart } from './features/cart/api'
+import { ApiCart, CartCheckout } from './features/cart/Cart'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { Chat, History } from './features/support/Chat'
 import { Mail } from './features/support/Mail'
@@ -62,86 +64,97 @@ function SessionRoutes() {
     }
   }, [toast, notify])
   return (
-    <Demo.Provider value={data}>
-      <Suspense fallback={loading}>
-        <Routes>
-          <Route element={<ShopLayout />}>
-            <Route index element={<Storefront />} />
-            <Route path="/xe-3d/:slug?" element={<Showroom />} />
-            <Route path="/gioi-thieu" element={<About />} />
-            <Route path="/xe-dap" element={<Catalog />} />
-            <Route path="/phu-kien" element={<Catalog accessories />} />
-            <Route path="/san-pham/:slug" element={<Product key={pathname} />} />
+  <Demo.Provider value={data}>
+    <Suspense fallback={loading}>
+      <Routes>
+        <Route element={<ShopLayout />}>
+          <Route index element={<Storefront />} />
+          <Route path="/xe-3d/:slug?" element={<Showroom />} />
+          <Route path="/gioi-thieu" element={<About />} />
+          <Route path="/xe-dap" element={<Catalog />} />
+          <Route path="/phu-kien" element={<Catalog accessories />} />
+          <Route path="/san-pham/:slug" element={<Product key={pathname} />} />
 
-            <Route path="/gio-hang" element={<Cart />} />
-            <Route element={<RequireAuth />}>
-              <Route path="/tai-khoan" element={<Profile />} />
-              <Route path="/doi-mat-khau" element={<Account title="Mật khẩu"><ChangePasswordCard /></Account>} />
-              <Route path="/tai-khoan/yeu-thich" element={<Favorites />} />
-              <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
-              <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
-              <Route path="/tai-khoan/tu-van" element={<History />} />
-              <Route path="/thanh-toan" element={<Checkout />} />
-              <Route path="/ket-qua" element={<Payment />} />
-              <Route path="/don-hang" element={<Orders />} />
-              <Route path="/don-hang/:id" element={<OrderDetail />} />
-              <Route path="/danh-gia/:id" element={<Reviews />} />
-            </Route>
+          <Route path="/gio-hang" element={isDemoCart ? <Cart /> : <ApiCart />} />
+
+          <Route element={<RequireAuth />}>
+            <Route path="/tai-khoan" element={<Profile />} />
             <Route
-              path="/tu-van"
+              path="/doi-mat-khau"
               element={
-                <main>
-                  <Chat />
-                </main>
+                <Account title="Mật khẩu">
+                  <ChangePasswordCard />
+                </Account>
               }
             />
+            <Route path="/tai-khoan/yeu-thich" element={<Favorites />} />
+            <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
+            <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
+            <Route path="/tai-khoan/tu-van" element={<History />} />
+            <Route path="/thanh-toan" element={isDemoCart ? <Checkout /> : <CartCheckout />} />
+            <Route path="/ket-qua" element={<Payment />} />
+            <Route path="/don-hang" element={<Orders />} />
+            <Route path="/don-hang/:id" element={<OrderDetail />} />
+            <Route path="/danh-gia/:id" element={<Reviews />} />
           </Route>
 
-          <Route path="/dang-nhap" element={<LoginPage />} />
-          <Route path="/admin/dang-nhap" element={<LoginPage />} />
-          <Route element={<GuestOnlyRoute />}>
-            <Route path="/dang-ky" element={<RegisterPage />} />
-          </Route>
-          <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
-          {/* Liên kết trong thư Laravel hiện dùng /xac-thuc#token=... */}
-          <Route path="/xac-thuc" element={<VerifyEmailPage />} />
-          <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
-          <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
-          <Route path="/email/:slug?" element={<Mail />} />
-
-          {/* DQ · Thanh toán Stripe */}
-          <Route element={<RequireAuth />}>
-            <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
-            <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
-            <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
-          </Route>
-          <Route path="/mock-stripe/:session" element={<MockStripePage />} />
-          <Route element={<RequireAdmin />}>
-            <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-            <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
-            <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
-            <Route path="/admin/*" element={<Admin />} />
-          </Route>
-          <Route path="/giao-dien" element={<ScreenIndex />} />
-          <Route path="/kiem-tra" element={<HealthPage />} />
           <Route
-            path="*"
+            path="/tu-van"
             element={
-              <main className="status-page">
-                <h1>Không tìm thấy trang</h1>
-                <Link className="link" to="/">
-                  Về trang chủ
-                </Link>
+              <main>
+                <Chat />
               </main>
             }
           />
-        </Routes>
-      </Suspense>
-      {toast && (
-        <div role="status" className="toast">
-          {toast}
-        </div>
-      )}
-    </Demo.Provider>
-  )
+        </Route>
+
+        <Route path="/dang-nhap" element={<LoginPage />} />
+        <Route path="/admin/dang-nhap" element={<LoginPage />} />
+        <Route element={<GuestOnlyRoute />}>
+          <Route path="/dang-ky" element={<RegisterPage />} />
+        </Route>
+        <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
+        <Route path="/xac-thuc" element={<VerifyEmailPage />} />
+        <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
+        <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
+        <Route path="/email/:slug?" element={<Mail />} />
+
+        {/* DQ · Thanh toán Stripe */}
+        <Route element={<RequireAuth />}>
+          <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
+          <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
+          <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
+        </Route>
+        <Route path="/mock-stripe/:session" element={<MockStripePage />} />
+
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+          <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
+          <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
+          <Route path="/admin/*" element={<Admin />} />
+        </Route>
+
+        <Route path="/giao-dien" element={<ScreenIndex />} />
+        <Route path="/kiem-tra" element={<HealthPage />} />
+        <Route
+          path="*"
+          element={
+            <main className="status-page">
+              <h1>Không tìm thấy trang</h1>
+              <Link className="link" to="/">
+                Về trang chủ
+              </Link>
+            </main>
+          }
+        />
+      </Routes>
+    </Suspense>
+
+    {toast && (
+      <div role="status" className="toast">
+        {toast}
+      </div>
+    )}
+  </Demo.Provider>
+)
 }

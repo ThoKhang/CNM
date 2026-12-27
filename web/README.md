@@ -29,13 +29,15 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Tìm hiểu VELO7 và các cách chọn xe | [Về VELO7](http://localhost:5173/gioi-thieu) |
 | Chọn xe, tìm kiếm, lọc và lưu yêu thích | [Trang chủ](http://localhost:5173/) hoặc [Danh sách xe](http://localhost:5173/xe-dap) |
 | Đổi giữa khung M còn hàng và khung L hết hàng | [Đi Học 01](http://localhost:5173/san-pham/di-hoc-01) |
-| Chọn sản phẩm, đặt hàng, kiểm tra kết quả và hủy đơn | [Giỏ hàng](http://localhost:5173/gio-hang) |
+| Sửa giỏ, chọn sản phẩm và kiểm tra giá, tồn kho | [Giỏ hàng](http://localhost:5173/gio-hang) |
 | Thử luồng đăng ký và xem mẫu thư xác thực | [Tạo tài khoản](http://localhost:5173/dang-ky) và [Mẫu email](http://localhost:5173/email/xac-thuc) |
 | Xem hồ sơ, địa chỉ, đơn hàng và đánh giá | [Tài khoản](http://localhost:5173/tai-khoan) |
 | Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
-Giỏ hàng, đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Đăng nhập trên giao diện mẫu chưa tạo phiên Sanctum. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
+Giỏ hàng mặc định gọi `/api/v1/cart` và dùng phiên khách hàng Sanctum. Trang đăng nhập mẫu hiện chưa tạo phiên. Để xem giỏ mẫu, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite. Chế độ này cũng bật giao diện mua ngay và đặt đơn mô phỏng. Khi chạy API, trang `/thanh-toan` hiển thị các dòng đã chọn sau bước kiểm tra giỏ. Tạo đơn thuộc luồng UC08.
+
+Đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
 
 ### Xem xe 3D
 
@@ -84,7 +86,8 @@ Chỉ nạp trên DB phát triển dành cho dữ liệu mẫu. Nếu seeder bá
 | Đối chiếu mã Figma với đường dẫn | [ScreenIndex.tsx](src/ScreenIndex.tsx) |
 | Xem dữ liệu xe và trạng thái dùng chung | [sample.ts](src/features/catalog/sample.ts) và [demo.ts](src/demo.ts) |
 | Sửa đăng nhập, hồ sơ và địa chỉ | [account](src/features/account/) |
-| Sửa giỏ hàng, thanh toán, đơn và đánh giá | [orders](src/features/orders/) |
+| Sửa giỏ hàng và bước kiểm tra trước thanh toán | [cart](src/features/cart/) |
+| Sửa đơn hàng mẫu và đánh giá | [orders](src/features/orders/) |
 | Sửa trò chuyện và mẫu email | [support](src/features/support/) |
 | Sửa trang quản trị và bảng dữ liệu | [admin](src/features/admin/) |
 | Sửa màu, phông chữ và thành phần dùng chung | [index.css](src/index.css) và [UI.tsx](src/components/UI.tsx) |

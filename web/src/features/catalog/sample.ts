@@ -124,7 +124,7 @@ export function previewBike(slug: string) {
 export const variants = bikes.flatMap((bike) => bike.variants.map((v) => ({ ...v, bike })))
 export const skuInfo = (sku: string) => variants.find((v) => v.sku === sku)!
 export const spec = (bike: Bike, size: string) => [bike.color, size, bike.wheel].filter(Boolean).join(' / ')
-export const formatPrice = (value: number) =>
+export const formatPrice = (value: number | bigint) =>
   value.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
 export function normalize(text: string) {
   return text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
