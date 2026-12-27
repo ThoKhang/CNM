@@ -7,14 +7,24 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đã nối màn quản trị danh mục, hãng và trang chủ với API. Chờ kiểm tra đăng nhập thực và widget chat khi tích hợp. |
+| Trạng thái | Đã nối tìm kiếm, quản trị danh mục và hãng, trang chủ với API. Việc tiếp theo là kiểm tra chéo số liệu dashboard khi có nhiều lượt gửi thư. |
 | Người duyệt đề xuất | Trương Đức Huy (DH) |
 | Tên dùng trên nhánh | `nguyenhuynh` |
 | Nhánh FE mẫu | `featurefe/nguyenhuynh-timkiem` |
 | Commit và tiêu đề PR mẫu | `featurefe/nguyenhuynh-timkiem: Giữ bộ lọc xe khi chuyển trang` |
 | Giờ dự kiến | 22 giờ FE ở mức cơ sở, tổng hai repo 44–58 giờ |
-| Phối hợp trong buổi tới | Nhận slug và mã biến thể từ Đức Huy. Gửi bộ lọc cho Khang dùng lại trong chat. |
+| Phối hợp trong buổi tới | Đối chiếu cùng Quốc và Khang. Đề nghị Đức Huy rà bước chọn SKU. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-NH-5 · Dashboard.** Trên [Dashboard](../../web/src/features/admin/Dashboard.tsx), dùng cùng khoảng ngày và cùng tài khoản quản trị trước và sau khi Quốc phát lại thông báo. So số đơn, số tiền thu và hoàn với kết quả BE. Tải lại và đổi bộ lọc rồi quay về cùng kỳ. Số lần gửi email không làm thay đổi các chỉ số này.
+
+Nếu dữ liệu vẫn từ mẫu, ghi rõ chưa xác nhận truy vấn thật và tiếp tục việc nối API danh sách, lọc SKU. Gửi Khang bằng chứng chạy lint, test và build từ bản FE sạch.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 

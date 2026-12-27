@@ -1,16 +1,39 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
 import { http } from '../../lib/http'
 import { CatalogCard } from './CatalogCard'
 import { catalogRequest, type BrandOption, type CategoryOption } from './catalogApi'
+import { categories as categoryArt, formatPrice } from './sample'
 import { useProductListing, useSettledSearch } from './useCatalog'
 import './catalog.css'
 
 export { Storefront } from './Home'
+
+function filterText(key: string, value: string, categories: CategoryOption[], brands: BrandOption[]) {
+  switch (key) {
+    case 'danh_muc':
+      return categories.find((c) => c.duong_dan_tinh === value)?.ten_danh_muc ?? value
+    case 'thuong_hieu':
+      return brands.find((brand) => brand.duong_dan_tinh === value)?.ten_thuong_hieu ?? value
+    case 'gia_tu':
+      return 'Từ ' + formatPrice(Number(value))
+    case 'gia':
+    case 'gia_den':
+      return 'Đến ' + formatPrice(Number(value))
+    case 'khung':
+      return 'Khung ' + value
+    case 'banh':
+      return 'Bánh ' + value
+    case 'con_hang':
+      return 'Còn hàng'
+    default:
+      return value
+  }
+}
 
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const [params, setParams] = useSearchParams()
@@ -35,7 +58,9 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const meta = products.data?.meta
   const loading = !settled || products.isPending || products.isPlaceholderData
   const rows = loading ? [] : products.data?.data ?? []
-  const selected = categories.find((item) => item.duong_dan_tinh === params.get('danh_muc'))
+  const slug = accessories ? 'phu-kien' : params.getAll('danh_muc').length === 1 ? params.get('danh_muc') : null
+  const selected = categories.find((item) => item.duong_dan_tinh === slug)
+  const selectedArt = categoryArt.find((item) => item.slug === slug)?.cover
 
   function change(key: string, value: string, multiple = false) {
     const next = new URLSearchParams(params)
@@ -56,6 +81,18 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     lastTyping.current = key === 'q' ? now : 0
     setParams(next, { replace })
   }
+  function removeFilter(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    next.delete(key, value)
+    next.delete('page')
+    lastTyping.current = 0
+    setParams(next)
+  }
+  const activeFilters = Array.from(params).filter(
+    ([key]) =>
+      ['danh_muc', 'hang', 'thuong_hieu', 'mau', 'khung', 'banh', 'gia', 'gia_tu', 'gia_den', 'con_hang'].includes(key) &&
+      !(accessories && key === 'danh_muc'),
+  )
   const chips = (title: string, key: string, options: string[]) => (
     <fieldset>
       <legend>{title}</legend>
@@ -157,10 +194,11 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   )
   return (
     <main className="container page catalog-page">
-      <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
-      <h1 className="display">
-        {accessories ? 'Phụ kiện' : params.getAll('danh_muc').length === 1 && selected ? selected.ten_danh_muc : 'Xe đạp & phụ kiện'}
-      </h1>
+      <div className="catalog-banner" key={selected?.duong_dan_tinh ?? 'all'}>
+        <img alt="" className={selected?.duong_dan_tinh} src={'/images/' + (selectedArt ?? 'rider.jpg')} />
+        <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
+        <h1 className="display">{accessories ? 'Phụ kiện' : selected?.ten_danh_muc ?? 'Xe đạp & phụ kiện'}</h1>
+      </div>
       <div className="find-row">
         <SearchBox
           placeholder="Tên xe hoặc mã sản phẩm"
@@ -170,7 +208,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
         {!loading && !products.isError && <strong aria-live="polite">{meta?.total ?? 0} sản phẩm</strong>}
         <button className="secondary mobile" onClick={() => setShow(true)}>
           <SlidersHorizontal size={18} />
-          Lọc
+          Lọc{activeFilters.length > 0 ? ' (' + activeFilters.length + ')' : ''}
         </button>
         <select
           aria-label="Sắp xếp"
@@ -185,6 +223,19 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
       <div className="catalog-grid">
         <aside className="filters">{groups}</aside>
         <section id="results">
+          {activeFilters.length > 0 && (
+            <div className="active-filters" aria-label="Bộ lọc đang dùng" role="group">
+              {activeFilters.map(([key, value]) => (
+                <button
+                  key={key + '-' + value}
+                  aria-label={'Bỏ lọc ' + filterText(key, value, categories, brands)}
+                  onClick={() => removeFilter(key, value)}
+                >
+                  {filterText(key, value, categories, brands)} <X size={15} />
+                </button>
+              ))}
+            </div>
+          )}
           {loading ? (
             <p role="status">Đang tải sản phẩm…</p>
           ) : products.isError ? (
@@ -194,11 +245,11 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
             </div>
           ) : rows.length ? (
             <div className="products">
-              {rows.map((product) => <CatalogCard key={product.ma_san_pham} product={product} />)}
+              {rows.map((product) => <CatalogCard key={product.ma_san_pham} product={product} single={rows.length === 1} />)}
             </div>
           ) : (
             <Empty>
-              <h2>Chưa tìm thấy xe phù hợp</h2>Hãy tăng mức giá hoặc bỏ bớt điều kiện lọc.
+              <h2>Chưa có sản phẩm phù hợp</h2>Thử đổi từ khóa hoặc bỏ bớt điều kiện lọc.
               <button className="primary" onClick={() => setParams({})}>
                 Xóa bộ lọc
               </button>

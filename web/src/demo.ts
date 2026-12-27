@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from 'react'
+import { useAuth } from './features/auth/useAuth'
 import { type BagItem, shipping, subtotal } from './features/catalog/sample'
 
 export type Address = {
@@ -90,15 +91,16 @@ const chats: Thread[] = [
 ]
 // Trạng thái chỉ tồn tại trong cây React. Không lưu mật khẩu hay thông tin thanh toán.
 export function useDemoState() {
+  const { user } = useAuth()
   const [bag, setBag] = useState<BagItem[]>([student, { sku: 'V1-DEN', quantity: 1, checked: false }])
   const [saved, setSaved] = useState<string[]>([])
   const [addresses, setAddresses] = useState(initialAddresses)
   const [orders, setOrders] = useState(samples)
   const [profile, setProfile] = useState({
-    name: 'Minh An',
-    username: 'minhan',
-    email: 'minh.an@example.com',
-    phone: '09•• ••• 582',
+    name: user?.ho_ten || user?.ten_dang_nhap || '',
+    username: user?.ten_dang_nhap ?? '',
+    email: user?.email ?? '',
+    phone: user?.so_dien_thoai ?? '',
   })
   const [reviews, setReviews] = useState<Review[]>([
     {

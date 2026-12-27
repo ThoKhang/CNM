@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowUpRight, Headset, MessageCircle, Plus, Send, Sparkles } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Headset,
+  History as HistoryIcon,
+  MessageCircle,
+  Plus,
+  Send,
+  Sparkles,
+} from 'lucide-react'
 import { useDemo, type Message, type Thread } from '../../demo'
 import { Account } from '../account/Account'
 import { SearchBox, Empty } from '../../components/UI'
@@ -90,6 +98,7 @@ export function Chat({ staff = false }: { staff?: boolean }) {
   const [params, set] = useSearchParams()
   const [q, search] = useState('')
   const [draft, write] = useState('')
+  const [historyOpen, setHistoryOpen] = useState(false)
   const id = params.get('phien')
   const fresh = id === 'moi' && !staff
   const thread = threads.find((t) => String(t.id) === id) || threads[0]
@@ -104,6 +113,7 @@ export function Chat({ staff = false }: { staff?: boolean }) {
   }
   function switchThread(next: string) {
     set({ phien: next })
+    setHistoryOpen(false)
     write('')
   }
   function send(s: string) {
@@ -123,10 +133,28 @@ export function Chat({ staff = false }: { staff?: boolean }) {
     } else change(updated)
     write('')
   }
-  const list = threads.filter((t) => normalize((staff ? 'Minh An ' : '') + t.title).includes(normalize(q)))
+  const list = threads.filter((t) =>
+    normalize((staff ? 'Minh An ' : '') + t.title).includes(normalize(q)),
+  )
   return (
     <div className={'chat-grid ' + (staff ? '' : 'container')}>
-      <aside className="panel">
+      {!staff && (
+        <div className="chat-tools">
+          <button
+            aria-expanded={historyOpen}
+            aria-controls="chat-history"
+            onClick={() => setHistoryOpen(!historyOpen)}
+          >
+            <HistoryIcon size={18} />
+            {historyOpen ? 'Ẩn lịch sử' : 'Lịch sử'}
+          </button>
+          <button onClick={() => switchThread('moi')}>
+            <Plus size={18} />
+            Trò chuyện mới
+          </button>
+        </div>
+      )}
+      <aside className="panel" id="chat-history">
         <h3>{staff ? 'Hàng chờ tư vấn' : 'Cuộc trò chuyện'}</h3>
         <SearchBox
           value={q}
@@ -159,7 +187,7 @@ export function Chat({ staff = false }: { staff?: boolean }) {
         )}
       </aside>
       <section className="panel chat-room">
-        <div className="row">
+        <div className="row chat-header">
           <h3 className="actions">
             {waiting ? <Headset /> : <Sparkles color="var(--accent)" />}
             {staff ? 'Minh An' : waiting ? 'Hỗ trợ trực tiếp' : 'Trợ lý VELO7'}
@@ -187,12 +215,15 @@ export function Chat({ staff = false }: { staff?: boolean }) {
         <div className="messages" ref={history} aria-live="polite">
           {fresh ? (
             <div className="welcome">
-              <Sparkles size={52} color="var(--accent)" />
               <h2 className="display">Chọn xe cùng VELO7</h2>
-              <p>Bạn đi đâu mỗi ngày và dự định chi bao nhiêu cho xe?</p>
-              <button className="secondary" onClick={() => send('Tìm xe đi học dưới 7 triệu')}>
-                Tìm xe đi học dưới 7 triệu
-              </button>
+              <p>Bạn thường đi đường nào và muốn chi bao nhiêu cho xe?</p>
+              <div className="suggestions">
+                {['Tìm xe đi học dưới 7 triệu', 'Chọn xe địa hình', 'Tư vấn cỡ khung'].map((question) => (
+                  <button key={question} className="secondary" onClick={() => send(question)}>
+                    {question} <ArrowUpRight size={15} />
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             thread.messages.map((m, i) => <MessageBubble key={i} m={m} />)
@@ -207,7 +238,7 @@ export function Chat({ staff = false }: { staff?: boolean }) {
         ) : (
           !staff &&
           !fresh && (
-            <div className="actions">
+            <div className="actions chat-prompts">
               <button className="chip" onClick={() => send('Tư vấn cỡ khung')}>
                 Tư vấn cỡ xe
               </button>

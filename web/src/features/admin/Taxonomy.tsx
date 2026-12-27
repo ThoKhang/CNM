@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAxiosError } from 'axios'
 import { Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../../components/Modal'
 import { Empty, Field, Status } from '../../components/UI'
-import { http } from '../../lib/http'
+import { ApiError, http } from '../../lib/http'
 import { Heading } from './Layout'
 
 type Parent = { ma_danh_muc: string; ma_danh_muc_cha: string | null; ten_danh_muc: string }
@@ -33,11 +32,9 @@ function rowName(row?: TaxonomyRow) {
 }
 
 function apiError(error: unknown) {
-  if (isAxiosError(error)) {
-    const status = error.response?.status
-    if (status === 401 || status === 419) return 'Phiên quản trị chưa sẵn sàng hoặc đã hết hạn. Vui lòng đăng nhập lại.'
-    const messages = error.response?.data?.errors as Record<string, string[]> | undefined
-    return Object.values(messages ?? {}).flat()[0] ?? error.response?.data?.message ?? 'Không kết nối được API.'
+  if (error instanceof ApiError) {
+    if (error.status === 401 || error.status === 419) return 'Phiên quản trị chưa sẵn sàng hoặc đã hết hạn. Vui lòng đăng nhập lại.'
+    return Object.values(error.errors).flat()[0] ?? error.message
   }
   return error instanceof Error ? error.message : 'Không thực hiện được thao tác.'
 }

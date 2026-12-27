@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { filterBikes, setQuantity, shipping, subtotal } from '../src/features/catalog/sample.ts'
+import { filterBikes, itemCount, setQuantity, shipping, subtotal } from '../src/features/catalog/sample.ts'
 
 const filter = (query) => filterBikes(new URLSearchParams(query))
 const sku = 'DH01-DEN-M-275'
@@ -43,4 +43,15 @@ test('K07 không gộp các SKU khác nhau hoặc cho đặt quá tồn', () => 
   const remaining = setQuantity(bag, 'V1-DEN', 0)
   assert.deepEqual(remaining, original)
   assert.equal(subtotal(remaining) + shipping, 6430000)
+})
+
+test('Số trên giỏ hàng tính đủ từng món, còn tóm tắt chỉ tính các món đã chọn', () => {
+  const bag = [
+    { sku, quantity: 1, checked: true },
+    { sku: 'V1-DEN', quantity: 9, checked: false },
+  ]
+  assert.equal(itemCount(bag), 10)
+  assert.equal(itemCount(bag.filter((item) => item.checked)), 1)
+  assert.equal(itemCount(setQuantity(bag, 'V1-DEN', 0)), 1)
+  assert.equal(itemCount([]), 0)
 })

@@ -7,14 +7,26 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Mô-đun Stripe đã có trong develop và main. Kiểm thử mô phỏng đạt, cần nối phiên đăng nhập và đơn từ Laravel. |
+| Trạng thái | Giao diện Stripe đã ghép. Ca thanh toán mô phỏng chưa thay thế việc đối chiếu với đơn Laravel và Stripe Sandbox. |
 | Người duyệt đề xuất | Trần Văn Thọ Khang (TK) |
 | Tên dùng trên nhánh | `duyquoc` |
 | Nhánh FE mẫu | `featurefe/duyquoc-thanhtoan` |
 | Commit và tiêu đề PR mẫu | `featurefe/duyquoc-thanhtoan: Hiển thị kết quả thanh toán Stripe` |
 | Giờ dự kiến | 17 giờ FE ở mức cơ sở, tổng hai repo 45–59 giờ |
-| Phối hợp trong buổi tới | Cần phiên Sanctum của Minh Huy và mã đơn của Công Huy. Quốc cấu hình Stripe thử nghiệm ở BE, giữ khóa bí mật ngoài React. |
+| Phối hợp trong buổi tới | Nhận mã đơn thật từ Công Huy. Chuyển mã giao dịch thử đã che cho Châu và Huỳnh. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-DQ-2, 3, 6 · Thử kết quả thanh toán và hoàn tiền.** Chọn chế độ API trong môi trường Stripe thử. Dùng mã đơn thật từ Công Huy tại [trang thanh toán](../../web/src/features/payment/OrderPaymentPage.tsx).
+
+1. Quay lại từ Stripe trước khi webhook xác nhận. Hiển thị trạng thái dựa trên dữ liệu BE. Chưa báo thành công chỉ vì trình duyệt đã trở về.
+2. Tải lại trang và đối chiếu lịch sử khi phía BE phát lại thông báo thu rồi hoàn. Kết quả, số tiền và mã lần giao dịch không thay đổi do gửi lại thông báo. Lỗi thư không làm xuất hiện yêu cầu thanh toán lần hai.
+3. Ghi riêng kết quả mô phỏng và Sandbox. Châu đối chiếu thư H01-03, H01-08. Nếu chưa có đơn từ React, ghi nguồn tạo đơn thử qua API.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 

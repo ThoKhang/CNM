@@ -1,10 +1,10 @@
 // Các màn hình đọc cùng một bộ dữ liệu mẫu, không gọi máy chủ.
 export const categories = [
-  { slug: 'duong-truong', name: 'Đường trường', title: 'Xe đua', cover: 'race' },
-  { slug: 'dia-hinh', name: 'Địa hình', title: 'Địa hình', cover: 'trail' },
-  { slug: 'do-thi', name: 'Đường phố', title: 'Đường phố', cover: 'urban' },
-  { slug: 'gravel', name: 'Gravel', title: 'Gravel', cover: 'terra' },
-  { slug: 'phu-kien', name: 'Phụ kiện', title: 'Phụ kiện', cover: 'hat' },
+  { slug: 'duong-truong', name: 'Đường trường', title: 'Xe đua', cover: 'race.jpg' },
+  { slug: 'dia-hinh', name: 'Địa hình', title: 'Địa hình', cover: 'trail.jpg' },
+  { slug: 'do-thi', name: 'Đường phố', title: 'Đường phố', cover: 'urban.jpg' },
+  { slug: 'gravel', name: 'Gravel', title: 'Gravel', cover: 'expedition.webp' },
+  { slug: 'phu-kien', name: 'Phụ kiện', title: 'Phụ kiện', cover: 'summit.webp' },
 ] as const
 
 export type Variant = { sku: string; size: string; price: number; stock: number }
@@ -124,7 +124,7 @@ export function previewBike(slug: string) {
 export const variants = bikes.flatMap((bike) => bike.variants.map((v) => ({ ...v, bike })))
 export const skuInfo = (sku: string) => variants.find((v) => v.sku === sku)!
 export const spec = (bike: Bike, size: string) => [bike.color, size, bike.wheel].filter(Boolean).join(' / ')
-export const formatPrice = (value: number) =>
+export const formatPrice = (value: number | bigint) =>
   value.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
 export function normalize(text: string) {
   return text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
@@ -172,6 +172,7 @@ export function setQuantity(bag: BagItem[], sku: string, qty: number): BagItem[]
   if (bag.some((l) => l.sku === sku)) return bag.map((l) => (l.sku === sku ? { ...l, quantity } : l))
   return [...bag, { sku, quantity, checked: true }]
 }
+export const itemCount = (items: BagItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)
 export const subtotal = (items: BagItem[]) =>
   items.reduce((total, l) => total + skuInfo(l.sku).price * l.quantity, 0)
 export const shipping = 30000

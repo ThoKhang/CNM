@@ -7,14 +7,24 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đã tích hợp giao diện của nhóm và kiểm tra trên hai kích thước màn hình. Trợ lý tư vấn đang trả lời theo kịch bản. |
+| Trạng thái | Giao diện chung đã khôi phục tại `0509d6d`, lint, build và 73/73 test đạt. Luồng tạo đơn và nhật ký thư còn chờ tích hợp. |
 | Người duyệt đề xuất | Nguyễn Huỳnh (NH) |
 | Tên dùng trên nhánh | `thokhang` |
 | Nhánh FE mẫu | `featurefe/thokhang-chatbot` |
 | Commit và tiêu đề PR mẫu | `featurefe/thokhang-chatbot: Hiển thị thẻ xe và nguồn tư vấn` |
 | Giờ dự kiến | 17 giờ FE ở mức cơ sở, tổng hai repo 47–62 giờ |
-| Phối hợp trong buổi tới | Nhận bộ lọc từ Nguyễn Huỳnh, nguồn cỡ xe từ Đức Huy và FAQ từ Châu. |
+| Phối hợp trong buổi tới | Nhận cặp SHA từ Minh Huy, Công Huy và Châu. Huỳnh kiểm tra độc lập bản sạch. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-TK-5 · Kiểm tra trước khi ghép.** Chạy lint, test và build từ `CNM/web`. Kiểm [bài tải trang chủ](../../web/tests/storefront.test.mjs) và [khung cửa hàng](../../web/src/features/catalog/ShopPanels.tsx) trên Chrome ở màn hình nhỏ và lớn. Đăng nhập từ trang xe, tăng số lượng, đối chiếu huy hiệu giỏ và làm mới trang.
+
+Khi nhóm nối xong, đi từ đơn qua thanh toán đến `/admin/email` bằng tài khoản đúng vai trò. So mã hiển thị đơn với trạng thái BE và hộp thử. Ghi rõ URL nào dùng dữ liệu mẫu, lỗi còn mở và SHA thực tế. Kết quả 73/73 là mốc FE, không xác nhận gửi SMTP.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 

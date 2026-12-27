@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Box } from 'lucide-react'
+import { useRef, useState, type CSSProperties, type Touch, type TouchEvent } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Box } from 'lucide-react'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { CatalogCard } from './CatalogCard'
+import { scrollBehavior } from '../../components/storeMotion'
 import { http } from '../../lib/http'
+import { CatalogCard } from './CatalogCard'
 import type { BrandOption, CategoryOption } from './catalogApi'
 import type { ProductData } from './productSelection'
 import { Studio } from '../studio/Showroom'
-import { Story } from './About'
+import { Guide, Story } from './About'
 import './home.css'
 
 type Banner = { tieu_de: [string, string]; anh: string; danh_muc: string; mo_hinh: string; nhan: string; mo_ta_anh: string }
@@ -20,85 +21,204 @@ type HomeData = {
   ban_chay: ProductData[]
   theo_danh_muc: { danh_muc: CategoryOption; san_pham: ProductData[] }[]
 }
+type CollectionSlide = { category: { slug: string; name: string; cover: string }; caption: string }
 
-const collections: Record<string, string> = {
-  'duong-truong': 'race.jpg', 'dia-hinh': 'trail.jpg', 'do-thi': 'urban.jpg', gravel: 'expedition.webp',
+const bannerDescriptions: Record<string, string> = {
+  'aero-r1': 'Cùng Aero R1 Carbon chinh phục những con đèo và bứt tốc trên đường bằng.',
+  'ridge-x3': 'Ridge X3 Trail với lốp gai rộng và giảm xóc trước sau cho những đoạn đường gồ ghề.',
+  'terra-g2': 'Từ đường nhựa đến lối mòn rải sỏi, đi xa hơn với khung titan của Terra G2 Gravel.',
+}
+const collectionDetails: Record<string, { cover: string; caption: string }> = {
+  'duong-truong': { cover: 'race.jpg', caption: 'Tốc độ trên những cung đường dài' },
+  'dia-hinh': { cover: 'trail.jpg', caption: 'Bám đường trên những lối mòn gồ ghề' },
+  'do-thi': { cover: 'urban.jpg', caption: 'Thoải mái trên từng con phố' },
+  gravel: { cover: 'expedition.webp', caption: 'Tự do từ đường nhựa đến đường sỏi' },
+}
+
+const wrap = (index: number, length: number) => ((index % length) + length) % length
+const twoDigits = (n: number) => String(n).padStart(2, '0')
+
+function useSwipe(move: (step: number) => void) {
+  const start = useRef<Touch | null>(null)
+  return {
+    onTouchStart(event: TouchEvent) {
+      start.current = event.touches.length === 1 ? event.touches[0] : null
+    },
+    onTouchEnd(event: TouchEvent) {
+      const touch = start.current
+      start.current = null
+      if (!touch) return
+      const { clientX, clientY } = event.changedTouches[0]
+      const distance = clientX - touch.clientX
+      if (Math.abs(distance) > Math.max(48, Math.abs(clientY - touch.clientY)))
+        move(distance < 0 ? 1 : -1)
+    },
+  }
+}
+
+function Arrows({ label, move }: { label: string; move: (step: number) => void }) {
+  return (
+    <div className="slide-nav">
+      <button aria-label={label + ' trước'} onClick={() => move(-1)}>
+        <ArrowLeft />
+      </button>
+      <button aria-label={label + ' tiếp theo'} onClick={() => move(1)}>
+        <ArrowRight />
+      </button>
+    </div>
+  )
 }
 
 function Cover({ rides }: { rides: Banner[] }) {
   const [current, setCurrent] = useState(0)
-  const start = useRef<{ x: number; y: number } | null>(null)
-  const active = current % rides.length
+  const active = wrap(current, rides.length)
   const ride = rides[active]
-  const move = (step: number) => setCurrent((i) => (i + step + rides.length) % rides.length)
+  const move = (step: number) => setCurrent((i) => wrap(i + step, rides.length))
+  const swipe = useSwipe(move)
   return (
     <section
       className="cover"
       aria-label="Bộ sưu tập nổi bật"
       aria-roledescription="Trình chiếu"
-      onTouchStart={(event) => {
-        const touch = event.touches[0]
-        start.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
-      }}
-      onTouchEnd={(event) => {
-        if (!start.current) return
-        const { clientX, clientY } = event.changedTouches[0]
-        const delta = clientX - start.current.x
-        const vertical = clientY - start.current.y
-        start.current = null
-        if (Math.abs(delta) > Math.max(60, Math.abs(vertical))) move(delta < 0 ? 1 : -1)
-      }}
+      {...swipe}
     >
-      {rides.map((item, i) => (
-        <img
-          key={item.anh}
-          className={'cover-art' + (active === i ? ' is-current' : '')}
-          src={item.anh}
-          alt={item.mo_ta_anh}
-          aria-hidden={current !== i}
-          fetchPriority={i === 0 ? 'high' : 'low'}
-        />
-      ))}
+      <div className="cover-backdrop">
+        {rides.map((item, i) => (
+          <img
+            key={item.mo_hinh}
+            className={'cover-art' + (active === i ? ' is-current' : '')}
+            src={item.anh}
+            alt={item.mo_ta_anh}
+            aria-hidden={active !== i}
+            fetchPriority={i === 0 ? 'high' : 'low'}
+          />
+        ))}
+      </div>
       <div className="container cover-inner">
-        <div key={ride.mo_hinh} className="cover-text" aria-live="polite">
-          <p className="kicker">{ride.nhan}</p>
-          <h1>
-            {ride.tieu_de[0]}
-            <br />
-            {ride.tieu_de[1]}
-          </h1>
-          <div className="cover-links">
-            <Link className="cta" to={'/xe-dap?danh_muc=' + ride.danh_muc}>
-              Khám phá xe <ArrowUpRight size={20} />
-            </Link>
-            <Link className="cta glass" to={'/xe-3d/' + ride.mo_hinh}>
-              <Box size={20} /> Xem xe 3D
-            </Link>
+        <div aria-live="polite" aria-atomic="true">
+          <div className="cover-text" key={ride.mo_hinh}>
+            <p className="kicker">{ride.nhan}</p>
+            <h1>
+              {ride.tieu_de.map((line, i) => (
+                <span key={line}>
+                  <span>
+                    {i ? ' ' : ''}
+                    {line}
+                  </span>
+                </span>
+              ))}
+            </h1>
+            <p className="cover-description">{bannerDescriptions[ride.mo_hinh]}</p>
+            <div className="cover-links">
+              <Link className="cta" to={'/san-pham/' + ride.mo_hinh}>
+                Khám phá xe <ArrowUpRight size={19} />
+              </Link>
+              <Link className="text-link" to={'/xe-3d/' + ride.mo_hinh}>
+                <Box size={19} /> Xem xe 3D
+              </Link>
+            </div>
           </div>
         </div>
         <div className="cover-foot">
           <div className="slides">
-            0{active + 1}
-            <div>
+            <span>{twoDigits(active + 1)}</span>
+            <div className="slide-track">
               {rides.map((item, i) => (
                 <button
-                  key={item.anh}
-                  aria-label={'Xem ' + item.nhan}
+                  key={item.mo_hinh}
                   aria-pressed={active === i}
+                  aria-label={'Xem ' + item.nhan}
                   onClick={() => setCurrent(i)}
                 />
               ))}
+              <i style={{ transform: 'translateX(' + active * 100 + '%)' }} />
             </div>
-            <span>0{rides.length}</span>
+            <span>{twoDigits(rides.length)}</span>
+            <Arrows label="Ảnh" move={move} />
           </div>
-          <div className="slide-nav">
-            <button aria-label="Ảnh trước" onClick={() => move(-1)}>
-              <ArrowLeft />
+          <button
+            className="cover-down"
+            onClick={() =>
+              document.getElementById('dong-xe')?.scrollIntoView({
+                behavior: scrollBehavior(),
+              })
+            }
+          >
+            Khám phá dòng xe <ArrowDown size={18} />
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Collections({ collections }: { collections: CollectionSlide[] }) {
+  // Keep adjacent frames mounted as they cross either end of the collection.
+  const [position, setPosition] = useState(0)
+  const move = (step: number) => setPosition((index) => index + step)
+  const swipe = useSwipe(move)
+  const current = wrap(position, collections.length)
+  const { category, caption } = collections[current]
+  const path = '/xe-dap?danh_muc=' + category.slug
+  return (
+    <section id="dong-xe" className="disciplines" aria-label="Dòng xe" aria-roledescription="Trình chiếu">
+      <div className="collection-intro" data-reveal>
+        <h2>Khám phá dòng xe</h2>
+        <div className="collection-picker" role="group" aria-label="Chọn dòng xe">
+          {collections.map(({ category }, index) => (
+            <button
+              key={category.slug}
+              aria-pressed={current === index}
+              onClick={() => {
+                const forward = wrap(index - current, collections.length)
+                move(forward > collections.length / 2 ? forward - collections.length : forward)
+              }}
+            >
+              {category.name}
             </button>
-            <button aria-label="Ảnh tiếp theo" onClick={() => move(1)}>
-              <ArrowRight />
-            </button>
-          </div>
+          ))}
+        </div>
+      </div>
+      <div className="collection-stage" {...swipe} data-reveal>
+        {[-2, -1, 0, 1, 2].map((offset) => {
+          const index = position + offset
+          const item = collections[wrap(index, collections.length)]
+          return (
+            <div
+              key={index}
+              className={'collection-frame ' + item.category.slug}
+              style={{ '--step': offset } as CSSProperties}
+            >
+              <img src={'/images/' + item.category.cover} alt="" loading="lazy" draggable={false} />
+              {offset === 0 ? (
+                <Link to={path} aria-label={'Xem xe ' + category.name}>
+                  <span>
+                    <ArrowUpRight />
+                  </span>
+                </Link>
+              ) : Math.abs(offset) === 1 ? (
+                <button
+                  tabIndex={-1}
+                  aria-label={'Chọn ' + item.category.name}
+                  onClick={() => move(offset)}
+                />
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
+      <div className="collection-caption">
+        <div aria-live="polite">
+          <Link className="collection-name" key={category.slug} to={path}>
+            <h3>{category.name}</h3>
+            <span>{caption}</span>
+          </Link>
+        </div>
+        <div className="slides">
+          <span>
+            {twoDigits(current + 1)} <i>/ {twoDigits(collections.length)}</i>
+          </span>
+          <Arrows label="Dòng xe" move={move} />
         </div>
       </div>
     </section>
@@ -118,35 +238,28 @@ function ProductRail({ title, products, href }: { title: string; products: Produ
         : direction < 0 && row.scrollLeft < 2
           ? max
           : row.scrollLeft + direction * step
-    row.scrollTo({
-      left: next,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    })
+    row.scrollTo({ left: next, behavior: scrollBehavior() })
   }
   if (!products.length) return null
   return (
-    <section className="container collection">
-      <div className="section-top">
+    <section className="collection highlights">
+      <div className="section-top" data-reveal>
         <h2>{title}</h2>
-        {href && <Link to={href}>Xem tất cả <ArrowUpRight size={19} /></Link>}
-        <div className="slide-nav">
-          <button aria-label="Xe trước" onClick={() => slide(-1)}>
-            <ArrowLeft />
-          </button>
-          <button aria-label="Xe tiếp theo" onClick={() => slide(1)}>
-            <ArrowRight />
-          </button>
-        </div>
+        <Arrows label="Xe" move={slide} />
       </div>
       <div className="highlight-rail" ref={rail}>
         {products.map((product) => (
           <CatalogCard key={product.ma_san_pham} product={product} />
         ))}
       </div>
+      <div className="all-bikes">
+        <Link className="text-link" to={href ?? '/xe-dap'}>
+          Xem danh sách <ArrowUpRight size={17} />
+        </Link>
+      </div>
     </section>
   )
 }
-
 export function Storefront() {
   const [params] = useSearchParams()
   const query = useQuery({
@@ -164,33 +277,26 @@ export function Storefront() {
       </div>}
       {query.data && <HomeCatalog home={query.data} />}
       <Studio />
+      <Guide />
       <Story />
     </main>
   )
 }
 
 function HomeCatalog({ home }: { home: HomeData }) {
+  const bySlug = new Map(home.danh_muc.map((category) => [category.duong_dan_tinh, category]))
+  const slugs = new Set([...Object.keys(collectionDetails), ...bySlug.keys()])
+  const collections = [...slugs].flatMap((slug) => {
+    const category = bySlug.get(slug)
+    if (!category) return []
+    const details = collectionDetails[slug]
+    return [{ category: { slug, name: category.ten_danh_muc, cover: details?.cover ?? 'urban.jpg' }, caption: details?.caption ?? '' }]
+  })
+
   return (
     <>
       {home.banner.length > 0 && <Cover rides={home.banner} />}
-      {home.danh_muc.length > 0 && <section className="container collection">
-        <div className="section-top">
-          <h2>Khám phá dòng xe</h2>
-          <Link to="/xe-dap">
-            Tất cả xe đạp <ArrowUpRight size={19} />
-          </Link>
-        </div>
-        <div className="collection-grid">
-          {home.danh_muc.map((category) => (
-            <Link key={category.ma_danh_muc} to={'/xe-dap?danh_muc=' + category.duong_dan_tinh}>
-              <img src={'/images/' + (collections[category.duong_dan_tinh] ?? 'urban.jpg')} alt="" />
-              <span>
-                {category.ten_danh_muc} <ArrowUpRight />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>}
+      {collections.length > 0 && <Collections collections={collections} />}
       {home.thuong_hieu.length > 0 && (
         <section className="container collection">
           <div className="section-top"><h2>Thương hiệu</h2></div>
@@ -204,8 +310,8 @@ function HomeCatalog({ home }: { home: HomeData }) {
           </div>
         </section>
       )}
-      <ProductRail title="Sản phẩm mới" products={home.moi} href="/xe-dap?sort=moi_nhat" />
       <ProductRail title="Xe đạp nổi bật" products={home.noi_bat} />
+      <ProductRail title="Sản phẩm mới" products={home.moi} href="/xe-dap?sort=moi_nhat" />
       <ProductRail title="Sản phẩm bán chạy" products={home.ban_chay} />
       {home.theo_danh_muc.map(({ danh_muc, san_pham }) => (
         <ProductRail key={danh_muc.ma_danh_muc} title={danh_muc.ten_danh_muc} products={san_pham}
