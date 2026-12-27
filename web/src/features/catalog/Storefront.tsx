@@ -24,7 +24,10 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const filters = new URLSearchParams(params)
   if (accessories) filters.set('danh_muc', 'phu-kien')
   const rows = filterBikes(filters)
-  const selected = categories.find((c) => c.slug === filters.get('danh_muc'))
+  const selected =
+    filters.getAll('danh_muc').length === 1
+      ? categories.find((c) => c.slug === filters.get('danh_muc'))
+      : undefined
   const chips = (title: string, key: string, options: string[]) => (
     <fieldset>
       <legend>{title}</legend>
@@ -141,10 +144,11 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   )
   return (
     <main className="container page catalog-page">
-      <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
-      <h1 className="display">
-        {filters.getAll('danh_muc').length === 1 ? selected?.name : 'Xe đạp & phụ kiện'}
-      </h1>
+      <div className="catalog-banner" key={selected?.slug ?? 'all'}>
+        <img alt="" className={selected?.slug} src={'/images/' + (selected?.cover ?? 'rider.jpg')} />
+        <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
+        <h1 className="display">{selected?.name ?? 'Xe đạp & phụ kiện'}</h1>
+      </div>
       <div className="find-row">
         <SearchBox
           placeholder="Tên xe hoặc mã sản phẩm"

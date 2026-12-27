@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   ChevronDown,
   Box,
+  ArrowUp,
   ArrowUpRight,
   Heart,
   Menu,
@@ -11,6 +12,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { Logo, SearchBox, Empty } from '../../components/UI'
+import { scrollBehavior } from '../../components/storeMotion'
 import { Modal } from '../../components/Modal'
 import { ThemeToggle } from '../../components/Theme'
 import { useDemo } from '../../demo'
@@ -233,6 +235,9 @@ export function Footer() {
       </div>
       <div className="container footer-last row">
         <small>© 2026 VELO7</small>
+        <button className="back-top" onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}>
+          Lên đầu trang <ArrowUp size={17} />
+        </button>
         <Link to="/gioi-thieu">
           Về VELO7 <ArrowUpRight size={17} />
         </Link>
