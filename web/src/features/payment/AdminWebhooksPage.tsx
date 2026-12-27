@@ -1,13 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { Eye, Loader2, RefreshCw, RotateCw, Search } from 'lucide-react'
+import { ChevronDown, Eye, Loader2, RefreshCw, RotateCcw, RotateCw, Search, X } from 'lucide-react'
+import { SearchBox } from '../../components/UI'
+import { Heading } from '../admin/Layout'
 import { Modal } from '../../components/Modal'
 import { paymentApi } from './api.ts'
 import { paymentKeys, useCrossTabSync } from './hooks.ts'
 import { canRetryWebhook, formatTime, shortId, webhookStatusLabel } from './status.ts'
 import { ApiError, type WebhookEvent, type WebhookFilters, type WebhookStatus } from './types.ts'
-import { Badge, ErrorNotice, Notice, Pagination, AdminPaymentShell, StripeId, UpdatedAt } from './ui.tsx'
+import { AdminPager, AdminPaymentShell, Badge, ErrorNotice, ModeBadge, Notice, StatusPill, StripeId, TimeCell, UpdatedAt } from './ui.tsx'
 
 const EVENT_TYPES = [
   'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed',
@@ -90,90 +92,113 @@ export function AdminWebhooksPage() {
   }
 
   const retryingId = retry.isPending ? retry.variables : null
+  const rows = query.data?.data ?? []
+  const filtered = !!(filters.q || filters.trang_thai_xu_ly || filters.loai_su_kien || filters.ma_thanh_toan)
 
   return (
     <AdminPaymentShell>
-      <div className="row wrap page-head">
-        <h1 className="page-title">Sự kiện webhook Stripe</h1>
-        <div className="row">
+      <Heading action={
+        <div className="actions">
+          <ModeBadge />
           <UpdatedAt at={query.dataUpdatedAt} fetching={query.isFetching} />
-          <button className="secondary" onClick={() => query.refetch()} disabled={query.isFetching}><RefreshCw size={16} /> Làm mới</button>
+          <button className="secondary" onClick={() => query.refetch()} disabled={query.isFetching}>
+            <RefreshCw size={16} className={query.isFetching ? 'spin' : undefined} /> Làm mới
+          </button>
         </div>
-      </div>
-
-      <form className="filters" onSubmit={search} role="search">
-        <label className="grow">
-          <span>Mã sự kiện hoặc đối tượng</span>
-          <div className="input-icon">
-            <Search size={16} />
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="evt_…, cs_…, re_…" />
-          </div>
-        </label>
-        <label>
-          <span>Trạng thái</span>
-          <select value={filters.trang_thai_xu_ly} onChange={e => update({ trang_thai_xu_ly: e.target.value })}>
-            <option value="">Tất cả</option>
-            {Object.entries(webhookStatusLabel).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Loại sự kiện</span>
-          <select value={filters.loai_su_kien} onChange={e => update({ loai_su_kien: e.target.value })}>
-            <option value="">Tất cả</option>
-            {EVENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </label>
-        {filters.ma_thanh_toan && (
-          <span className="chip">Lần thử #{filters.ma_thanh_toan}
-            <button type="button" aria-label="Bỏ lọc lần thử" onClick={() => update({ ma_thanh_toan: null })}>×</button>
-          </span>
-        )}
-        <button className="primary" type="submit">Tìm</button>
-      </form>
-
+      }>
+        Webhook Stripe
+      </Heading>
       {outcome && <Notice tone={outcome.tone} live>{outcome.text}</Notice>}
       {query.isError && <ErrorNotice error={query.error} />}
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr><th>Nhận lúc</th><th>Sự kiện</th><th>Loại</th><th>Đối tượng</th><th>Lần thử</th><th>Trạng thái</th><th>Xử lý / yêu cầu lại</th><th /></tr>
-          </thead>
-          <tbody>
-            {query.data?.data.map(e => {
-              const busy = retryingId === e.ma_su_kien
-              return (
-                <tr key={e.ma_su_kien}>
-                  <td className="small">{formatTime(e.ngay_nhan)}</td>
-                  <td><StripeId value={e.ma_su_kien_stripe} /></td>
-                  <td><code className="small">{e.loai_su_kien}</code></td>
-                  <td><StripeId value={e.ma_doi_tuong_stripe} /></td>
-                  <td>{e.ma_thanh_toan ? <Link to={`/admin/payments/${e.ma_thanh_toan}`}>#{e.ma_thanh_toan}</Link> : '—'}</td>
-                  <td>
-                    <Badge tone={webhookStatusLabel[e.trang_thai_xu_ly].tone}>{webhookStatusLabel[e.trang_thai_xu_ly].label}</Badge>
-                    {e.ket_qua_xu_ly && <div className="muted small">{e.ket_qua_xu_ly}</div>}
-                  </td>
-                  <td className="num">{e.so_lan_xu_ly} / {e.so_lan_yeu_cau_xu_ly_lai}</td>
-                  <td className="actions-cell">
-                    <button className="icon-mini" aria-label={`Chi tiết sự kiện ${e.ma_su_kien}`} onClick={() => setOpenId(e.ma_su_kien)}><Eye size={16} /></button>
-                    {canRetryWebhook(e) && (
-                      <button className="secondary compact" onClick={() => runRetry(e)} disabled={busy} aria-busy={busy}>
-                        {busy ? <Loader2 size={14} className="spin" /> : <RotateCw size={14} />} {busy ? 'Đang gửi…' : 'Xử lý lại'}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-            {query.data?.data.length === 0 && <tr><td colSpan={8} className="empty">Không có sự kiện phù hợp.</td></tr>}
-            {query.isPending && <tr><td colSpan={8} className="empty">Đang tải…</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {query.data && (
-        <Pagination page={query.data.meta.page} lastPage={query.data.meta.last_page} total={query.data.meta.total}
-          onPage={p => update({ page: String(p) })} />
-      )}
+      <section className="table-wrap admin-list" aria-label="Danh sách sự kiện webhook">
+        <form className="table-controls" role="search" onSubmit={search}>
+          <SearchBox placeholder="Mã evt_, cs_, pi_ hoặc re_" value={q} onChange={setQ} />
+          <label className="select">
+            <select aria-label="Trạng thái xử lý" value={filters.trang_thai_xu_ly}
+              onChange={e => update({ trang_thai_xu_ly: e.target.value })}>
+              <option value="">Mọi trạng thái xử lý</option>
+              {Object.entries(webhookStatusLabel).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+            <ChevronDown size={16} />
+          </label>
+          <label className="select">
+            <select aria-label="Loại sự kiện" value={filters.loai_su_kien} onChange={e => update({ loai_su_kien: e.target.value })}>
+              <option value="">Mọi loại sự kiện</option>
+              {EVENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <ChevronDown size={16} />
+          </label>
+          <button className="primary" type="submit"><Search size={16} /> Tìm</button>
+          {filtered && (
+            <button type="button" className="secondary" onClick={() => { setQ(''); setParams({}) }}>
+              <RotateCcw size={16} /> Xóa bộ lọc
+            </button>
+          )}
+        </form>
+        {filters.ma_thanh_toan && (
+          <div className="table-controls">
+            <button type="button" className="chip" aria-pressed="true" onClick={() => update({ ma_thanh_toan: null })}>
+              Lần thử #{filters.ma_thanh_toan} <X size={14} aria-label="Bỏ lọc lần thử" />
+            </button>
+          </div>
+        )}
+
+        <div className="admin-table" aria-busy={query.isFetching}>
+          {query.isError && !query.data ? <p className="error-text">Không tải được danh sách sự kiện.</p>
+            : query.isPending ? <p role="status">Đang tải sự kiện…</p>
+              : rows.length === 0 ? <p role="status">{filtered ? 'Không có sự kiện phù hợp.' : 'Chưa nhận sự kiện nào từ Stripe.'}</p>
+                : (
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Nhận lúc</th><th>Sự kiện</th><th>Loại</th><th>Đối tượng</th><th>Lần thử</th>
+                          <th>Trạng thái</th><th title="Số lần xử lý / số lần quản trị yêu cầu xử lý lại">Lượt xử lý</th><th aria-label="Thao tác" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map(e => {
+                          const busy = retryingId === e.ma_su_kien
+                          const st = webhookStatusLabel[e.trang_thai_xu_ly]
+                          return (
+                            <tr key={e.ma_su_kien}>
+                              <td><TimeCell iso={e.ngay_nhan} /></td>
+                              <td><StripeId value={e.ma_su_kien_stripe} /></td>
+                              <td><code>{e.loai_su_kien}</code></td>
+                              <td><StripeId value={e.ma_doi_tuong_stripe} /></td>
+                              <td>{e.ma_thanh_toan ? <Link to={`/admin/payments/${e.ma_thanh_toan}`}>#{e.ma_thanh_toan}</Link> : '—'}</td>
+                              <td>
+                                <div className="cell-stack">
+                                  <StatusPill tone={st?.tone}>{st?.label ?? e.trang_thai_xu_ly}</StatusPill>
+                                  {e.ket_qua_xu_ly && <span className="cell-note">{e.ket_qua_xu_ly}</span>}
+                                </div>
+                              </td>
+                              <td title="Xử lý / yêu cầu lại">{e.so_lan_xu_ly} / {e.so_lan_yeu_cau_xu_ly_lai}</td>
+                              <td>
+                                <div className="row-actions">
+                                  {canRetryWebhook(e) && (
+                                    <button className="secondary" onClick={() => runRetry(e)} disabled={busy} aria-busy={busy}>
+                                      {busy ? <Loader2 size={14} className="spin" /> : <RotateCw size={14} />} {busy ? 'Đang gửi…' : 'Xử lý lại'}
+                                    </button>
+                                  )}
+                                  <button className="icon-mini" aria-label={`Chi tiết sự kiện ${e.ma_su_kien}`} onClick={() => setOpenId(e.ma_su_kien)}>
+                                    <Eye size={18} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+          {query.data && (
+            <AdminPager meta={query.data.meta} unit="sự kiện" onPage={p => update({ page: String(p) })} />
+          )}
+        </div>
+      </section>
 
       {openId && (
         <WebhookDetail id={openId} onClose={() => setOpenId(null)} busy={retryingId === openId} onRetry={runRetry} />

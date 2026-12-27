@@ -3,7 +3,7 @@ import { NavLink } from 'react-router'
 import { Logo } from '../../components/UI'
 import { SessionLinks } from '../auth/SessionLinks'
 import { useAuth } from '../auth/useAuth'
-import { AlertTriangle, CheckCircle2, Copy, Info, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, XCircle } from 'lucide-react'
 import { ApiError, type Payment } from './types.ts'
 import { errorHint } from './errors.ts'
 import { formatMoney, formatTime, paymentStatusLabel, refundStatusLabel, shortId, type Tone } from './status.ts'
@@ -115,7 +115,20 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
   )
 }
 
-function ModeBadge() {
+/** Giờ và ngày trên hai dòng để bảng quản trị không tràn ngang. */
+export function TimeCell({ iso }: { iso: string | null | undefined }) {
+  if (!iso) return <span className="muted">—</span>
+  const [time, ...date] = formatTime(iso).split(/,?\s+/)
+  return <span className="cell-time">{time}<small>{date.join(' ')}</small></span>
+}
+
+/** Nhãn trạng thái dùng kiểu `.status` của khung quản trị. */
+const statusTone: Record<Tone, string> = { neutral: 'muted-tone', info: 'info', success: 'good', warning: 'warn', danger: 'danger' }
+export function StatusPill({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={`status ${statusTone[tone]}`}>{children}</span>
+}
+
+export function ModeBadge() {
   return paymentMode === 'mock'
     ? <Badge tone="warning">Mô phỏng · dữ liệu trong trình duyệt</Badge>
     : <Badge tone="success">API Laravel</Badge>
@@ -129,13 +142,6 @@ export function AdminPaymentShell({ children }: { children: ReactNode }) {
   return (
     <div className="pay-shell in-admin">
       <div className="pay-main">
-        <div className="pay-admin-bar">
-          <nav aria-label="Thanh toán quản trị">
-            <NavLink to="/admin/payments">Giao dịch</NavLink>
-            <NavLink to="/admin/webhooks">Webhook</NavLink>
-          </nav>
-          <ModeBadge />
-        </div>
         {paymentMode === 'mock' && (
           <Notice tone="warning">
             Đang xem dữ liệu mô phỏng, không phải giao dịch Stripe thật. Đặt <code>VITE_PAYMENT_MODE=api</code> (mặc định) để đọc Laravel.
@@ -168,14 +174,29 @@ export function PaymentLayout({ children }: { children: ReactNode }) {
   )
 }
 
-export function Pagination({ page, lastPage, total, onPage }: { page: number; lastPage: number; total: number; onPage: (p: number) => void }) {
+/** Phân trang giống trang Sản phẩm: tổng số dòng, nút trước/sau và số trang dạng chip. */
+export function AdminPager({ meta, unit, onPage }: {
+  meta: { page: number; last_page: number; total: number }
+  unit: string
+  onPage: (page: number) => void
+}) {
+  const { page, last_page: last, total } = meta
+  const pages = [...new Set([1, page - 1, page, page + 1, last])].filter(n => n >= 1 && n <= last)
   return (
-    <div className="pagination row">
-      <span className="muted">{total} kết quả · trang {page}/{lastPage}</span>
-      <div className="row">
-        <button className="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Trước</button>
-        <button className="secondary" disabled={page >= lastPage} onClick={() => onPage(page + 1)}>Sau</button>
-      </div>
+    <div className="row pagination">
+      <small>{total.toLocaleString('vi-VN')} {unit}</small>
+      {last > 1 && (
+        <div className="actions">
+          <button className="chip" aria-label="Trang trước" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft size={16} /></button>
+          {pages.map((n, i) => (
+            <span key={n}>
+              {n - pages[i - 1] > 1 && '… '}
+              <button className="chip" aria-pressed={n === page} aria-label={'Trang ' + n} onClick={() => onPage(n)}>{n}</button>
+            </span>
+          ))}
+          <button className="chip" aria-label="Trang sau" disabled={page >= last} onClick={() => onPage(page + 1)}><ChevronRight size={16} /></button>
+        </div>
+      )}
     </div>
   )
 }

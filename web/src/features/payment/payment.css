@@ -1,4 +1,5 @@
-@scope (.pay-shell, .mock-stripe) {
+/* Kiểu riêng của trang thanh toán. Không áp vào bảng quản trị (.admin-list) để bảng dùng chung kiểu với các trang admin khác. */
+@scope (.pay-shell, .mock-stripe) to (.admin-list) {
 .pay-shell { min-height: 100vh; background: #f6f7f8; }
 .pay-container { width: min(92%, 1240px); margin-inline: auto; }
 .pay-header { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
@@ -144,6 +145,9 @@ td a { color: #174ea6; font-weight: 600; }
 .attempts, .alerts, .events { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .attempts li, .alerts li, .events li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #fafbfb; }
 .attempts li[aria-current] { outline: 2px solid var(--accent); }
+/* Trong AdminLayout: panel không bị kéo giãn theo ô bên cạnh. */
+.grid-2 { align-items: start; }
+.panel, .attempts, .alerts, .events { align-content: start; }
 
 .tool-grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .scenario-list { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 1.6; }
@@ -157,13 +161,9 @@ td a { color: #174ea6; font-weight: 600; }
 .mock-actions { display: grid; gap: 10px; }
 .mock-actions .primary { background: #635bff; }
 
-/* Trang thanh toán đặt trong AdminLayout: bỏ nền và đầu trang riêng, giữ thanh chuyển Giao dịch / Webhook. */
+/* Trang thanh toán đặt trong AdminLayout: bỏ nền và đầu trang riêng. */
 .pay-shell.in-admin { min-height: 0; background: transparent; }
-.pay-shell.in-admin .pay-main { width: 100%; padding-block: 0 32px; }
-.pay-admin-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-.pay-admin-bar nav { display: flex; gap: 6px; }
-.pay-admin-bar nav a { padding: 6px 12px; border-radius: 7px; font-weight: 600; font-size: 14px; color: var(--muted); }
-.pay-admin-bar nav a.active { background: #eef0f2; color: inherit; }
+.pay-shell.in-admin .pay-main { width: 100%; padding-block: 0; gap: 28px; }
 .stale { opacity: .6; }
 
 .webhook-detail { display: grid; gap: 12px; }
@@ -177,3 +177,31 @@ dialog { width: min(94%, 640px); }
   .checkout-action .primary { width: 100%; }
 }
 }
+
+/* Bảng quản trị A11 dùng kiểu admin (.table-controls, .admin-table, .status, .chip). Chỉ bổ sung phần riêng. */
+.admin-list .stripe-id { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.admin-list code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 12.5px; font-weight: 500; }
+.admin-list .icon-mini { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); }
+.admin-list .icon-mini:hover { background: #eef0f2; color: inherit; }
+.admin-list .cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.admin-list .cell-note { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.admin-list .alert-count { display: inline-flex; align-items: center; gap: 3px; color: #b3261e; font-weight: 700; font-size: 13px; }
+.admin-list td, .admin-list th { padding-inline: 12px; }
+.admin-list td:first-child, .admin-list th:first-child { padding-left: 22px; }
+.admin-list td:last-child, .admin-list th:last-child { padding-right: 18px; }
+.admin-list .cell-time { display: flex; flex-direction: column; gap: 2px; font-weight: 500; }
+.admin-list .cell-time small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.admin-list .cell-inline { display: flex; align-items: center; gap: 8px; }
+.admin-list .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.admin-list .row-actions .secondary { min-height: 36px; padding: 6px 14px; font-size: 13px; }
+.admin-list td a { color: var(--accent); }
+.admin-list .spin { animation: pay-spin 1s linear infinite; }
+@keyframes pay-spin { to { transform: rotate(360deg); } }
+.pay-date { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.pay-date input { flex: 1; min-width: 0; }
+.table-controls .chip[aria-pressed='true'] { white-space: nowrap; }
+.table-controls .primary, .table-controls .secondary { flex: 0 0 auto; }
+.status.info { background: #e5eefc; color: #174ea6; }
+.status.muted-tone { background: #eef1f5; color: #4a5565; }
+.admin-list .error-text { color: #b3261e; margin: 0; }
+.admin-list .admin-table > .error-text { padding: 21px 23px; }
