@@ -39,7 +39,7 @@ Bản `develop` ghép FE `c274890` với BE `d6ff801`. Lần kiểm tra chung đ
 
 **Đã tái hiện với dữ liệu 36 sản phẩm.** [Trang chủ](../../web/src/features/catalog/Home.tsx#L6) và [danh sách](../../web/src/features/catalog/Storefront.tsx#L7) lấy thẻ từ [sample.ts](../../web/src/features/catalog/sample.ts#L115). Gọi `GET /api/v1/products/{slug}` với `xe-mau-di-hoc-01`, `ridge-x3`, `aero-r1`, `terra-g2`, `city-s1` và `mu-v1` đều nhận 404. Với `giant-contend-3` nhận 200. Bản xem trước trên trang chi tiết có thể che việc không đọc được giá và tồn thật.
 
-**Phần chờ BE.** Bộ lọc đang chạy trong trình duyệt. Kết quả [kiểm thử bộ lọc](../../web/tests/shopping.test.mjs) hiện có chưa chứng minh danh sách, phân trang hoặc [thống kê](../../web/src/features/admin/Dashboard.tsx) khớp MySQL.
+**Phần chờ BE.** Bộ lọc đang chạy trong trình duyệt. Kết quả [kiểm thử bộ lọc](../../web/tests/shopping.test.mjs) hiện có chưa chứng minh danh sách, phân trang hoặc thống kê khớp MySQL trên bản develop này.
 
 ### Việc cần làm tiếp và cách kiểm tra
 
@@ -59,7 +59,7 @@ Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [tiế
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
-**FE-NH-5 · Dashboard.** Trên [Dashboard](../../web/src/features/admin/Dashboard.tsx), dùng cùng khoảng ngày và cùng tài khoản quản trị trước và sau khi Quốc phát lại thông báo. So số đơn, số tiền thu và hoàn với kết quả BE. Tải lại và đổi bộ lọc rồi quay về cùng kỳ. Số lần gửi email không làm thay đổi các chỉ số này.
+**FE-NH-5 · Dashboard.** Trên [Dashboard](../../web/src/features/admin/AdminDashboard.tsx), dùng cùng khoảng ngày và cùng tài khoản quản trị trước và sau khi Quốc phát lại thông báo. So số đơn, số tiền thu và hoàn với kết quả BE. Tải lại và đổi bộ lọc rồi quay về cùng kỳ. Số lần gửi email không làm thay đổi các chỉ số này.
 
 Nếu dữ liệu vẫn từ mẫu, ghi rõ chưa xác nhận truy vấn thật và tiếp tục việc nối API danh sách, lọc SKU. Gửi Khang bằng chứng chạy lint, test và build từ bản FE sạch.
 
@@ -117,7 +117,7 @@ Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nh�
 - [x] **FE-NH-2 · 22–24/12** — **Đã nối API và tự kiểm bằng quyền admin thử.** Trang admin danh mục cha con và hãng có logo. Tạo, chi tiết, sửa, ẩn hiện, tìm, xác nhận xóa và giải thích khi bị chặn do dữ liệu liên quan.
 - [x] **FE-NH-3 · 25–27/12** — **Đã nối API và tự kiểm.** Đồng bộ từ khóa, danh mục, hãng, khoảng giá, màu, khung, bánh, còn hàng, sắp xếp và trang lên URL. Đổi tiêu chí về trang 1, loại phản hồi cũ, hiển thị giá đúng SKU.
 - [ ] **FE-NH-4 · 28/12** — **Đã nối dữ liệu trang chủ, còn đối chiếu đơn thực và vị trí chat trên mobile.** Hoàn banner, khối danh mục, hãng, mới, nổi bật, bán chạy và theo danh mục. Gắn thẻ vào trang DH. Chừa chỗ cho chat trên màn hình nhỏ.
-- [ ] **FE-NH-5 · 31/12–02/01** — **Giao diện mẫu.** Card số liệu, biểu đồ tiền và đơn theo ngày, đơn cần xử lý, khách, sản phẩm, bán chạy, tồn thấp và hết. Ghi đơn vị, kỳ lọc và số đo tức thời.
+- [ ] **FE-NH-5 · 31/12–02/01** — **Đã nối API trên nhánh NH.** Hiển thị kỳ lọc theo giờ Việt Nam, thu ròng theo ngày, đơn theo trạng thái, số đo tại thời điểm xem, hàng bán chạy, cảnh báo tồn và đơn cần xử lý. Đã kiểm tra trên Chrome với kỳ trống, kỳ hoàn tiền cho thu ròng âm và lỗi API. Còn đối chiếu với dữ liệu bàn giao chung.
 
 - [ ] **FE-NH-6 · 25–27/12** — **Đã tự kiểm luồng FE, chờ bàn giao cho Khang.** Giữ trạng thái tìm trên URL và khóa truy vấn. Trì hoãn gõ khoảng 250 ms, hủy yêu cầu cũ và chỉ render kết quả của tiêu chí mới nhất. Đồng bộ nút Back, reset phân trang khi đổi lọc. Chia sẻ cách biểu diễn bộ lọc cho TK.
 

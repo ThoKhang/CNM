@@ -150,54 +150,54 @@
 .graphs {
   grid-template-columns: minmax(0, 1.72fr) minmax(300px, 1fr);
 }
-.chart {
+.dashboard-period {
   display: flex;
-  justify-content: space-evenly;
-  position: relative;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--line) 0px,
-    var(--line) 1px,
-    transparent 1px,
-    transparent 25%
-  );
-  height: 212px;
-  margin: 24px 6px 36px 42px;
-  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
 }
-.bar {
-  width: 7%;
-  height: 100%;
-  display: flex;
+.dashboard-period small {
+  align-self: center;
+  color: var(--muted);
+}
+.dashboard-revenue {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+  list-style: none;
+  padding: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+.dashboard-revenue li {
+  display: grid;
+  grid-template-columns: 82px minmax(24px, 1fr) minmax(80px, auto);
   align-items: center;
-  justify-content: flex-end;
-  flex-direction: column;
+  gap: 8px;
 }
-.bar b {
-  width: 100%;
-  background: #87b2fb;
-  border-radius: 4px 4px 0 0;
+.dashboard-revenue strong {
+  text-align: right;
 }
-.bar:last-child b,
-.bar:hover b {
+.dashboard-track {
+  position: relative;
+  background: var(--line);
+  height: 12px;
+}
+.dashboard-track b,
+.dashboard-zero {
+  position: absolute;
+  height: 100%;
+}
+.dashboard-track b {
   background: var(--accent);
 }
-.bar span,
-.axis {
-  position: absolute;
-  color: var(--muted);
-  font-size: 12px;
+.dashboard-track b.negative {
+  background: #ad3546;
 }
-.bar span {
-  bottom: -28px;
-}
-.axis {
-  top: -9px;
-  bottom: -9px;
-  left: -36px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+.dashboard-zero {
+  width: 1px;
+  background: var(--muted);
 }
 .breakdown {
   display: flex;

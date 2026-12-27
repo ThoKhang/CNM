@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router'
 import { AdminLayout, Heading } from './Layout'
-import { Dashboard, AdminProfile } from './Dashboard'
+import { Dashboard } from './AdminDashboard'
+import { AdminProfile } from './Dashboard'
 import { Users, DemoProductPage, Stock } from './Manage'
 import { Taxonomy } from './Taxonomy'
 import { ProductEditor } from './products/ProductEditor'
