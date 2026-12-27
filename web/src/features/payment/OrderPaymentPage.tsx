@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
+import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
 import { paymentKeys, useBoundedPolling, useNow } from './hooks.ts'
-import { deriveCustomerView, formatMoney, formatRemaining, formatTime, orderStatusLabel, type CustomerView } from './status.ts'
+import { deriveCustomerView, formatMoney, formatRemaining, formatTime, orderStatusLabel, type CustomerView, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
-import { AttemptHistory, Badge, ErrorNotice, Notice, PaymentLayout, UpdatedAt } from './ui.tsx'
+import { AttemptHistory, ErrorNotice, Notice, PaymentLayout, PaymentSteps, UpdatedAt } from './ui.tsx'
 
 function useOrderPayments(code: string) {
   return useQuery({
@@ -19,33 +20,58 @@ function useOrderPayments(code: string) {
   })
 }
 
-function StatusCard({ view, data, now }: { view: CustomerView; data: OrderPayments; now: number }) {
-  const due = data.don_hang.han_thanh_toan ? Date.parse(data.don_hang.han_thanh_toan) : null
-  const amount = view.current?.so_tien ?? data.data[0]?.so_tien
+const toneIcon: Record<Tone, ReactNode> = {
+  success: <CheckCircle2 size={38} />,
+  info: <Clock3 size={38} />,
+  warning: <AlertTriangle size={38} />,
+  danger: <XCircle size={38} />,
+  neutral: <CreditCard size={38} />,
+}
+
+function StatusCard({ view }: { view: CustomerView }) {
   return (
-    <section className={`status-card tone-${view.tone}`} aria-labelledby="trang-thai">
-      <div className="row wrap">
+    <section className={`panel pay-status tone-${view.tone}`} aria-labelledby="trang-thai">
+      <div className="pay-status-head">
+        <span className="pay-status-icon" aria-hidden="true">{toneIcon[view.tone]}</span>
         <div>
-          <p className="eyebrow">Đơn {data.don_hang.ma_hien_thi_don_hang}</p>
-          <h1 id="trang-thai">{view.title}</h1>
+          <h2 id="trang-thai">{view.title}</h2>
+          <p role="status">{view.description}</p>
         </div>
-        <Badge tone="neutral">{orderStatusLabel[data.don_hang.trang_thai_don_hang] ?? data.don_hang.trang_thai_don_hang}</Badge>
       </div>
-      <p role="status">{view.description}</p>
-      <dl className="facts">
-        {amount != null && <div><dt>Số tiền</dt><dd className="money">{formatMoney(amount)}</dd></div>}
-        {due && data.don_hang.trang_thai_don_hang === 'cho_thanh_toan' && !view.settled && (
+      <PaymentSteps state={view.state} />
+    </section>
+  )
+}
+
+/** Cột phải giống "Tóm tắt đơn hàng" của Giỏ hàng: số tiền, hạn và nút thanh toán. */
+function PaymentSummary({ view, data, now, children }: { view: CustomerView; data: OrderPayments; now: number; children: ReactNode }) {
+  const order = data.don_hang
+  const due = order.han_thanh_toan ? Date.parse(order.han_thanh_toan) : null
+  const amount = view.current?.so_tien ?? data.data[0]?.so_tien
+  const status = orderStatusLabel[order.trang_thai_don_hang] ?? order.trang_thai_don_hang
+  return (
+    <aside className="panel summary pay-aside" aria-labelledby="tom-tat">
+      <h2 id="tom-tat">Tóm tắt thanh toán</h2>
+      <dl className="pay-summary">
+        <div><dt>Mã đơn</dt><dd><code>{order.ma_hien_thi_don_hang}</code></dd></div>
+        <div><dt>Trạng thái đơn</dt><dd><Status>{status}</Status></dd></div>
+        <div><dt>Phương thức</dt><dd>Thẻ qua Stripe</dd></div>
+        {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !view.settled && (
           <div>
             <dt>Hạn thanh toán</dt>
-            <dd>{formatTime(data.don_hang.han_thanh_toan)} · <span className={due - now < 10 * 60_000 ? 'text-danger' : undefined}>còn {formatRemaining(due - now)}</span></dd>
+            <dd>{formatTime(order.han_thanh_toan)}<small className={due - now < 10 * 60_000 ? 'danger' : undefined}>còn {formatRemaining(due - now)}</small></dd>
           </div>
         )}
         {view.state === 'open' && view.current?.het_han_phien && (
           <div><dt>Phiên Stripe đóng lúc</dt><dd>{formatTime(view.current.het_han_phien)}</dd></div>
         )}
         {view.settled?.thoi_gian_thanh_toan && <div><dt>Thanh toán lúc</dt><dd>{formatTime(view.settled.thoi_gian_thanh_toan)}</dd></div>}
+        {amount != null && (
+          <div className="pay-summary-total"><dt>{view.settled ? 'Đã thanh toán' : 'Cần thanh toán'}</dt><dd>{formatMoney(amount)}</dd></div>
+        )}
       </dl>
-    </section>
+      {children}
+    </aside>
   )
 }
 
@@ -63,8 +89,14 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
   const refresh = async () => (await query.refetch()).data
 
   return (
-    <PaymentLayout>
-      <Link className="back-link" to="/thanh-toan/stripe"><ArrowLeft size={18} /> Danh sách đơn</Link>
+    <PaymentLayout crumbs={<><Link to="/thanh-toan/stripe">Thanh toán</Link><span>/</span>{code}</>}>
+      <div className="pay-heading row">
+        <div>
+          <p className="pay-eyebrow">Thanh toán đơn hàng</p>
+          <h1 className="display pay-code">{code}</h1>
+        </div>
+        <Link className="link" to="/thanh-toan/stripe"><ArrowLeft size={18} /> Đơn chờ thanh toán</Link>
+      </div>
 
       {mode === 'return-success' && (
         <Notice tone="info" title="Bạn vừa quay lại từ Stripe">
@@ -77,7 +109,7 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
         </Notice>
       )}
 
-      {query.isPending && <p className="muted" role="status">Đang tải trạng thái thanh toán…</p>}
+      {query.isPending && <p className="panel pay-empty" role="status">Đang tải trạng thái thanh toán…</p>}
       {query.isError && !query.data && (
         <ErrorNotice error={query.error}>
           <button className="secondary" onClick={() => query.refetch()}><RefreshCw size={16} /> Thử tải lại</button>
@@ -85,12 +117,30 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
       )}
 
       {query.data && view && (
-        <>
-          <StatusCard view={view} data={query.data} now={now} />
+        <div className="pay-grid">
+          <div className="pay-column">
+            <StatusCard view={view} />
 
-          {query.isError && <ErrorNotice error={query.error} />}
+            {query.isError && <ErrorNotice error={query.error} />}
+            {shouldPoll && poll.exhausted && (
+              <Notice tone="warning" title="Chưa nhận được kết quả cuối từ Stripe">
+                Hệ thống đã ngừng tự kiểm tra để tránh gọi liên tục. Bấm "Kiểm tra lại" hoặc mở lại trang này sau, kể cả khi đã đóng tab.
+              </Notice>
+            )}
+            {view.state === 'refunding' && (
+              <Notice tone="info">Yêu cầu hoàn tiền đã được ghi nhận. Trang chỉ báo đã hoàn khi Stripe xác nhận.</Notice>
+            )}
 
-          <div className="action-bar">
+            <section className="panel pay-history" aria-labelledby="lich-su">
+              <div className="row">
+                <h2 id="lich-su">Lịch sử thanh toán</h2>
+                <small>{query.data.data.length} lần thử</small>
+              </div>
+              <AttemptHistory payments={query.data.data} />
+            </section>
+          </div>
+
+          <PaymentSummary view={view} data={query.data} now={now}>
             {view.canPay && (
               <CheckoutButton orderCode={code} view={view} refresh={refresh} onPending={() => setWatch(true)} />
             )}
@@ -100,29 +150,16 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
               </button>
               <UpdatedAt at={query.dataUpdatedAt} fetching={query.isFetching} />
             </div>
-          </div>
-
-          {shouldPoll && poll.polling && (
-            <p className="muted small" role="status">Đang tự kiểm tra trạng thái (lần {poll.attempt + 1}). Bạn có thể rời trang, đơn vẫn được giữ.</p>
-          )}
-          {shouldPoll && poll.paused && <p className="muted small">Tạm dừng tự kiểm tra khi tab bị ẩn.</p>}
-          {shouldPoll && poll.exhausted && (
-            <Notice tone="warning" title="Chưa nhận được kết quả cuối từ Stripe">
-              Hệ thống đã ngừng tự kiểm tra để tránh gọi liên tục. Bấm "Kiểm tra lại" hoặc mở lại trang này sau, kể cả khi đã đóng tab.
-            </Notice>
-          )}
-          {view.state === 'refunding' && (
-            <Notice tone="info">Yêu cầu hoàn tiền đã được ghi nhận. Trang chỉ báo đã hoàn khi Stripe xác nhận.</Notice>
-          )}
-          {!view.canPay && view.settled && (
-            <p className="muted small">Đơn đã có lần thu được chốt nên không thể mở thêm phiên thanh toán.</p>
-          )}
-
-          <section aria-labelledby="lich-su">
-            <h2 id="lich-su" className="section-title">Lịch sử thanh toán</h2>
-            <AttemptHistory payments={query.data.data} />
-          </section>
-        </>
+            {shouldPoll && poll.polling && (
+              <small role="status">Đang tự kiểm tra trạng thái (lần {poll.attempt + 1}). Bạn có thể rời trang, đơn vẫn được giữ.</small>
+            )}
+            {shouldPoll && poll.paused && <small>Tạm dừng tự kiểm tra khi tab bị ẩn.</small>}
+            {!view.canPay && view.settled && (
+              <small>Đơn đã có lần thu được chốt nên không thể mở thêm phiên thanh toán.</small>
+            )}
+            {!view.canPay && <p className="pay-secure"><ShieldCheck size={18} /> Thanh toán bảo mật bởi Stripe</p>}
+          </PaymentSummary>
+        </div>
       )}
     </PaymentLayout>
   )

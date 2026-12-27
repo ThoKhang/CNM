@@ -1,10 +1,40 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, FlaskConical, RefreshCw } from 'lucide-react'
-import { mockServer, paymentApi, paymentMode } from './api.ts'
-import { formatMoney, formatTime, orderPaymentPath, orderStatusLabel, paymentStatusLabel } from './status.ts'
-import { Badge, ErrorNotice, Notice, PaymentLayout, UpdatedAt } from './ui.tsx'
+import { ArrowRight, Clock3, CreditCard, FlaskConical, LockKeyhole, RefreshCw, ScanSearch, ShieldCheck } from 'lucide-react'
+import { mockServer, paymentApi } from './api.ts'
+import { useNow } from './hooks.ts'
+import { formatMoney, formatRemaining, formatTime, orderPaymentPath, orderStatusLabel, paymentStatusLabel } from './status.ts'
+import type { OrderLink } from './types.ts'
+import { Badge, ErrorNotice, Notice, PaymentLayout, StatusPill, UpdatedAt } from './ui.tsx'
+
+/** Một đơn chờ trả: mã, trạng thái lần thử gần nhất, hạn còn lại và số tiền. */
+function PendingOrder({ order, now }: { order: OrderLink; now: number }) {
+  const due = order.due ? Date.parse(order.due) : null
+  const left = due ? due - now : null
+  const status = order.paymentStatus ? paymentStatusLabel[order.paymentStatus] : null
+  return (
+    <article className="pay-order">
+      <div className="pay-order-main">
+        <div className="row pay-order-head">
+          <Link to={orderPaymentPath(order.code)} className="pay-order-code"><strong>{order.code}</strong></Link>
+          <StatusPill tone={status?.tone ?? 'warning'}>{status?.label ?? 'Chưa thanh toán'}</StatusPill>
+        </div>
+        {due && (
+          <p className="pay-order-due">
+            <Clock3 size={16} />
+            Hạn thanh toán {formatTime(order.due)}
+            {left != null && <span className={left < 10 * 60_000 ? 'danger' : undefined}> · còn {formatRemaining(left)}</span>}
+          </p>
+        )}
+      </div>
+      <div className="pay-order-end">
+        <span className="pay-order-total">{formatMoney(order.total)}</span>
+        <Link className="primary" to={orderPaymentPath(order.code)}>Thanh toán <ArrowRight size={18} /></Link>
+      </div>
+    </article>
+  )
+}
 
 /**
  * Trang vào: nhập mã đơn hoặc chọn đơn đang chờ trả của tài khoản (FE-DQ-2). Đóng tab hay mất mạng
@@ -13,6 +43,7 @@ import { Badge, ErrorNotice, Notice, PaymentLayout, UpdatedAt } from './ui.tsx'
 export function PaymentHub() {
   const navigate = useNavigate()
   const client = useQueryClient()
+  const now = useNow()
   const [code, setCode] = useState('')
   const [demoMessage, setDemoMessage] = useState<string | null>(null)
   const [, force] = useState(0)
@@ -23,6 +54,7 @@ export function PaymentHub() {
     refetchOnWindowFocus: 'always',
   })
   const allMock = mockServer?.listOrders() ?? []
+  const count = mine.data?.length
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -38,59 +70,59 @@ export function PaymentHub() {
   }
 
   return (
-    <PaymentLayout>
-      <h1 className="page-title">Thanh toán đơn hàng</h1>
-      <form className="lookup" onSubmit={submit}>
-        <label htmlFor="ma-don">Mã đơn hàng</label>
-        <div className="row">
-          <input id="ma-don" value={code} onChange={e => setCode(e.target.value)} placeholder="XD-20261226-0001" autoComplete="off" />
-          <button className="primary" type="submit">Mở đơn <ArrowRight size={18} /></button>
-        </div>
-        <p className="muted small">Mở lại đơn bất cứ lúc nào, kể cả sau khi mất mạng hoặc đóng tab. Trạng thái luôn đọc từ máy chủ.</p>
-      </form>
+    <PaymentLayout crumbs={<><Link to="/don-hang">Đơn hàng</Link><span>/</span>Thanh toán</>}>
+      <div className="pay-heading">
+        <h1 className="display">Thanh toán đơn hàng{count ? <span> ({count})</span> : null}</h1>
+        <p className="muted">Chọn đơn đang chờ hoặc nhập mã đơn để tiếp tục thanh toán an toàn qua Stripe.</p>
+      </div>
 
-      {paymentMode === 'api' && (
-        <Notice tone="info">
-          Đang dùng API Laravel tại <code>/api/v1</code>. Chỉ thấy đơn của chính tài khoản đang đăng nhập.
-        </Notice>
-      )}
-
-      <section aria-labelledby="don-cho">
-        <div className="row wrap">
-          <h2 id="don-cho" className="section-title">Đơn đang chờ thanh toán</h2>
-          <div className="row">
-            <UpdatedAt at={mine.dataUpdatedAt} fetching={mine.isFetching} />
-            <button className="secondary" onClick={() => mine.refetch()} disabled={mine.isFetching}>
-              <RefreshCw size={16} className={mine.isFetching ? 'spin' : undefined} /> Làm mới
-            </button>
+      <div className="pay-grid">
+        <section className="panel pay-list" aria-labelledby="don-cho">
+          <div className="row pay-list-head">
+            <h2 id="don-cho">Đơn đang chờ thanh toán</h2>
+            <div className="pay-refresh">
+              <UpdatedAt at={mine.dataUpdatedAt} fetching={mine.isFetching} />
+              <button className="secondary" onClick={() => mine.refetch()} disabled={mine.isFetching}>
+                <RefreshCw size={16} className={mine.isFetching ? 'spin' : undefined} /> Làm mới
+              </button>
+            </div>
           </div>
-        </div>
-        {mine.isError && <ErrorNotice error={mine.error} />}
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Mã đơn</th><th>Lần thử gần nhất</th><th>Tổng</th><th>Hạn thanh toán</th><th /></tr></thead>
-            <tbody>
-              {mine.data?.map(o => (
-                <tr key={o.code}>
-                  <td><code>{o.code}</code></td>
-                  <td>{o.paymentStatus ? paymentStatusLabel[o.paymentStatus]?.label ?? o.paymentStatus : 'Chưa thanh toán'}</td>
-                  <td>{formatMoney(o.total)}</td>
-                  <td>{formatTime(o.due)}</td>
-                  <td><Link to={orderPaymentPath(o.code)}>Mở <ArrowRight size={14} /></Link></td>
-                </tr>
-              ))}
-              {mine.data?.length === 0 && <tr><td colSpan={5} className="empty">Không có đơn nào đang chờ thanh toán.</td></tr>}
-              {mine.isPending && <tr><td colSpan={5} className="empty">Đang tải…</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>
+          {mine.isError && <ErrorNotice error={mine.error} />}
+          {mine.isPending && <p className="pay-empty" role="status">Đang tải đơn của bạn…</p>}
+          {mine.data?.map(o => <PendingOrder key={o.code} order={o} now={now} />)}
+          {mine.data?.length === 0 && (
+            <div className="pay-empty">
+              <CreditCard size={30} />
+              <strong>Không có đơn nào đang chờ thanh toán</strong>
+              <span>Đơn đã thanh toán xem ở trang Đơn hàng của tôi.</span>
+              <Link className="secondary" to="/don-hang">Xem đơn hàng</Link>
+            </div>
+          )}
+        </section>
+
+        <aside className="panel summary pay-aside" aria-labelledby="tra-cuu">
+          <h2 id="tra-cuu">Tra cứu đơn hàng</h2>
+          <form className="pay-lookup" onSubmit={submit}>
+            <label htmlFor="ma-don">Mã đơn hàng</label>
+            <div className="pay-lookup-field">
+              <ScanSearch size={19} />
+              <input id="ma-don" value={code} onChange={e => setCode(e.target.value)} placeholder="XD-20261226-0001" autoComplete="off" />
+            </div>
+            <button className="primary" type="submit" disabled={!code.trim()}>Mở đơn <ArrowRight size={18} /></button>
+          </form>
+          <ul className="pay-trust">
+            <li><ShieldCheck size={20} /><span><strong>Thanh toán bảo mật</strong>Bạn nhập thẻ trên trang của Stripe.</span></li>
+            <li><LockKeyhole size={20} /><span><strong>Không lưu thông tin thẻ</strong>VELO7 không nhận hay lưu dữ liệu thẻ.</span></li>
+            <li><RefreshCw size={20} /><span><strong>Mở lại bất cứ lúc nào</strong>Trạng thái luôn đọc từ máy chủ, kể cả sau khi đóng tab.</span></li>
+          </ul>
+        </aside>
+      </div>
 
       {mockServer && (
-        <>
-          <section aria-labelledby="don-mau">
-            <h2 id="don-mau" className="section-title">Mọi đơn mẫu (mô phỏng)</h2>
-            <div className="table-wrap">
+        <div className="pay-demo">
+          <section className="panel" aria-labelledby="don-mau">
+            <h2 id="don-mau">Mọi đơn mẫu (mô phỏng)</h2>
+            <div className="pay-table">
               <table>
                 <thead><tr><th>Mã đơn</th><th>Trạng thái đơn</th><th>Tổng</th><th>Hạn thanh toán</th><th /></tr></thead>
                 <tbody>
@@ -100,7 +132,7 @@ export function PaymentHub() {
                       <td>{orderStatusLabel[o.status] ?? o.status}</td>
                       <td>{formatMoney(o.total)}</td>
                       <td>{formatTime(o.due)}</td>
-                      <td><Link to={orderPaymentPath(o.code)}>Mở <ArrowRight size={14} /></Link></td>
+                      <td><Link className="link" to={orderPaymentPath(o.code)}>Mở <ArrowRight size={14} /></Link></td>
                     </tr>
                   ))}
                 </tbody>
@@ -108,10 +140,10 @@ export function PaymentHub() {
             </div>
           </section>
 
-          <section aria-labelledby="cong-cu" className="demo-tools">
-            <h2 id="cong-cu" className="section-title"><FlaskConical size={20} /> Tạo tình huống kiểm thử</h2>
-            <p className="muted small">Chỉ có ở chế độ mô phỏng. Dữ liệu lưu trong trình duyệt nên dùng chung giữa các tab.</p>
-            <div className="tool-grid">
+          <section aria-labelledby="cong-cu" className="panel">
+            <h2 id="cong-cu" className="pay-title-icon"><FlaskConical size={20} /> Tạo tình huống kiểm thử</h2>
+            <p className="muted">Chỉ có ở chế độ mô phỏng. Dữ liệu lưu trong trình duyệt nên dùng chung giữa các tab.</p>
+            <div className="actions">
               <button className="secondary" onClick={() => demo('fail_next_checkout')}>Mất phản hồi ở lần tạo phiên tới</button>
               <button className="secondary" onClick={() => demo('expire_open_sessions')}>Cho phiên đang mở hết hạn ngay</button>
               <button className="secondary" onClick={() => demo('late_payment', 'XD-20261226-0003')}>Tiền đến muộn cho đơn 0003</button>
@@ -128,7 +160,7 @@ export function PaymentHub() {
               <li><Badge>T4</Badge> Mở chi tiết giao dịch đơn 0002 ở hai tab, hoàn ở tab A, quay lại tab B: nút hoàn bị khóa, có lịch sử.</li>
             </ul>
           </section>
-        </>
+        </div>
       )}
     </PaymentLayout>
   )

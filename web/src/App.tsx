@@ -93,6 +93,10 @@ function SessionRoutes() {
             <Route path="/don-hang" element={<Orders />} />
             <Route path="/don-hang/:id" element={<OrderDetail />} />
             <Route path="/danh-gia/:id" element={<Reviews />} />
+            {/* DQ · Thanh toán Stripe: dùng chung đầu trang và kiểu cửa hàng. */}
+            <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
+            <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
+            <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
           </Route>
 
           <Route
@@ -116,12 +120,7 @@ function SessionRoutes() {
         <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
         <Route path="/email/:slug?" element={<Mail />} />
 
-        {/* DQ · Thanh toán Stripe */}
-        <Route element={<RequireAuth />}>
-          <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
-          <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
-          <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
-        </Route>
+        {/* DQ · Trang giả Stripe Checkout khi chạy mô phỏng: đứng riêng như trang Stripe thật. */}
         <Route path="/mock-stripe/:session" element={<MockStripePage />} />
 
         <Route element={<RequireAdmin />}>

@@ -1,12 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router'
-import { Logo } from '../../components/UI'
-import { SessionLinks } from '../auth/SessionLinks'
-import { useAuth } from '../auth/useAuth'
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, XCircle } from 'lucide-react'
+import { Crumb } from '../../components/UI'
+import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, XCircle } from 'lucide-react'
 import { ApiError, type Payment } from './types.ts'
 import { errorHint } from './errors.ts'
-import { formatMoney, formatTime, paymentStatusLabel, refundStatusLabel, shortId, type Tone } from './status.ts'
+import { formatMoney, formatTime, paymentStatusLabel, refundStatusLabel, shortId, type CustomerState, type Tone } from './status.ts'
 import { paymentMode } from './api.ts'
 import './payment.css'
 
@@ -85,10 +82,12 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
   return (
     <ol className="timeline">
       {payments.map(p => (
-        <li key={p.ma_thanh_toan} className={p.la_giao_dich_chot ? 'is-settled' : undefined}>
+        <li key={p.ma_thanh_toan} className={`tone-${paymentStatusLabel[p.trang_thai_thanh_toan]?.tone ?? 'neutral'}${p.la_giao_dich_chot ? ' is-settled' : ''}`}>
           <div className="row">
             <strong>Lần thử #{p.ma_thanh_toan}</strong>
-            <PaymentBadge status={p.trang_thai_thanh_toan} />
+            <StatusPill tone={paymentStatusLabel[p.trang_thai_thanh_toan]?.tone}>
+              {paymentStatusLabel[p.trang_thai_thanh_toan]?.label ?? p.trang_thai_thanh_toan}
+            </StatusPill>
           </div>
           <dl className="facts">
             <div><dt>Số tiền</dt><dd>{formatMoney(p.so_tien, p.don_vi_tien_te)}</dd></div>
@@ -102,7 +101,7 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
             <ul className="refund-list">
               {p.hoan_tien!.map(r => (
                 <li key={r.ma_yeu_cau_hoan}>
-                  <Badge tone={refundStatusLabel[r.trang_thai_hoan].tone}>{refundStatusLabel[r.trang_thai_hoan].label}</Badge>
+                  <StatusPill tone={refundStatusLabel[r.trang_thai_hoan].tone}>{refundStatusLabel[r.trang_thai_hoan].label}</StatusPill>
                   <span>Hoàn {formatMoney(r.so_tien, r.don_vi_tien_te)} · yêu cầu {formatTime(r.ngay_tao)}
                     {r.ngay_hoan_tat && ` · kết thúc ${formatTime(r.ngay_hoan_tat)}`}</span>
                 </li>
@@ -153,24 +152,41 @@ export function AdminPaymentShell({ children }: { children: ReactNode }) {
   )
 }
 
-export function PaymentLayout({ children }: { children: ReactNode }) {
-  const { isAdmin } = useAuth()
+/**
+ * Khung trang thanh toán của khách. Nằm trong ShopLayout nên dùng chung đầu trang, đường dẫn
+ * và kiểu panel với Giỏ hàng, Đơn hàng. Chỉ hiện nhãn nguồn dữ liệu khi chạy mô phỏng.
+ */
+export function PaymentLayout({ crumbs, children }: { crumbs: ReactNode; children: ReactNode }) {
   return (
-    <div className="pay-shell">
-      <header className="pay-header">
-        <div className="pay-container row">
-          <Logo />
-          <nav aria-label="Thanh toán">
-            <NavLink to="/thanh-toan/stripe" end>Thanh toán đơn</NavLink>
-            {isAdmin && <NavLink to="/admin/payments">Giao dịch</NavLink>}
-            {isAdmin && <NavLink to="/admin/webhooks">Webhook</NavLink>}
-          </nav>
-          <div className="session-links"><SessionLinks /></div>
-          <ModeBadge />
-        </div>
-      </header>
-      <main className="pay-container pay-main">{children}</main>
-    </div>
+    <main className="container page pay-page">
+      <div className="pay-crumb-row">
+        <Crumb>{crumbs}</Crumb>
+        {paymentMode === 'mock' && <ModeBadge />}
+      </div>
+      {children}
+    </main>
+  )
+}
+
+/** Ba bước của một lần thanh toán, đọc từ trạng thái BE (không từ URL quay về). */
+export function PaymentSteps({ state }: { state: CustomerState }) {
+  const paid = ['paid', 'refunding', 'refunded'].includes(state)
+  const paying = ['open', 'creating', 'processing'].includes(state)
+  const stopped = ['failed', 'expired', 'order_expired', 'cancelled'].includes(state)
+  const steps = [
+    { label: 'Đặt hàng', done: true },
+    { label: 'Thanh toán qua Stripe', done: paid, current: !paid },
+    { label: 'Cửa hàng ghi nhận', done: paid },
+  ]
+  return (
+    <ol className={'pay-steps' + (stopped ? ' is-stopped' : paying ? ' is-paying' : '')} aria-label="Tiến trình thanh toán">
+      {steps.map((s, i) => (
+        <li key={s.label} className={s.done ? 'done' : s.current ? 'current' : undefined} aria-current={s.current ? 'step' : undefined}>
+          <b>{s.done ? <Check size={15} /> : i + 1}</b>
+          <span>{s.label}</span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
