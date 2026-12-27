@@ -1,0 +1,79 @@
+.auth .login-form {
+  max-width: 430px;
+  gap: 24px;
+}
+.login-title p {
+  margin-top: 10px;
+}
+.login-form .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.login-form .field input {
+  min-height: 50px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.login-form .field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.login-form .field .link {
+  font-size: 13px;
+}
+.login-form .primary {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.login-signup {
+  text-align: center;
+}
+.login-signup .link {
+  margin-left: 4px;
+}
+.oauth-options {
+  display: grid;
+  gap: 12px;
+}
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.oauth-divider::before,
+.oauth-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.oauth-options .secondary {
+  position: relative;
+  min-height: 48px;
+  padding-inline: 44px;
+}
+.oauth-options svg {
+  position: absolute;
+  left: 18px;
+}
+@media (min-width: 701px) and (max-height: 850px) {
+  .auth:has(.login-form) > div {
+    padding-block: 32px;
+    gap: 28px;
+  }
+  .auth .login-form {
+    gap: 18px;
+  }
+}
+@media (max-width: 700px) {
+  .auth .login-form {
+    gap: 18px;
+  }
+  .auth:has(.login-form) section {
+    height: clamp(128px, 21dvh, 172px);
+  }
+  .auth:has(.login-form) > div {
+    padding: 22px clamp(16px, 6vw, 32px) 32px;
+  }
+}

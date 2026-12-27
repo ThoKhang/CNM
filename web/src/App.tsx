@@ -1,3 +1,9 @@
+import { useAuth } from './features/auth/useAuth'
+import { LoginPage } from './features/auth/LoginPage'
+import { ChangePasswordCard } from './features/auth/ChangePasswordCard'
+import { OAuthCallback } from './features/auth/OAuthCallback'
+import { oauthResult } from './features/auth/oauth'
+import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
 import { About } from './features/catalog/About'
@@ -8,7 +14,7 @@ import { Product } from './features/catalog/Product'
 import { ShopLayout } from './features/catalog/ShopPanels'
 import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
-import { Auth, Profile, Favorites, Addresses } from './features/account/Account'
+import { Account, Auth, Profile, Favorites, Addresses } from './features/account/Account'
 import { Cart, Checkout, Payment } from './features/orders/Shopping'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { Chat, History } from './features/support/Chat'
@@ -32,6 +38,14 @@ const loading = (
 )
 
 export default function App() {
+  const { user } = useAuth()
+  const result = oauthResult(useLocation())
+  if (result) return <OAuthCallback error={result.error} />
+  // Sổ địa chỉ và đơn hàng mẫu còn nằm trong state React ngoài QueryClient.
+  return <SessionRoutes key={user?.ma_nguoi_dung ?? 'guest'} />
+}
+
+function SessionRoutes() {
   const data = useDemoState()
   const { pathname } = useLocation()
   const { toast, notify } = data
@@ -56,17 +70,20 @@ export default function App() {
             <Route path="/phu-kien" element={<Catalog accessories />} />
             <Route path="/san-pham/:slug" element={<Product key={pathname} />} />
 
-            <Route path="/tai-khoan" element={<Profile />} />
-            <Route path="/tai-khoan/yeu-thich" element={<Favorites />} />
-            <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
-            <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
-            <Route path="/tai-khoan/tu-van" element={<History />} />
             <Route path="/gio-hang" element={<Cart />} />
-            <Route path="/thanh-toan" element={<Checkout />} />
-            <Route path="/ket-qua" element={<Payment />} />
-            <Route path="/don-hang" element={<Orders />} />
-            <Route path="/don-hang/:id" element={<OrderDetail />} />
-            <Route path="/danh-gia/:id" element={<Reviews />} />
+            <Route element={<RequireAuth />}>
+              <Route path="/tai-khoan" element={<Profile />} />
+              <Route path="/doi-mat-khau" element={<Account title="Mật khẩu"><ChangePasswordCard /></Account>} />
+              <Route path="/tai-khoan/yeu-thich" element={<Favorites />} />
+              <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
+              <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
+              <Route path="/tai-khoan/tu-van" element={<History />} />
+              <Route path="/thanh-toan" element={<Checkout />} />
+              <Route path="/ket-qua" element={<Payment />} />
+              <Route path="/don-hang" element={<Orders />} />
+              <Route path="/don-hang/:id" element={<OrderDetail />} />
+              <Route path="/danh-gia/:id" element={<Reviews />} />
+            </Route>
             <Route
               path="/tu-van"
               element={
@@ -77,29 +94,31 @@ export default function App() {
             />
           </Route>
 
+          <Route path="/dang-nhap" element={<LoginPage />} />
+          <Route path="/admin/dang-nhap" element={<LoginPage />} />
           {[
-            'dang-nhap',
             'dang-ky',
             'xac-thuc',
             'quen-mat-khau',
             'dat-lai-mat-khau',
-            'doi-mat-khau',
-            'admin/dang-nhap',
           ].map((s) => (
             <Route key={s} path={'/' + s} element={<Auth key={s} />} />
           ))}
           <Route path="/email/:slug?" element={<Mail />} />
 
           {/* DQ · Thanh toán Stripe */}
-          <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
-          <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
-          <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
+            <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
+            <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
+          </Route>
           <Route path="/mock-stripe/:session" element={<MockStripePage />} />
-          <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-          <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
-          <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
-
-          <Route path="/admin/*" element={<Admin />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+            <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
+            <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
+            <Route path="/admin/*" element={<Admin />} />
+          </Route>
           <Route path="/giao-dien" element={<ScreenIndex />} />
           <Route path="/kiem-tra" element={<HealthPage />} />
           <Route

@@ -1,4 +1,4 @@
-﻿import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import {
   Eye,
@@ -9,26 +9,21 @@ import {
   Star,
   MessagesSquare,
   LockKeyhole,
-  LogOut,
   MailCheck,
   Camera,
   Heart,
 } from 'lucide-react'
-import { Logo, Field, Crumb, Empty } from '../../components/UI'
-import { ThemeToggle } from '../../components/Theme'
+import { Field, Crumb, Empty, Initials } from '../../components/UI'
+import { AuthLayout } from '../auth/AuthLayout'
+import { ChangePasswordCard } from '../auth/ChangePasswordCard'
 import { useDemo } from '../../demo'
+import { LogoutButton } from '../auth/LogoutButton'
+import { useAuth } from '../auth/useAuth'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
 
 const authPages: Record<string, [string, string, string[], string, string]> = {
-  '/dang-nhap': [
-    'Đăng nhập',
-    'Tiếp tục mua chiếc xe bạn đã chọn.',
-    ['Tên đăng nhập hoặc email', 'Mật khẩu'],
-    'Đăng nhập',
-    '/tai-khoan',
-  ],
   '/dang-ky': [
     'Tạo tài khoản',
     'Lưu cấu hình yêu thích và theo dõi đơn hàng.',
@@ -57,20 +52,6 @@ const authPages: Record<string, [string, string, string[], string, string]> = {
     'Lưu mật khẩu',
     '/dang-nhap',
   ],
-  '/doi-mat-khau': [
-    'Đổi mật khẩu',
-    'Xác minh mật khẩu hiện tại trước khi thay đổi.',
-    ['Mật khẩu hiện tại', 'Mật khẩu mới', 'Nhập lại mật khẩu mới'],
-    'Cập nhật mật khẩu',
-    '/tai-khoan',
-  ],
-  '/admin/dang-nhap': [
-    'Đăng nhập quản trị',
-    'Chỉ dành cho nhân viên được phân quyền.',
-    ['Tên đăng nhập hoặc email', 'Mật khẩu'],
-    'Vào trang quản trị',
-    '/admin',
-  ],
 }
 export function Password({ name }: { name: string }) {
   const [show, set] = useState(false)
@@ -98,9 +79,7 @@ export function Password({ name }: { name: string }) {
 export function Auth() {
   const path = useLocation().pathname.replace(/\/$/, '')
   const [title, desc, fields, cta, next] = authPages[path]
-  const admin = path.startsWith('/admin'),
-    login = path === '/dang-nhap',
-    signup = path === '/dang-ky'
+  const signup = path === '/dang-ky'
   const nav = useNavigate()
   const { notify } = useDemo()
   function proceed() {
@@ -112,95 +91,45 @@ export function Auth() {
     nav(next)
   }
   return (
-    <main className={'auth' + (!admin && !signup ? ' auth-road' : '')}>
-      <section
-        style={{
-          backgroundImage:
-            'linear-gradient(180deg,#03102077,transparent 40%,#031020cd),url(/images/' +
-            (admin ? 'race.jpg' : signup ? 'urban.jpg' : 'summit.webp') + ')',
+    <AuthLayout signup={signup}>
+      <form
+        className="stack"
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault()
+          proceed()
         }}
       >
-        <Logo />
-        <div>
-          <h4>VELO7　/　{admin ? 'Quản trị' : 'Thành viên'}</h4>
-          <h2 className="display">
-            {admin ? 'Vận hành' : 'Chinh phục'}
-            <br />
-            <em>{admin ? 'cửa hàng' : 'cung đường'}</em>
-          </h2>
-        </div>
-      </section>
-      <div>
-        <div className="auth-nav">
-          <Link className="muted" to="/">
-            ←　Về cửa hàng
-          </Link>
-          {!admin && <ThemeToggle />}
-        </div>
-        <form
-          className="stack"
-          autoComplete="off"
-          onSubmit={(e) => {
-            e.preventDefault()
-            proceed()
-          }}
-        >
-          {!fields.length && <MailCheck size={52} color="var(--accent)" />}
-          <h1 className="display">{title}</h1>
-          <p className="muted">{desc}</p>
-          {fields.map((n) =>
-            n.toLowerCase().includes('mật khẩu') ? (
-              <Password key={n} name={n} />
-            ) : (
-              <Field key={n} title={n}>
-                <input
-                  required
-                  autoComplete="off"
-                  type={n === 'Email' ? 'email' : 'text'}
-                  defaultValue={
-                    n === 'Họ và tên'
-                      ? 'Minh An'
-                      : n === 'Tên đăng nhập'
-                        ? 'minhan'
-                        : admin
-                          ? 'qa@example.com'
-                          : 'minh.an@example.com'
-                  }
-                />
-              </Field>
-            ),
-          )}
-          {login && (
-            <Link to="/quen-mat-khau" className="link forgot">
-              Quên mật khẩu?
-            </Link>
-          )}
-          <button className="primary">{cta}</button>
-          {login && (
-            <>
-              <small>hoặc tiếp tục với</small>
-              <div className="pair">
-                {['Google', 'Facebook'].map((s) => (
-                  <button key={s} className="secondary" type="button" onClick={proceed}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {!admin && (
-            <Link to={login ? '/dang-ky' : '/dang-nhap'} className="link">
-              {login
-                ? 'Chưa có tài khoản?　Đăng ký'
-                : signup
-                  ? 'Đã có tài khoản?　Đăng nhập'
-                  : 'Quay lại đăng nhập'}
-            </Link>
-          )}
-          <small>Bản thử giao diện · Dùng thông tin mẫu, không nhập mật khẩu thật.</small>
-        </form>
-      </div>
-    </main>
+        {!fields.length && <MailCheck size={52} color="var(--accent)" />}
+        <h1 className="display">{title}</h1>
+        <p className="muted">{desc}</p>
+        {fields.map((n) =>
+          n.toLowerCase().includes('mật khẩu') ? (
+            <Password key={n} name={n} />
+          ) : (
+            <Field key={n} title={n}>
+              <input
+                required
+                autoComplete="off"
+                type={n === 'Email' ? 'email' : 'text'}
+                defaultValue={
+                  n === 'Họ và tên'
+                    ? 'Minh An'
+                    : n === 'Tên đăng nhập'
+                      ? 'minhan'
+                      : 'minh.an@example.com'
+                }
+              />
+            </Field>
+          ),
+        )}
+        <button className="primary">{cta}</button>
+        <Link to="/dang-nhap" className="link">
+          {signup ? 'Đã có tài khoản?　Đăng nhập' : 'Quay lại đăng nhập'}
+        </Link>
+        <small>Bản thử giao diện · Dùng thông tin mẫu, không nhập mật khẩu thật.</small>
+      </form>
+    </AuthLayout>
   )
 }
 const links = [
@@ -211,7 +140,6 @@ const links = [
   ['Lịch sử tư vấn', '/tai-khoan/tu-van', MessagesSquare],
   ['Xe yêu thích', '/tai-khoan/yeu-thich', Heart],
   ['Đổi mật khẩu', '/doi-mat-khau', LockKeyhole],
-  ['Đăng xuất', '/dang-nhap', LogOut],
 ] as const
 export function Account({
   title,
@@ -229,13 +157,7 @@ export function Account({
       <div className="account-grid">
         <aside className="panel">
           <div className="actions">
-            <div className="avatar">
-              {profile.name
-                .split(' ')
-                .map((s) => s[0])
-                .join('')
-                .slice(-2)}
-            </div>
+            <Initials name={profile.name} />
             <div>
               <strong>{profile.name}</strong>
               <p className="muted">@{profile.username}</p>
@@ -249,6 +171,7 @@ export function Account({
                 {s}
               </NavLink>
             ))}
+            <LogoutButton />
           </nav>
         </aside>
         <section className="stack">
@@ -263,6 +186,7 @@ export function Account({
   )
 }
 export function Profile() {
+  const { user } = useAuth()
   const { profile, setProfile, notify, changes, update } = useDemo()
   const [image, setImage] = useState('')
   return (
@@ -280,7 +204,7 @@ export function Profile() {
           {image ? (
             <img className="avatar" src={image} alt="Ảnh đại diện" />
           ) : (
-            <div className="avatar">MA</div>
+            <Initials name={profile.name} />
           )}
           <label className="secondary upload">
             <Camera size={18} />
@@ -308,17 +232,23 @@ export function Profile() {
         </div>
         <button className="primary end">Lưu thay đổi</button>
       </form>
+      <ChangePasswordCard />
       <div className="panel">
         <h3>Tài khoản liên kết</h3>
-        {['Google', 'Facebook'].map((s, i) => {
-          const active = changes[s] ? changes[s] === 'on' : !i
+        {(['google', 'facebook'] as const).map(provider => {
+          const s = provider === 'google' ? 'Google' : 'Facebook'
+          const linked = user?.nha_cung_cap_da_lien_ket?.includes(provider)
+          const active = changes[s] ? changes[s] === 'on' : linked
           return (
             <div className="row" key={s}>
               <strong>{s}</strong>
-              <span className="muted">{active ? 'm***@example.com' : 'Chưa kết nối'}</span>
+              <span className="muted">{active ? 'Đã kết nối' : 'Chưa kết nối'}</span>
               <button
                 className="secondary"
-                onClick={() => update({ ...changes, [s]: active ? 'off' : 'on' })}
+                onClick={() => {
+                  update({ ...changes, [s]: active ? 'off' : 'on' })
+                  notify('Thao tác mẫu. Liên kết trên tài khoản chưa thay đổi.')
+                }}
               >
                 {active ? 'Gỡ liên kết' : 'Liên kết'}
               </button>

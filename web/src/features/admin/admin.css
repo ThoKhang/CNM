@@ -29,7 +29,7 @@
   margin-bottom: 36px;
 }
 .rail nav a,
-.rail-bottom a {
+.rail-bottom :is(a, button) {
   display: flex;
   align-items: center;
   gap: 17px;
@@ -53,6 +53,12 @@
   margin-top: auto;
   display: grid;
   gap: 12px;
+}
+.rail-bottom a.actions {
+  flex-wrap: nowrap;
+}
+.rail-bottom a.actions > div:last-child {
+  min-width: 0;
 }
 .rail-bottom p {
   font-size: 12px;

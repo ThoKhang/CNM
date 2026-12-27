@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { Logo } from '../../components/UI'
+import { SessionLinks } from '../auth/SessionLinks'
+import { useAuth } from '../auth/useAuth'
 import { AlertTriangle, CheckCircle2, Copy, Info, XCircle } from 'lucide-react'
 import { ApiError, type Payment } from './types.ts'
 import { errorHint } from './errors.ts'
@@ -114,6 +116,7 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
 }
 
 export function PaymentLayout({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+  const { isAdmin } = useAuth()
   return (
     <div className="pay-shell">
       <header className="pay-header">
@@ -121,9 +124,10 @@ export function PaymentLayout({ children, admin = false }: { children: ReactNode
           <Logo />
           <nav aria-label="Thanh toán">
             <NavLink to="/thanh-toan/stripe" end>Thanh toán đơn</NavLink>
-            <NavLink to="/admin/payments">Giao dịch</NavLink>
-            <NavLink to="/admin/webhooks">Webhook</NavLink>
+            {isAdmin && <NavLink to="/admin/payments">Giao dịch</NavLink>}
+            {isAdmin && <NavLink to="/admin/webhooks">Webhook</NavLink>}
           </nav>
+          <div className="session-links"><SessionLinks /></div>
           {paymentMode === 'mock'
             ? <Badge tone="warning">Mô phỏng</Badge>
             : <Badge tone="success">API Laravel</Badge>}
