@@ -21,7 +21,10 @@ export function ProductEditor() {
   const detail = useQuery({ ...productQueries.detail(id ?? ''), enabled: valid })
   return (
     <>
-      <Heading>{id ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm'}</Heading>
+      <Heading action={valid && detail.data?.ma_san_pham === id && !detail.error &&
+        <Link className="secondary" to={'/admin/bien-the?xe=' + id}>Xem biến thể</Link>}>
+        {id ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm'}
+      </Heading>
       <Link className="actions link" to={path + search}><ArrowLeft size={16} /> Danh sách sản phẩm</Link>
       {id && !valid ? <p role="alert">Mã sản phẩm không hợp lệ.</p> :
         id && (!detail.data || !detail.isFetchedAfterMount) ? detail.error

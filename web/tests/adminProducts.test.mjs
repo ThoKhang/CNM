@@ -71,6 +71,29 @@ test('Danh sách giữ meta, lọc 0/1 và không gửi tham số ngoài hợp �
   assert.equal(calls.length, 3)
 })
 
+test('A07 giữ riêng cache danh sách theo trang, sản phẩm cha và chi tiết theo mã biến thể', async () => {
+  const client = new QueryClient()
+  try {
+    const first = productQueries.variants(id, { page: 1, per_page: 12 })
+    const next = productQueries.variants(id, { page: 2, per_page: 12 })
+    const other = productQueries.variants('2', { page: 1, per_page: 12 })
+    const result = { data: [variant], meta: { page: 1, per_page: 12, last_page: 2, total: 13 } }
+    const calls = simulate(200, result)
+    assert.deepEqual(await client.fetchQuery(first), result)
+    assert.equal(client.getQueryData(next.queryKey), undefined)
+    assert.equal(client.getQueryData(other.queryKey), undefined)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].path, root + '/' + id + '/variants')
+    const detail = simulate(200, { data: variant })
+    assert.deepEqual(await client.fetchQuery(productQueries.variant(id, sku)), variant)
+    assert.equal(detail[0].path, root + '/' + id + '/variants/' + sku)
+    assert.equal(client.getQueryData(productQueries.variant('2', sku).queryKey), undefined)
+    assert.equal(client.getQueryData(productQueries.variant(id, '3').queryKey), undefined)
+  } finally {
+    client.clear()
+  }
+})
+
 test('Chi tiết giữ ID BIGINT dạng chuỗi và đúng sản phẩm cha', async () => {
   const calls = simulate(200, { data: product })
   assert.deepEqual(await api.getProduct(id), product)

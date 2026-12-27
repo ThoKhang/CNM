@@ -49,7 +49,7 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['A05', 'Thương hiệu', '/admin/thuong-hieu'],
       ['A06', 'Sản phẩm', '/admin/san-pham'],
       ['A06b', 'Chọn sản phẩm để chỉnh sửa', '/admin/san-pham'],
-      ['A07', 'Đi Học 01 / Biến thể', '/admin/bien-the'],
+      ['A07', 'Biến thể sản phẩm', '/admin/bien-the'],
       ['A08', 'Đi Học 01 / Thư viện ảnh', '/admin/hinh-anh'],
       ['A09', 'Kho hàng', '/admin/kho'],
       ['A09b', 'Lịch sử biến động kho', '/admin/kho/lich-su'],
