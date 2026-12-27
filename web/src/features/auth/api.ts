@@ -1,5 +1,19 @@
 import { http } from '../../lib/http'
-import type { AuthUser } from './types'
+import type { AuthUser, RegisterPayload, ResendEmailPayload, VerifyEmailPayload } from './types'
+
+// Mỗi POST dùng interceptor Sanctum để lấy cookie CSRF, kể cả lần thử lại sau 419.
+export async function registerAccount(payload: RegisterPayload, signal?: AbortSignal): Promise<void> {
+  const response = await http.post('/api/v1/auth/register', payload, { signal, retryOnCsrfMismatch: true })
+  if (response.status !== 201) throw new Error('Chưa xác nhận được kết quả đăng ký.')
+}
+
+export async function verifyEmailToken(payload: VerifyEmailPayload, signal?: AbortSignal): Promise<void> {
+  await http.post('/api/v1/auth/verify', payload, { signal, retryOnCsrfMismatch: true })
+}
+
+export async function resendVerificationEmail(payload: ResendEmailPayload, signal?: AbortSignal): Promise<void> {
+  await http.post('/api/v1/auth/resend', payload, { signal, retryOnCsrfMismatch: true })
+}
 
 export async function getMe(signal?: AbortSignal): Promise<AuthUser> {
   const response = await http.get<{ data: AuthUser }>('/api/v1/me', { signal })

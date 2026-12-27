@@ -9,7 +9,6 @@ import {
   Star,
   MessagesSquare,
   LockKeyhole,
-  MailCheck,
   Camera,
   Heart,
 } from 'lucide-react'
@@ -18,26 +17,13 @@ import { AuthLayout } from '../auth/AuthLayout'
 import { ChangePasswordCard } from '../auth/ChangePasswordCard'
 import { useDemo } from '../../demo'
 import { LogoutButton } from '../auth/LogoutButton'
+import { verificationPath } from '../auth/registration'
 import { useAuth } from '../auth/useAuth'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
 
 const authPages: Record<string, [string, string, string[], string, string]> = {
-  '/dang-ky': [
-    'Tạo tài khoản',
-    'Lưu cấu hình yêu thích và theo dõi đơn hàng.',
-    ['Họ và tên', 'Tên đăng nhập', 'Email', 'Mật khẩu', 'Xác nhận mật khẩu'],
-    'Đăng ký',
-    '/xac-thuc',
-  ],
-  '/xac-thuc': [
-    'Xác thực email',
-    'Mở liên kết đã gửi tới m***@example.com. Liên kết đã hết hạn? Yêu cầu một email mới.',
-    [],
-    'Gửi lại email xác thực',
-    '/email/xac-thuc',
-  ],
   '/quen-mat-khau': [
     'Quên mật khẩu',
     'Nhập email bạn đã dùng để đăng ký.',
@@ -79,7 +65,6 @@ export function Password({ name }: { name: string }) {
 export function Auth() {
   const path = useLocation().pathname.replace(/\/$/, '')
   const [title, desc, fields, cta, next] = authPages[path]
-  const signup = path === '/dang-ky'
   const nav = useNavigate()
   const { notify } = useDemo()
   function proceed() {
@@ -91,7 +76,7 @@ export function Auth() {
     nav(next)
   }
   return (
-    <AuthLayout signup={signup}>
+    <AuthLayout>
       <form
         className="stack"
         autoComplete="off"
@@ -100,7 +85,6 @@ export function Auth() {
           proceed()
         }}
       >
-        {!fields.length && <MailCheck size={52} color="var(--accent)" />}
         <h1 className="display">{title}</h1>
         <p className="muted">{desc}</p>
         {fields.map((n) =>
@@ -112,20 +96,14 @@ export function Auth() {
                 required
                 autoComplete="off"
                 type={n === 'Email' ? 'email' : 'text'}
-                defaultValue={
-                  n === 'Họ và tên'
-                    ? 'Minh An'
-                    : n === 'Tên đăng nhập'
-                      ? 'minhan'
-                      : 'minh.an@example.com'
-                }
+                defaultValue="minh.an@example.com"
               />
             </Field>
           ),
         )}
         <button className="primary">{cta}</button>
         <Link to="/dang-nhap" className="link">
-          {signup ? 'Đã có tài khoản?　Đăng nhập' : 'Quay lại đăng nhập'}
+          Quay lại đăng nhập
         </Link>
         <small>Bản thử giao diện · Dùng thông tin mẫu, không nhập mật khẩu thật.</small>
       </form>
@@ -191,6 +169,12 @@ export function Profile() {
   const [image, setImage] = useState('')
   return (
     <Account title="Hồ sơ cá nhân">
+      {user && (user.thoi_gian_xac_thuc_email === null || user.da_xac_thuc_email === false) && (
+        <div className="notice">
+          Email của bạn chưa được xác minh.{' '}
+          <Link className="link" to={verificationPath(user.email)}>Xác minh email</Link>
+        </div>
+      )}
       <form
         className="panel"
         onSubmit={(e) => {

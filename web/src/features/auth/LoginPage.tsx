@@ -134,7 +134,7 @@ export function LoginPage() {
         <OAuthButtons disabled={busy} />
         {!admin && (
           <div className="login-signup muted">
-            Chưa có tài khoản? <Link to="/dang-ky" className="link">Đăng ký</Link>
+            Chưa có tài khoản? <Link to="/dang-ky" className="link">Đăng ký ngay</Link>
           </div>
         )}
       </form>

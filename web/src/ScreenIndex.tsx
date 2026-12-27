@@ -17,7 +17,7 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['3D', 'Trải nghiệm xe 3D', '/xe-3d'],
       ['V07', 'Về VELO7', '/gioi-thieu'],
       ['K01', 'Đăng nhập', '/dang-nhap'],
-      ['K01c', 'Xác thực email', '/xac-thuc'],
+      ['K01c', 'Xác minh email', '/xac-minh-email'],
       ['K01d', 'Quên mật khẩu', '/quen-mat-khau'],
       ['K01e', 'Đặt lại mật khẩu', '/dat-lai-mat-khau'],
       ['K01f', 'Đổi mật khẩu', '/doi-mat-khau'],

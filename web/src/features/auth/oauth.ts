@@ -35,7 +35,7 @@ function safeDestination(value: unknown, search = '') {
   if (!target) return
   const url = new URL(target, window.location.origin)
   const path = decodeURIComponent(url.pathname)
-  if (/^\/(?:mock-stripe|oauth|api|sanctum|dat-lai-mat-khau|xac-thuc)(?:\/|$)/i.test(path)) return
+  if (/^\/(?:mock-stripe|oauth|api|sanctum|dat-lai-mat-khau|xac-thuc|xac-minh-email)(?:\/|$)/i.test(path)) return
   for (const name of Array.from(url.searchParams.keys())) {
     if (!routeParams.has(name)) url.searchParams.delete(name)
   }

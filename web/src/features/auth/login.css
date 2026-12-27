@@ -30,6 +30,47 @@
 .login-signup .link {
   margin-left: 4px;
 }
+.auth .register-form {
+  max-width: 550px;
+}
+.register-fields {
+  display: grid;
+  gap: 18px;
+}
+.register-fields .field,
+.register-fields input,
+.auth:has(.login-form) > div {
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .register-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.auth .verification {
+  margin: auto;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.verification .login-title svg {
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.auth .verification form {
+  margin: 0;
+  gap: 14px;
+}
+.verification details {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.verification summary {
+  cursor: pointer;
+}
+.verification details[open] summary {
+  margin-bottom: 16px;
+}
 .oauth-options {
   display: grid;
   gap: 12px;

@@ -1,9 +1,11 @@
 import { useAuth } from './features/auth/useAuth'
 import { LoginPage } from './features/auth/LoginPage'
+import { RegisterPage } from './features/auth/RegisterPage'
+import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { ChangePasswordCard } from './features/auth/ChangePasswordCard'
 import { OAuthCallback } from './features/auth/OAuthCallback'
 import { oauthResult } from './features/auth/oauth'
-import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
+import { GuestOnlyRoute, RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
 import { About } from './features/catalog/About'
@@ -96,12 +98,13 @@ function SessionRoutes() {
 
           <Route path="/dang-nhap" element={<LoginPage />} />
           <Route path="/admin/dang-nhap" element={<LoginPage />} />
-          {[
-            'dang-ky',
-            'xac-thuc',
-            'quen-mat-khau',
-            'dat-lai-mat-khau',
-          ].map((s) => (
+          <Route element={<GuestOnlyRoute />}>
+            <Route path="/dang-ky" element={<RegisterPage />} />
+          </Route>
+          <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
+          {/* Liên kết trong thư Laravel hiện dùng /xac-thuc#token=... */}
+          <Route path="/xac-thuc" element={<VerifyEmailPage />} />
+          {['quen-mat-khau', 'dat-lai-mat-khau'].map((s) => (
             <Route key={s} path={'/' + s} element={<Auth key={s} />} />
           ))}
           <Route path="/email/:slug?" element={<Mail />} />
