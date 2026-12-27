@@ -7,17 +7,29 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Chi tiết xe và chọn SKU đã chạy. **Trang quản trị sản phẩm và kho vẫn dùng dữ liệu mẫu.** API sản phẩm đã có trên develop. |
+| Trạng thái | Trang chi tiết lấy giá, tồn từ API. Đăng nhập giữ biến thể đã chọn. Phần quản trị kho vẫn cần ghép với dữ liệu thật. |
 | Người duyệt đề xuất | Trần Công Huy (CH) |
 | Tên dùng trên nhánh | `duchuy` |
 | Nhánh FE mẫu | `featurefe/duchuy-quanlysanpham` |
 | Commit và tiêu đề PR mẫu | `featurefe/duchuy-quanlysanpham: Đọc và cập nhật sản phẩm quản trị qua API` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Minh Huy bàn giao phiên admin và giữ lựa chọn qua đăng nhập. Đức Huy nối form sản phẩm, truyền SKU thật cho Trần Công Huy và kiểm tra lại giỏ. |
+| Phối hợp trong buổi tới | Giao Công Huy SKU còn đúng một chiếc và kiểm tồn trước, sau khi hủy. Phối hợp Huỳnh kiểm bộ lọc. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-DH-3, 5 · Sản phẩm và tồn kho.** Chọn đúng SKU trên [trang xe](../../web/src/features/catalog/Product.tsx). Sao chép URL có `ma_bien_the`, đăng nhập và mở lại. So màu, cỡ, giá, tồn từ Laravel. Nếu hiện “Bản xem trước”, ghi nhận thiếu dữ liệu trước khi thử mua.
+
+Cùng Công Huy thử mua chiếc cuối bằng hai phiên riêng, làm mới chi tiết rồi hủy hợp lệ. Đối chiếu số lượng hiển thị theo chuỗi 1 → 0 → 1. Phát lại thư thông báo không làm thay đổi tồn. Ghi rõ thao tác nào chạy qua API nếu chưa có nút trên web.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
+
 <a id="kiem-tra-2712"></a>
-## Sau khi ghép ngày 27/12/2026 · Việc cần làm tiếp
+## Lịch sử kiểm tra ngày 27/12/2026 trước PR #18
+
+> Các nhận xét dưới đây ứng với SHA cũ. Đọc [việc hiện tại](#sau-pr-18) trước khi nhận việc.
 
 **Bản kiểm tra** · [FE `41d2179`](https://github.com/ThoKhang/CNM/commit/41d217984ede3adeb88d3c124bf98012543bb015) · [BE `14af319`](https://github.com/ThoKhang/CNM-be/commit/14af3197607dfa4ca42cd5ce4d33a0259df11320) · Báo cáo chung ở thư mục DoAnCMN, tệp `KIEM-TRA-DEVELOP-27-12-2026.md`.
 
@@ -99,7 +111,7 @@ Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm cập n
 
 - [x] **FE-DH-1 · 21–23/12** — **Đã tự kiểm.** Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
 - [ ] **FE-DH-2 · 24–25/12** — **API cấp mẫu đã có, màn hình vẫn dùng dữ liệu tĩnh.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
-- [ ] **FE-DH-3 · 26–28/12** — **Đã chọn được SKU, thao tác mua còn phụ thuộc bộ mẫu.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
+- [ ] **FE-DH-3 · 26–28/12** — **Đã giữ SKU sau đăng nhập, còn ghép mua ngay qua API.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
 - [ ] **FE-DH-4 · 29/12** — **Giao diện mẫu.** Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
 - [ ] **FE-DH-5 · 30/12** — **Chưa thử đồng thời.** Chạy mua và hủy trên hai tab cùng CH, tải lại tồn sau thay đổi. Ghi bằng chứng màn hình cho H03.
 

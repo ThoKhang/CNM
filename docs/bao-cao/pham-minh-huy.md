@@ -7,17 +7,31 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đăng nhập Sanctum và phân quyền đã hoạt động. **Cần sửa ngay việc đổi xe sau đăng nhập.** Đổi mật khẩu trả 404, đăng ký trên web vẫn là bản mẫu. |
+| Trạng thái | Đăng nhập, đăng ký, xác minh và đổi mật khẩu đã nối Laravel. Đăng nhập từ xe hoặc giỏ đã giữ đường dẫn. Còn kiểm tra phiên đã khóa ở đơn hàng và thư nhận qua Mailtrap. |
 | Người duyệt đề xuất | Trương Ngọc Châu (NC) |
 | Tên dùng trên nhánh | `minhhuy` |
-| Nhánh FE mẫu | `featurefe/minhhuy-giugiohang` |
-| Commit và tiêu đề PR mẫu | `featurefe/minhhuy-giugiohang: Giữ đúng xe đã chọn khi đăng nhập để thanh toán` |
+| Nhánh FE mẫu | `featurefe/minhhuy-phientaikhoan` |
+| Commit và tiêu đề PR mẫu | `featurefe/minhhuy-phientaikhoan: Kiểm tra phiên tài khoản và liên kết email` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 45–59 giờ |
-| Phối hợp trong buổi tới | Minh Huy giữ lựa chọn khi chuyển phiên. Trần Công Huy ghép giỏ qua API. Trương Đức Huy kiểm tra mã biến thể từ trang xe. |
+| Phối hợp trong buổi tới | Công Huy sửa phiên API đơn. Châu đối chiếu liên kết xác minh và đặt lại mật khẩu. Khang chạy lại kiểm thử giao diện. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-MH-2, 3, 5, 6 · Tài khoản và phiên.** [PR #18 backend](https://github.com/ThoKhang/CNM-be/pull/18) mới bổ sung điều phối. Luồng email tài khoản vẫn gửi trực tiếp. Giữ một yêu cầu từ trình duyệt cho mỗi thao tác hợp lệ.
+
+1. Đăng ký bằng địa chỉ thử. Đối chiếu với Châu thư xác minh và đặt lại trên hộp thử. Kiểm [xác minh](../../web/src/features/auth/VerifyEmailPage.tsx) và [đặt lại mật khẩu](../../web/src/features/auth/ResetPasswordPage.tsx) với liên kết hợp lệ, hết hạn, dùng lại và mã cũ sau cấp lại. Giữ đếm ngược khi nhận 429 và phản hồi quên mật khẩu trung tính. Che mã trên ảnh và thanh địa chỉ.
+2. Từ trang xe có tham số biến thể và từ `/gio-hang`, đăng nhập rồi đối chiếu đích. Đã có [bài kiểm tra giữ đường dẫn](../../web/tests/storefront.test.mjs). Xác nhận không tự thêm hàng hai lần.
+3. Mở hai tab bằng tài khoản thử. Sau khi tài khoản bị khóa, thử yêu cầu đơn thật khi đã ghép API. Xác nhận đóng phiên qua [AuthContext](../../web/src/features/auth/AuthContext.tsx), xóa dữ liệu riêng và buộc đăng nhập lại khi phiên hết hiệu lực. Với 403 do thiếu quyền của tài khoản còn hoạt động, giữ phiên hợp lệ. Nếu API vẫn trả lỗi 403 chung, đối chiếu `GET /api/v1/me` trước khi kết luận bị khóa.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
+
 <a id="kiem-tra-2712"></a>
-## Sau khi ghép ngày 27/12/2026 · Việc cần làm tiếp
+## Lịch sử kiểm tra ngày 27/12/2026 trước PR #18
+
+> Các nhận xét dưới đây ứng với SHA cũ. Đọc [việc hiện tại](#sau-pr-18) trước khi nhận việc.
 
 **Bản kiểm tra** · [FE `41d2179`](https://github.com/ThoKhang/CNM/commit/41d217984ede3adeb88d3c124bf98012543bb015) · [BE `14af319`](https://github.com/ThoKhang/CNM-be/commit/14af3197607dfa4ca42cd5ce4d33a0259df11320) · Báo cáo chung ở thư mục DoAnCMN, tệp `KIEM-TRA-DEVELOP-27-12-2026.md`.
 
@@ -90,7 +104,7 @@ Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
 ```powershell
-node tools/nhom-git.mjs mau minhhuy giugiohang "Giữ đúng xe đã chọn khi đăng nhập để thanh toán"
+node tools/nhom-git.mjs mau minhhuy phientaikhoan "Kiểm tra phiên tài khoản và liên kết email"
 ```
 
 ## Đầu vào và người cần phối hợp
@@ -101,9 +115,9 @@ NH giao HTTP client và router 20/12. NC giữ trang hồ sơ. Giao cho NC khố
 
 Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm cập nhật đến 27/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
 
-- [ ] **FE-MH-1 · 20–21/12** — **Đã đọc phiên, còn lỗi giữ giỏ khi đăng nhập.** Định nghĩa AuthProvider hoặc hook đọc /me. Có trạng thái chưa biết phiên, khách, user, admin. Chuyển hướng lại đúng trang và giữ SKU sau đăng nhập.
-- [ ] **FE-MH-2 · 22–24/12** — **Đăng nhập thật đã chạy, đổi mật khẩu còn 404, OAuth mới thử mô phỏng.** Làm form định danh username hoặc email, mật khẩu, nút Google và Facebook. Xử lý callback thành công, từ chối, thiếu email, sai quyền. Tạo cổng admin, thoát, gắn form hồ sơ NC và đổi mật khẩu.
-- [ ] **FE-MH-3 · 25–26/12** — **Mẫu giao diện.** Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
+- [ ] **FE-MH-1 · 20–21/12** — **Đã giữ đích đăng nhập ở xe và giỏ. Kiểm tra lại khi đổi tài khoản.** Định nghĩa AuthProvider hoặc hook đọc /me. Có trạng thái chưa biết phiên, khách, user, admin. Chuyển hướng lại đúng trang và giữ SKU sau đăng nhập.
+- [ ] **FE-MH-2 · 22–24/12** — **Đăng nhập và đổi mật khẩu đã chạy. OAuth mới thử mô phỏng.** Làm form định danh username hoặc email, mật khẩu, nút Google và Facebook. Xử lý callback thành công, từ chối, thiếu email, sai quyền. Tạo cổng admin, thoát, gắn form hồ sơ NC và đổi mật khẩu.
+- [ ] **FE-MH-3 · 25–26/12** — **Đã nối API, còn xác nhận thư nhận thực tế.** Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
 - [ ] **FE-MH-4 · 27–28/12** — **Mẫu giao diện.** Trang quản trị tìm, lọc theo vai trò và trạng thái, xem chi tiết và đơn của đúng khách, tạo, sửa, khóa, mở và vô hiệu hóa theo quyết định B02. Có bước xác nhận.
 - [ ] **FE-MH-5 · 02/01** — **Chưa kiểm đủ.** Khi hết phiên hoặc bị khóa, xóa cache cá nhân và điều hướng an toàn. Kiểm giao diện lỗi 401, 403, 419, 422, 429 trên máy nhỏ.
 

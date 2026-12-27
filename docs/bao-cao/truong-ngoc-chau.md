@@ -7,14 +7,26 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Sổ địa chỉ đã ghép vào CNM và chọn được địa chỉ khi thanh toán mẫu. Cần kiểm tra lưu thật sau khi có phiên Sanctum. |
+| Trạng thái | Có sổ địa chỉ và màn email mẫu. Cần ghép nhật ký quản trị với dữ liệu Laravel và đối chiếu hộp Mailtrap. |
 | Người duyệt đề xuất | Phạm Minh Huy (MH) |
 | Tên dùng trên nhánh | `ngocchau` |
-| Nhánh FE mẫu | `featurefe/ngocchau-diachi` |
-| Commit và tiêu đề PR mẫu | `featurefe/ngocchau-diachi: Chọn địa chỉ vừa thêm khi đặt hàng` |
+| Nhánh FE mẫu | `featurefe/ngocchau-lichsumail` |
+| Commit và tiêu đề PR mẫu | `featurefe/ngocchau-lichsumail: Đối chiếu lịch sử email theo từng lượt gửi` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Ghép phiên của Minh Huy và kiểm tra địa chỉ tại trang thanh toán cùng Công Huy. |
+| Phối hợp trong buổi tới | Chốt trường lịch sử với Minh Huy. Nhận mã đơn từ Công Huy và mã thông báo thu, hoàn từ Quốc. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-NC-4, 5, 6 · A14-01 đến A14-05.** [Mẫu email](../../web/src/features/support/Mail.tsx) giúp kiểm bố cục. Bằng chứng gửi là thư trong hộp thử và lịch sử phía BE.
+
+1. Tại `/admin/email`, thay dữ liệu mẫu ở [MailLog](../../web/src/features/admin/Operations.tsx) sau khi API quản trị sẵn sàng. Chốt với BE mã sự kiện, số lượt, loại thư, giờ, kết quả từng lượt và trạng thái chung. Chi tiết cần che địa chỉ và nguyên nhân lỗi nhạy cảm.
+2. Lọc theo loại và kết quả. Với một thư lỗi tạm rồi thành công, phải thấy hai lượt và một kết quả cuối thành công. Hiển thị riêng trường hợp cần đối soát. Không tự phát lại thư khi tải trang, đổi bộ lọc hoặc mở chi tiết.
+3. Kiểm admin, khách và phiên hết hạn. Ghi trạng thái trống, đang tải và lỗi API. Đính kèm ảnh quản trị và ảnh Mailtrap đã che dữ liệu với cùng mã thử. Nếu chỉ có mẫu, ghi rõ chờ API và chưa đánh dấu A14 đạt.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 
@@ -49,7 +61,7 @@ Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
 ```powershell
-node tools/nhom-git.mjs mau ngocchau diachi "Chọn địa chỉ vừa thêm khi đặt hàng"
+node tools/nhom-git.mjs mau ngocchau lichsumail "Đối chiếu lịch sử email theo từng lượt gửi"
 ```
 
 ## Đầu vào và người cần phối hợp

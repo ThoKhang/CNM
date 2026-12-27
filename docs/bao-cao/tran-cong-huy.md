@@ -7,14 +7,29 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đã có giỏ và đặt hàng mẫu trong giao diện chung. Cần nối React với 9 API giỏ hàng đã có ở BE. |
+| Trạng thái | Giỏ API đã hoạt động. Trang thanh toán mới xem lại dòng hàng, chưa tạo đơn thật. Lịch sử và chi tiết đơn còn dùng mẫu. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
 | Commit và tiêu đề PR mẫu | `featurefe/conghuy-dathang: Khôi phục đơn khi mất kết nối` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 47–61 giờ |
-| Phối hợp trong buổi tới | Cần phiên từ Minh Huy, mã biến thể từ Đức Huy và ID địa chỉ từ Châu. Giao mã đơn cho Quốc. |
+| Phối hợp trong buổi tới | Ghép địa chỉ của Châu, giữ SKU từ Đức Huy, nhận phiên từ Minh Huy và giao mã đơn thật cho Quốc. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="sau-pr-18"></a>
+
+## Việc tiếp theo ngày 27/12/2026 · FE `0509d6d`
+
+**FE-CH-1 đến 6 · Tạo đơn và kiểm tra trạng thái sau khi gửi thư**
+
+1. Dùng `VITE_CART_MODE=api`. Đăng nhập, chọn một trong hai dòng giỏ, đổi số lượng, tải lại. Đối chiếu tổng với API và giữ dòng chưa chọn. Kiểm 409 khi giá hoặc tồn thay đổi.
+2. Trong [CartCheckout](../../web/src/features/cart/Cart.tsx), lấy địa chỉ từ `GET /api/v1/me/addresses`. Gửi nguồn mua, địa chỉ, các dòng cùng số lượng đến `POST /api/v1/checkout/quote`. Hiện phí, tổng và hạn báo giá từ máy chủ. Trường hợp [Mua ngay](../../web/src/features/catalog/Product.tsx) dùng mã biến thể, không làm thay đổi giỏ.
+3. Xác nhận qua `POST /api/v1/orders` với `ma_bao_gia` và `Idempotency-Key`. Chặn nhấp lặp. Nếu mất phản hồi, tra `POST /api/v1/orders/lookup` bằng khóa ban đầu. Giao mã hiển thị cho Quốc. Nối [lịch sử và chi tiết](../../web/src/features/orders/Orders.tsx) với API và kiểm lại sau tải trang.
+4. Cùng Châu thử một đơn đang giao và một đơn hủy. Đối chiếu mốc trên màn hình với lịch sử đơn và mã sự kiện. Lỗi gửi thư không được khiến giao diện báo đặt hàng thất bại hoặc tạo thêm đơn.
+
+**Bằng chứng** gồm mã đơn thử, tổng VND, số dòng giỏ sau đặt và kết quả tải lại. Ghi rõ bước dừng nếu mới xem được giỏ. Không dùng chế độ `mock` để ký xác nhận đơn thật.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 
@@ -60,8 +75,8 @@ DH gửi SKU được chọn. NC giao form địa chỉ 23/12. DQ nhận mã đ�
 
 Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nhận đến 25/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
 
-- [ ] **FE-CH-1 · 21–24/12** — **Có mẫu, chưa nối API.** Tạo nút thêm và mua ngay dùng chung với DH. Giỏ có chỉnh lượng, xóa một dòng, chọn một số hoặc tất cả, bỏ toàn bộ có xác nhận. Hiển thị tổng phần chọn, giá thay đổi và hết hàng.
-- [ ] **FE-CH-2 · 25–26/12** — **Có mẫu, thiếu báo giá.** Checkout hiển thị sản phẩm, địa chỉ mặc định, thêm mới tại chỗ, ghi chú, phí và tổng từ quote. Vô hiệu nút đang gửi, giữ khóa khi mất kết nối. Chuyển mã đơn cho DQ.
+- [ ] **FE-CH-1 · 21–24/12** — **Thêm và sửa giỏ đã nối API, mua ngay còn dùng mẫu.** Tạo nút thêm và mua ngay dùng chung với DH. Giỏ có chỉnh lượng, xóa một dòng, chọn một số hoặc tất cả, bỏ toàn bộ có xác nhận. Hiển thị tổng phần chọn, giá thay đổi và hết hàng.
+- [ ] **FE-CH-2 · 25–26/12** — **API báo giá đã có, FE chưa ghép.** Checkout hiển thị sản phẩm, địa chỉ mặc định, thêm mới tại chỗ, ghi chú, phí và tổng từ quote. Vô hiệu nút đang gửi, giữ khóa khi mất kết nối. Chuyển mã đơn cho DQ.
 - [ ] **FE-CH-3 · 27–28/12** — **Có nút mua thử.** Tích hợp cả hai nút tại chi tiết và mua ngay không làm mất giỏ. Xử lý báo giá hết hạn, xác nhận lại trước khi thay đổi tổng. Màn hình lịch sử theo tài khoản.
 - [ ] **FE-CH-4 · 29–30/12** — **Giao diện mẫu.** Danh sách và chi tiết đơn, tìm mã, lọc, timeline, yêu cầu hủy, lý do, mua lại theo giá mới. Trang admin lọc ngày, trạng thái đơn và tiền, hiển thị thao tác hợp lệ.
 - [ ] **FE-CH-5 · 30/12** — **Chưa ghép trạng thái thật.** Kết hợp DQ để tránh báo thành công trước xác nhận. Khi trạng thái đã đổi ở tab khác thì tải mới và giải thích xung đột.

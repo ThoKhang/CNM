@@ -35,7 +35,7 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
-Giỏ hàng mặc định gọi `/api/v1/cart` và dùng phiên khách hàng Sanctum. Trang đăng nhập mẫu hiện chưa tạo phiên. Để xem giỏ mẫu, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite. Chế độ này cũng bật giao diện mua ngay và đặt đơn mô phỏng. Khi chạy API, trang `/thanh-toan` hiển thị các dòng đã chọn sau bước kiểm tra giỏ. Tạo đơn thuộc luồng UC08.
+Giỏ hàng mặc định gọi `/api/v1/cart` và dùng phiên khách hàng Sanctum. Đăng nhập bằng tài khoản khách hàng để thử giỏ thật. Nếu đăng nhập từ trang xe hoặc giỏ, web sẽ quay lại đúng đường dẫn đã chọn. Để xem giỏ mẫu, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite. Chế độ này cũng bật giao diện mua ngay và đặt đơn mô phỏng. Khi chạy API, trang `/thanh-toan` hiển thị các dòng đã chọn sau bước kiểm tra giỏ. Tạo đơn thuộc luồng UC08.
 
 Đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
 
