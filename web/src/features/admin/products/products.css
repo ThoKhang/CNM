@@ -80,7 +80,7 @@
   .admin .product-list .product-cell {
     min-width: 0;
     max-width: 100%;
-    padding-right: 42px;
+    padding-right: 86px;
     text-align: left;
   }
   .product-list td:last-child {
@@ -90,5 +90,56 @@
   }
   .product-list .pagination {
     padding: 14px;
+  }
+}
+
+.product-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  align-items: start;
+}
+.product-form :is(.stack, .field),
+.product-form .spec-row > * {
+  min-width: 0;
+}
+.product-form .spec-row {
+  display: grid;
+  grid-template-columns: 2fr 3fr auto;
+  align-items: start;
+  gap: 8px;
+}
+.product-form .spec-row small {
+  grid-column: 1 / -1;
+}
+.admin .product-warning {
+  color: #ae2039;
+}
+.product-delete .primary {
+  background: #ae2039;
+  color: white;
+}
+.product-delete,
+.product-form {
+  overflow-wrap: anywhere;
+}
+.product-delete .actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.product-list td:last-child .actions {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.admin .product-list tbody tr {
+  cursor: auto;
+}
+@media (max-width: 600px) {
+  .product-form .spec-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .product-form .spec-row textarea {
+    grid-row: 2;
   }
 }

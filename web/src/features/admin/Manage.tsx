@@ -4,8 +4,7 @@ import { Plus, Pencil, Upload, Check, History, ArrowLeft, Trash2 } from 'lucide-
 import { Heading, Table, SummaryCard } from './Layout'
 import { Field, Status } from '../../components/UI'
 import { useDemo, orderTotal, states } from '../../demo'
-import { bikes, variants, formatPrice, categories } from '../catalog/sample'
-import { BikeImage } from '../catalog/ShopPanels'
+import { bikes, variants, formatPrice } from '../catalog/sample'
 
 const people = ['Minh An', 'Đức Lâm', 'Linh Chi', 'Hoàng Nam', 'Khánh Vy', 'Quỳnh Anh']
 const email = ['minh.an', 'lam', 'chi', 'nam', 'vy', 'qa']
@@ -268,18 +267,16 @@ export function Taxonomy({ brand = false }: { brand?: boolean }) {
   )
 }
 const productPath = '/admin/san-pham'
-type EditorMode = 'info' | 'images' | 'variants'
-export function ProductEditor({ mode = 'info' }: { mode?: EditorMode }) {
+type EditorMode = 'images' | 'variants'
+export function DemoProductPage({ mode }: { mode: EditorMode }) {
   const [params] = useSearchParams()
-  const slug = mode === 'info' ? null : params.get('xe')
+  const slug = params.get('xe')
   const bike = slug === null ? bikes[0] : bikes.find(b => b.id === slug)
   if (!bike) return <Link to={productPath}>Không tìm thấy sản phẩm. Quay lại danh sách</Link>
   return <DemoProductEditor key={bike.id} mode={mode} bike={bike} />
 }
 
 function DemoProductEditor({ mode, bike }: { mode: EditorMode; bike: typeof bikes[number] }) {
-  const add = mode === 'info'
-  const [params] = useSearchParams()
   const [idx, select] = useState(0)
   const [images, setImages] = useState(['/images/' + bike.image + '.jpg'])
   const [current, setCurrent] = useState(0)
@@ -302,91 +299,22 @@ function DemoProductEditor({ mode, bike }: { mode: EditorMode; bike: typeof bike
               ＋ Thêm biến thể
             </button>
           ) : (
-            <button className="primary" type="submit" disabled={add} form="edit-product">
+            <button className="primary" type="submit" form="edit-product">
               <Check size={16} />
-              {mode === 'images' ? 'Lưu thứ tự' : 'Lưu sản phẩm'}
+              Lưu thứ tự
             </button>
           )
         }
       >
-        {mode === 'info'
-          ? add
-            ? 'Thêm sản phẩm'
-            : 'Chỉnh sửa sản phẩm'
-          : bike.name + ' / ' + (mode === 'images' ? 'Thư viện ảnh' : 'Biến thể')}
+        {bike.name + ' / ' + (mode === 'images' ? 'Thư viện ảnh' : 'Biến thể')}
       </Heading>
-      {add && <Link className="link" to={{ pathname: productPath, search: params.toString() }}>
-        Giao diện mẫu chưa hỗ trợ lưu. Quay lại danh sách
-      </Link>}
-      {!add && (
-        <div className="actions">
-          {tabs.map(([s, path], i) => (
-            <Link
-              className={'chip ' + (['info', 'variants', 'images'][i] === mode ? 'active' : '')}
-              key={s}
-              to={path}
-            >
-              {s}
-            </Link>
-          ))}
-        </div>
-      )}
-      {mode === 'info' && (
-        <form
-          id="edit-product"
-          className="admin-split"
-          onSubmit={(e) => {
-            e.preventDefault()
-            // Chưa kết nối thao tác tạo sản phẩm.
-          }}
-        >
-          <div className="stack">
-            <div className="panel">
-              <h3>Thông tin chung</h3>
-              <div className="pair">
-                <Input title="Tên xe" value={add ? '' : bike.name} />
-                <Input title="Giá cơ bản" value={add ? '' : formatPrice(v.price)} />
-                <Input title="Danh mục" options={categories.map((c) => c.name)} value={bike.category.name} />
-                <Input
-                  title="Thương hiệu"
-                  value={bike.brand}
-                  options={[...new Set(bikes.map((b) => b.brand))]}
-                />
-              </div>
-              <Field title="Mô tả">
-                <textarea defaultValue={add ? '' : bike.description} />
-              </Field>
-            </div>
-            <div className="panel">
-              <h3>Thông số kỹ thuật</h3>
-              <div className="pair">
-                <Input title="Chất liệu" value={add ? '' : bike.material} />
-                <Input
-                  title={bike.wheel ? 'Kích thước bánh' : 'Vòng đầu'}
-                  value={add ? '' : bike.wheel || '55–59 cm'}
-                />
-              </div>
-            </div>
-          </div>
-          <div className="panel">
-            <div className="row">
-              <h3>Ảnh đại diện</h3>
-              {!add && (
-                <Link className="link" to={tabs[2][1]}>
-                  Thư viện
-                </Link>
-              )}
-            </div>
-            {add ? <input type="file" accept="image/*" /> : <BikeImage bike={bike} />}
-            <Input title="Trạng thái bán" options={sales} />
-            {!add && (
-              <Link className="link" to={'/san-pham/' + bike.id}>
-                Xem trên cửa hàng →
-              </Link>
-            )}
-          </div>
-        </form>
-      )}
+      <div className="actions">
+        {tabs.map(([s, path], i) => (
+          <Link className={'chip ' + (['info', 'variants', 'images'][i] === mode ? 'active' : '')} key={s} to={path}>
+            {s}
+          </Link>
+        ))}
+      </div>
       {mode === 'variants' && (
         <>
           <Table

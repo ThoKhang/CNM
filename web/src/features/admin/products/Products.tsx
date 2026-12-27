@@ -1,22 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ImageOff, Pencil, Plus, RotateCcw, Star } from 'lucide-react'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
+import { Trash2, ChevronDown, ChevronLeft, ChevronRight, ImageOff, Pencil, Plus, RotateCcw, Star } from 'lucide-react'
 import { SearchBox, Status } from '../../../components/UI'
-import { ApiError } from '../../../lib/http'
+import { validId } from './form'
+import { ProductError } from './productUI'
+import { productOptions } from './productSupport'
+import { DeleteProduct } from './DeleteProduct'
 import { formatPrice } from '../../catalog/sample'
 import { Heading } from '../Layout'
-import { productKeys, productQueries } from './queries'
-import { productSorts, type Product, type ProductFilters, type ProductList } from './types'
+import { productQueries } from './queries'
+import { productSorts, type Product, type ProductFilters } from './types'
 import './products.css'
 
 const path = '/admin/san-pham'
 const sorts = { moi_nhat: 'Mới nhất', gia_tang: 'Giá tăng dần', gia_giam: 'Giá giảm dần', ten_tang: 'Tên A–Z' }
-
-function validId(value: string | null) {
-  return value && /^[1-9]\d{0,19}$/.test(value) && (value.length < 20 || value <= '18446744073709551615')
-    ? value : undefined
-}
 
 function readFilters(params: URLSearchParams): ProductFilters {
   function flag(key: string) {
@@ -39,19 +37,6 @@ function readFilters(params: URLSearchParams): ProductFilters {
   }
 }
 
-function ProductError({ error, retry }: { error: Error; retry: () => void }) {
-  const status = error instanceof ApiError ? error.status : 0
-  const message = status === 401 || status === 419 ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-    : status === 403 ? 'Bạn không có quyền quản lý sản phẩm.'
-    : status === 404 ? 'Không tìm thấy sản phẩm.'
-    : status === 0 ? 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối.'
-    : error.message
-  return <div className="panel actions" role="alert">
-    <span>{message}</span>
-    {![401, 403, 404, 419, 422].includes(status) && <button className="secondary" onClick={retry}>Thử lại</button>}
-  </div>
-}
-
 function Cover({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false)
   return src && !failed
@@ -59,7 +44,7 @@ function Cover({ src }: { src: string | null }) {
     : <span className="missing-cover" aria-label="Chưa có ảnh"><ImageOff size={19} /></span>
 }
 
-function ProductRow({ item, search }: { item: Product; search: string }) {
+function ProductRow({ item, search, remove }: { item: Product; search: string; remove: () => void }) {
   const url = path + '/' + item.ma_san_pham + search
   return (
     <tr>
@@ -79,7 +64,12 @@ function ProductRow({ item, search }: { item: Product; search: string }) {
       </td>
       <td data-label="Trạng thái"><Status>{item.trang_thai_ban ? 'Đang bán' : 'Ngừng bán'}</Status></td>
       <td>
-        <Link className="icon-button" to={url} aria-label={'Chỉnh sửa ' + item.ten_san_pham}><Pencil size={17} /></Link>
+        <div className="actions">
+          <Link className="icon-button" to={url} aria-label={'Chỉnh sửa ' + item.ten_san_pham}><Pencil size={17} /></Link>
+          <button className="icon-button product-warning" aria-label={'Xóa ' + item.ten_san_pham} onClick={remove}>
+            <Trash2 size={17} />
+          </button>
+        </div>
       </td>
     </tr>
   )
@@ -137,15 +127,8 @@ export function Products() {
   const [reset, setReset] = useState(0)
   const client = useQueryClient()
   const { data, error, isFetching, isPending, isPaused, refetch } = useQuery(productQueries.list(filters))
-  const categories: Options = new Map()
-  const brands: Options = new Map()
-  // Chưa có API phân loại. Tận dụng các trang A06 đã tải, không quét thêm trang.
-  for (const [, result] of client.getQueriesData<ProductList>({ queryKey: productKeys.lists })) {
-    for (const item of result?.data ?? []) {
-      categories.set(item.ma_danh_muc, item.danh_muc.ten_danh_muc)
-      brands.set(item.ma_thuong_hieu, item.thuong_hieu.ten_thuong_hieu)
-    }
-  }
+  const { categories, brands } = productOptions(client)
+  const [deleting, setDeleting] = useState<Product | null>(null)
 
   function change(key: keyof ProductFilters, value: string) {
     const next = new URLSearchParams(params)
@@ -225,7 +208,7 @@ export function Products() {
                         <th>Sản phẩm</th><th>Danh mục</th><th>Thương hiệu</th><th>Giá cơ bản</th>
                         <th>Biến thể</th><th>Nổi bật</th><th>Trạng thái</th><th aria-label="Thao tác" />
                       </tr></thead>
-                      <tbody>{data.data.map(item => <ProductRow key={item.ma_san_pham} item={item} search={search} />)}</tbody>
+                      <tbody>{data.data.map(item => <ProductRow key={item.ma_san_pham} item={item} search={search} remove={() => setDeleting(item)} />)}</tbody>
                     </table>
                   </div>
                 ) : <p role="status">{filtered ? 'Không tìm thấy sản phẩm phù hợp.' : 'Chưa có sản phẩm.'}</p>}
@@ -252,26 +235,7 @@ export function Products() {
             )}
           </div>}
       </section>
+      {deleting && <DeleteProduct item={deleting} close={() => setDeleting(null)} />}
     </>
   )
 }
-
-export function ProductPreview() {
-  const { id = '' } = useParams()
-  const { search } = useLocation()
-  const valid = !!validId(id)
-  const { data, error, refetch } = useQuery({ ...productQueries.detail(id), enabled: valid })
-  return (
-    <>
-      <Heading>Sản phẩm</Heading>
-      <Link className="actions link" to={path + search}><ArrowLeft size={16} /> Danh sách sản phẩm</Link>
-      {!valid ? <p role="alert">Mã sản phẩm không hợp lệ.</p> : error ? <ProductError error={error} retry={() => refetch()} /> :
-        data ? <section className="panel">
-          <h3>{data.ten_san_pham} · #{data.ma_san_pham}</h3>
-          <p>{data.danh_muc.ten_danh_muc} · {data.thuong_hieu.ten_thuong_hieu} · {formatPrice(data.gia_co_ban)}</p>
-          <p className="muted">Chỉ xem thông tin. Chức năng chỉnh sửa chưa khả dụng.</p>
-        </section> : <p role="status">Đang tải sản phẩm…</p>}
-    </>
-  )
-}
-
