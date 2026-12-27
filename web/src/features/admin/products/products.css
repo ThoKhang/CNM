@@ -1,0 +1,145 @@
+.admin .product-list {
+  gap: 14px;
+}
+.product-list .select select,
+.product-list .search,
+.product-list input {
+  min-width: 0;
+  max-width: 100%;
+}
+.product-list form input {
+  width: 130px;
+}
+.product-list .pagination,
+.product-list .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin .product-list :is(th, td) {
+  padding-inline: 10px;
+}
+.admin .product-list .product-cell {
+  width: auto;
+  min-width: 180px;
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 10px;
+}
+.product-list .product-cell small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.product-list .bike-image,
+.product-list .missing-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 42px;
+  object-fit: contain;
+  background: #edf5ff;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.product-list .featured {
+  color: #bb7400;
+}
+@media (max-width: 900px) {
+  .admin .product-list :is(table, tbody, tr) {
+    display: block;
+    white-space: normal;
+  }
+  .product-list thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .product-list tr {
+    position: relative;
+    border-bottom: 1px solid var(--line);
+    padding: 12px;
+  }
+  .admin .product-list td {
+    display: flex;
+    height: auto;
+    border: 0;
+    padding: 5px 0;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .product-list td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    flex: none;
+  }
+  .admin .product-list .product-cell {
+    min-width: 0;
+    max-width: 100%;
+    padding-right: 86px;
+    text-align: left;
+  }
+  .product-list td:last-child {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+  }
+  .product-list .pagination {
+    padding: 14px;
+  }
+}
+
+.product-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  align-items: start;
+}
+.product-form :is(.stack, .field),
+.product-form .spec-row > * {
+  min-width: 0;
+}
+.product-form .spec-row {
+  display: grid;
+  grid-template-columns: 2fr 3fr auto;
+  align-items: start;
+  gap: 8px;
+}
+.product-form .spec-row small {
+  grid-column: 1 / -1;
+}
+.admin .product-warning {
+  color: #ae2039;
+}
+.product-delete .primary {
+  background: #ae2039;
+  color: white;
+}
+.product-delete,
+.product-form {
+  overflow-wrap: anywhere;
+}
+.product-delete .actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.product-list td:last-child .actions {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.admin .product-list tbody tr {
+  cursor: auto;
+}
+@media (max-width: 600px) {
+  .product-form .spec-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .product-form .spec-row textarea {
+    grid-row: 2;
+  }
+}
