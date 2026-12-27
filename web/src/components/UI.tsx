@@ -6,10 +6,15 @@ export function Logo() {
   return (
     <Link to="/" className="logo" aria-label="VELO7 - Trang chủ">
       <img src="/favicon.svg" alt="" />
-      VELO7
+      <span>VELO7</span>
     </Link>
   )
 }
+export function Initials({ name }: { name: string }) {
+  const initials = name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase()
+  return <div className="avatar" aria-hidden="true">{initials}</div>
+}
+
 export function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
     <label className="field">
@@ -84,14 +89,16 @@ export function Stars({ value = 5, change }: { value?: number; change?: (v: numb
     </span>
   )
 }
-export function Quantity({ qty, max, set }: { qty: number; max: number; set: (n: number) => void }) {
+export function Quantity({
+  qty, max, set, disabled = false,
+}: { qty: number; max: number; set: (n: number) => void; disabled?: boolean }) {
   return (
     <div className="quantity">
-      <button aria-label="Giảm số lượng" disabled={qty <= 1} onClick={() => set(qty - 1)}>
+      <button aria-label="Giảm số lượng" disabled={disabled || qty <= 1} onClick={() => set(qty - 1)}>
         <Minus size={16} />
       </button>
       <strong>{qty}</strong>
-      <button aria-label="Tăng số lượng" disabled={qty >= max} onClick={() => set(qty + 1)}>
+      <button aria-label="Tăng số lượng" disabled={disabled || qty >= max} onClick={() => set(qty + 1)}>
         <Plus size={16} />
       </button>
     </div>

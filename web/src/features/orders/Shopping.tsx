@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState } from 'react'
 import {
+  ArrowLeft,
   ArrowRight,
+  ShoppingBag,
   Trash2,
   CreditCard,
   Clock3,
@@ -20,6 +22,7 @@ import { resolveDefaultAddress } from '../account/addressModel'
 import { BikeImage } from '../catalog/ShopPanels'
 import {
   type BagItem,
+  itemCount,
   formatPrice,
   setQuantity,
   skuInfo,
@@ -59,24 +62,28 @@ function Summary({
   const total = subtotal(items)
   return (
     <aside className="panel summary">
-      <h3>Tóm tắt đơn hàng</h3>
+      <h2>Tóm tắt đơn hàng</h2>
       <div className="row">
-        Tiền hàng<strong>{formatPrice(total)}</strong>
+        Tiền hàng ({itemCount(items)})<strong>{formatPrice(total)}</strong>
       </div>
       <div className="row">
         Vận chuyển<span>{checkout ? formatPrice(shipping) : 'Tính khi đặt hàng'}</span>
       </div>
       <hr />
-      <div className="row">
-        <strong>Tổng cộng</strong>
-        <h2 className="price">{formatPrice(total + (checkout ? shipping : 0))}</h2>
+      <div className="row summary-total" aria-live="polite" aria-atomic="true">
+        <strong>{checkout ? 'Tổng cộng' : 'Tạm tính'}</strong>
+        <strong className="price">{formatPrice(total + (checkout ? shipping : 0))}</strong>
       </div>
       <button className="primary" disabled={!items.length || blocked} onClick={next}>
-        <ArrowRight size={18} />
-        {checkout ? 'Đặt hàng & mở Stripe' : 'Đặt ' + items.reduce((n, l) => n + l.quantity, 0) + ' sản phẩm'}
+        {checkout ? 'Đặt hàng & mở Stripe' : 'Tiếp tục thanh toán'}
+        <ArrowRight size={19} />
       </button>
       <small>
-        {checkout ? 'Mô phỏng thanh toán, không trừ tiền thật.' : 'Tổng chỉ tính các dòng đã chọn.'}
+        {checkout
+          ? 'Mô phỏng thanh toán, không trừ tiền thật.'
+          : items.length
+            ? 'Chỉ tính những sản phẩm bạn đã chọn.'
+            : 'Chọn ít nhất một sản phẩm để tiếp tục.'}
       </small>
     </aside>
   )
@@ -88,27 +95,41 @@ export function Cart() {
   const navigate = useNavigate(),
     checked = bag.filter((l) => l.checked)
   return (
-    <main className="container page">
+    <main className="container page shopping-page">
       <Crumb>Giỏ hàng</Crumb>
-      <h1 className="display">Giỏ hàng ({bag.length})</h1>
-      {!bag.length ? (
-        <Empty>
-          Giỏ hàng đang trống.
-          <Link className="primary" to="/xe-dap">
-            Khám phá xe
+      <div className="bag-heading">
+        <h1 className="display">
+          Giỏ hàng <span>({itemCount(bag)})</span>
+        </h1>
+        {bag.length > 0 && (
+          <Link className="text-link" to="/xe-dap">
+            <ArrowLeft size={17} /> Tiếp tục mua sắm
           </Link>
-        </Empty>
+        )}
+      </div>
+      {!bag.length ? (
+        <section className="empty-cart">
+          <ShoppingBag size={34} />
+          <h2>Giỏ hàng đang trống</h2>
+          <p>Khám phá các dòng xe và phụ kiện cho chuyến đi tiếp theo.</p>
+          <Link className="cta" to="/xe-dap">
+            Khám phá xe <ArrowRight size={18} />
+          </Link>
+        </section>
       ) : (
         <div className="shopping-grid">
-          <section className="panel">
+          <section className="cart-items" aria-label="Sản phẩm trong giỏ">
             <div className="row">
               <label className="actions">
                 <input
                   type="checkbox"
+                  ref={(input) => {
+                    if (input) input.indeterminate = checked.length > 0 && checked.length < bag.length
+                  }}
                   checked={checked.length === bag.length}
                   onChange={(e) => setBag(bag.map((l) => ({ ...l, checked: e.target.checked })))}
                 />
-                Chọn tất cả ({bag.length})
+                Chọn tất cả
               </label>
               <button className="danger" onClick={() => ask('all')}>
                 Xóa tất cả
@@ -126,7 +147,9 @@ export function Cart() {
                       setBag(bag.map((row) => (row === l ? { ...row, checked: !l.checked } : row)))
                     }
                   />
-                  <BikeImage bike={v.bike} />
+                  <Link className="bag-photo" to={'/san-pham/' + v.bike.id} tabIndex={-1}>
+                    <BikeImage bike={v.bike} />
+                  </Link>
                   <div className="stack">
                     <Link to={'/san-pham/' + v.bike.id}>
                       <h3>{v.bike.name}</h3>
@@ -155,9 +178,6 @@ export function Cart() {
           <Summary items={checked} next={() => navigate('/thanh-toan')} />
         </div>
       )}
-      <Link className="back-link" to="/xe-dap">
-        ←　Tiếp tục mua sắm
-      </Link>
       {remove && (
         <Modal
           title={remove === 'all' ? 'Xóa toàn bộ giỏ hàng?' : 'Xóa ' + skuInfo(remove).bike.name + '?'}
@@ -259,7 +279,7 @@ export function Checkout() {
     nav('/ket-qua?tt=cho&don=' + order.id, { replace: true })
   }
   return (
-    <main className="container page">
+    <main className="container page shopping-page">
       <Crumb>Xác nhận đơn hàng</Crumb>
       <h1 className="display">Xác nhận đơn hàng</h1>
       {!items.length ? (

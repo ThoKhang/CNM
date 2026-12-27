@@ -11,8 +11,8 @@
   --navy: #102b50;
   --accent: #1754dc;
   --ice: #edf5ff;
-  --line: #d3e1f3;
-  --muted: #506985;
+  --line: #dbe1e9;
+  --muted: #546477;
   --danger: #b4263d;
   background: #fff;
   -webkit-font-smoothing: antialiased;
@@ -115,7 +115,6 @@ h4 {
   text-transform: uppercase;
   letter-spacing: 1.25px;
 }
-.display,
 .logo {
   font:
     italic 800 44px/1.18 'Barlow Condensed',
@@ -124,8 +123,12 @@ h4 {
   letter-spacing: -0.35px;
   text-transform: uppercase;
 }
+.display {
+  font: 600 clamp(34px, 3.5vw, 56px)/1.13 'Be Vietnam Pro', sans-serif;
+  letter-spacing: -.055em;
+}
 .logo {
-  font-size: 31px;
+  font-size: 32px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -136,7 +139,7 @@ h4 {
   width: 35px;
 }
 .container {
-  width: min(88.34%, 1272px);
+  width: min(89%, 1440px);
   margin-inline: auto;
 }
 .page {

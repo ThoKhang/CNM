@@ -1,65 +1,29 @@
 import { useState } from 'react'
-import { ArrowRight, SlidersHorizontal } from 'lucide-react'
-import { Link, Navigate, useSearchParams } from 'react-router'
-import alpine from '../../assets/alpine.webp'
+import { SlidersHorizontal, X } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
-import { Categories, ProductCard } from './ShopPanels'
+import { ProductCard } from './ShopPanels'
 import { bikes, categories, filterBikes, formatPrice, variants } from './sample'
 import './catalog.css'
 
-export function Storefront() {
-  const [params] = useSearchParams()
-  if (params.has('danh_muc')) return <Navigate replace to={'/xe-dap?' + params} />
-  return (
-    <main className="home">
-      <section className="hero">
-        <div className="hero-art">
-          <img src="/images/rider.jpg" alt="Tay đua xe địa hình trên đường núi" />
-        </div>
-        <div className="container">
-          <h1 className="display">
-            Bứt phá
-            <br />
-            <em>Giới hạn</em>
-          </h1>
-          <Link to="/xe-dap" className="primary">
-            Khám phá xe <ArrowRight size={21} />
-          </Link>
-        </div>
-      </section>
-      <div className="container">
-        <section className="by-type">
-          <h2 className="display">Chọn dòng xe</h2>
-          <Categories />
-        </section>
-        <section className="featured">
-          <div className="row">
-            <h2 className="display">Xe nổi bật</h2>
-            <Link className="link" to="/xe-dap">
-              Xem tất cả xe <ArrowRight size={17} />
-            </Link>
-          </div>
-          <div className="products">
-            {[bikes[0], bikes[3], bikes[2], bikes[1]].map((b) => (
-              <ProductCard key={b.id} bike={b} />
-            ))}
-          </div>
-        </section>
-        <section className="guide">
-          <img src={alpine} alt="Xe đạp đua trên cung đường núi" />
-          <h2 className="display">
-            Bạn thường đạp xe
-            <br />
-            <em>ở đâu?</em>
-          </h2>
-          <Link to="/tu-van" className="primary">
-            Tư vấn chọn xe <ArrowRight size={20} />
-          </Link>
-        </section>
-      </div>
-    </main>
-  )
+export { Storefront } from './Home'
+
+function filterText(key: string, value: string) {
+  switch (key) {
+    case 'danh_muc':
+      return categories.find((c) => c.slug === value)?.name ?? value
+    case 'gia':
+      return 'Đến ' + formatPrice(Number(value))
+    case 'khung':
+      return 'Khung ' + value
+    case 'banh':
+      return 'Bánh ' + value
+    case 'con_hang':
+      return 'Còn hàng'
+    default:
+      return value
+  }
 }
 
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
@@ -77,7 +41,15 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const filters = new URLSearchParams(params)
   if (accessories) filters.set('danh_muc', 'phu-kien')
   const rows = filterBikes(filters)
-  const selected = categories.find((c) => c.slug === filters.get('danh_muc'))
+  const selected =
+    filters.getAll('danh_muc').length === 1
+      ? categories.find((c) => c.slug === filters.get('danh_muc'))
+      : undefined
+  const activeFilters = Array.from(params).filter(
+    ([key]) =>
+      ['danh_muc', 'hang', 'mau', 'khung', 'banh', 'gia', 'con_hang'].includes(key) &&
+      !(accessories && key === 'danh_muc'),
+  )
   const chips = (title: string, key: string, options: string[]) => (
     <fieldset>
       <legend>{title}</legend>
@@ -193,11 +165,12 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     </>
   )
   return (
-    <main className="container page">
-      <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
-      <h1 className="display">
-        {filters.getAll('danh_muc').length === 1 ? selected?.name : 'Xe đạp & phụ kiện'}
-      </h1>
+    <main className="container page catalog-page">
+      <div className="catalog-banner" key={selected?.slug ?? 'all'}>
+        <img alt="" className={selected?.slug} src={'/images/' + (selected?.cover ?? 'rider.jpg')} />
+        <Crumb>{accessories ? 'Phụ kiện' : 'Xe đạp'}</Crumb>
+        <h1 className="display">{selected?.name ?? 'Xe đạp & phụ kiện'}</h1>
+      </div>
       <div className="find-row">
         <SearchBox
           placeholder="Tên xe hoặc mã sản phẩm"
@@ -207,7 +180,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
         <strong aria-live="polite">{rows.length} sản phẩm</strong>
         <button className="secondary mobile" onClick={() => setShow(true)}>
           <SlidersHorizontal size={18} />
-          Lọc
+          Lọc{activeFilters.length > 0 ? ' (' + activeFilters.length + ')' : ''}
         </button>
         <select
           aria-label="Sắp xếp"
@@ -222,19 +195,33 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
       <div className="catalog-grid">
         <aside className="filters">{groups}</aside>
         <section id="results">
+          {activeFilters.length > 0 && (
+            <div className="active-filters" aria-label="Bộ lọc đang dùng" role="group">
+              {activeFilters.map(([key, value]) => (
+                <button
+                  key={key + '-' + value}
+                  aria-label={'Bỏ lọc ' + filterText(key, value)}
+                  onClick={() => change(key, value, true)}
+                >
+                  {filterText(key, value)} <X size={15} />
+                </button>
+              ))}
+            </div>
+          )}
           {rows.length ? (
             <div className="products">
               {rows.map((r) => (
                 <ProductCard
                   key={r.bike.id}
                   {...r}
+                  single={rows.length === 1}
                   filtered={params.has('khung') || r.variant !== r.bike.variants[0]}
                 />
               ))}
             </div>
           ) : (
             <Empty>
-              <h2>Chưa tìm thấy xe phù hợp</h2>Hãy tăng mức giá hoặc bỏ bớt điều kiện lọc.
+              <h2>Chưa có sản phẩm phù hợp</h2>Thử đổi từ khóa hoặc bỏ bớt điều kiện lọc.
               <button className="primary" onClick={() => setParams({})}>
                 Xóa bộ lọc
               </button>

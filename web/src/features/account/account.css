@@ -74,6 +74,98 @@
   right: 6px;
   color: var(--muted);
 }
+.change-password h3,
+.social-connections h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.change-password h3 svg,
+.social-connections h3 svg {
+  color: var(--accent);
+}
+.social-provider {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.social-provider > .row,
+.social-confirm .actions {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.social-identity,
+.social-identity .muted,
+.social-warning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.social-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: white;
+  border: 1px solid var(--line);
+}
+.social-identity .muted {
+  margin-top: 4px;
+  gap: 5px;
+  font-size: 13px;
+}
+.social-identity .muted svg {
+  color: var(--accent);
+}
+.social-warning,
+.social-confirm {
+  padding: 16px;
+  margin-top: 14px;
+  background: var(--wash);
+  border-radius: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.social-warning {
+  align-items: flex-start;
+  border: 1px solid color-mix(in srgb, #d99b20 48%, transparent);
+  background: color-mix(in srgb, #d99b20 10%, transparent);
+}
+.social-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.social-confirm .actions {
+  margin-top: 14px;
+}
+.social-connections .form-error {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .social-provider button {
+    width: 100%;
+  }
+  .social-confirm .field input {
+    font-size: 16px;
+  }
+}
+.change-password .field input {
+  border-radius: 9px;
+  font-size: 16px;
+  padding-right: 50px;
+}
+.change-password .field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.change-password .end {
+  margin-top: auto;
+}
+@media (max-width: 540px) {
+  .change-password .end {
+    width: 100%;
+  }
+}
 .end,
 .forgot {
   align-self: flex-end;
@@ -106,7 +198,7 @@
   display: grid;
   gap: 8px;
 }
-.account-grid nav a {
+.account-grid nav :is(a, button) {
   display: flex;
   align-items: center;
   gap: 15px;
@@ -153,7 +245,7 @@
     overflow: auto;
     gap: 3px;
   }
-  .account-grid nav a {
+  .account-grid nav :is(a, button) {
     flex-shrink: 0;
     gap: 8px;
     padding: 10px 12px;

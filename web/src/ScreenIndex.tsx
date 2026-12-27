@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { useAuth } from './features/auth/useAuth'
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { Logo, SearchBox, Empty } from './components/UI'
 import { normalize } from './features/catalog/sample'
+import { isDemoCart } from './features/cart/api'
 
 type Screen = [code: string, title: string, url: string]
 const sections: { name: string; screens: Screen[] }[] = [
@@ -13,16 +15,18 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K05', 'Danh sách & lọc xe', '/xe-dap'],
       ['K06', 'Chi tiết · Chọn cấu hình', '/san-pham/di-hoc-01'],
       ['K01b', 'Tạo tài khoản', '/dang-ky'],
+      ['3D', 'Trải nghiệm xe 3D', '/xe-3d'],
+      ['V07', 'Về VELO7', '/gioi-thieu'],
       ['K01', 'Đăng nhập', '/dang-nhap'],
-      ['K01c', 'Xác thực email', '/xac-thuc'],
-      ['K01d', 'Quên mật khẩu', '/quen-mat-khau'],
-      ['K01e', 'Đặt lại mật khẩu', '/dat-lai-mat-khau'],
+      ['K01c', 'Xác minh email', '/xac-minh-email'],
+      ['K01-08', 'Quên mật khẩu', '/quen-mat-khau'],
+      ['K01-09', 'Đặt lại mật khẩu', '/dat-lai-mat-khau'],
       ['K01f', 'Đổi mật khẩu', '/doi-mat-khau'],
       ['K02', 'Hồ sơ cá nhân', '/tai-khoan'],
       ['K03', 'Địa chỉ giao hàng', '/tai-khoan/dia-chi'],
       ['K03b', 'Thêm địa chỉ', '/tai-khoan/dia-chi?them=1'],
       ['K07', 'Giỏ hàng', '/gio-hang'],
-      ['K08', 'Xác nhận đơn hàng', '/thanh-toan'],
+      ['K08', isDemoCart ? 'Xác nhận đơn hàng' : 'Kiểm tra đơn hàng', '/thanh-toan'],
       ['K09', 'Thanh toán thành công', '/ket-qua'],
       ['K10', 'Đơn hàng của tôi', '/don-hang'],
       ['K10b', 'Chi tiết đơn hàng', '/don-hang/XD-20261226-0001'],
@@ -88,7 +92,7 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K06p1', 'Ridge X3 Trail', '/san-pham/ridge-x3'],
       ['K06p2', 'City S1 Classic', '/san-pham/city-s1'],
       ['K06p3', 'Terra G2 Gravel', '/san-pham/terra-g2'],
-      ['K07b', 'Giỏ hàng · Giá thay đổi', '/gio-hang?doi-gia=1'],
+      ...(isDemoCart ? ([['K07b', 'Giỏ hàng · Giá thay đổi', '/gio-hang?doi-gia=1']] satisfies Screen[]) : []),
       ['K09b', 'Đang kiểm tra thanh toán', '/ket-qua?tt=cho'],
       ['K09c', 'Thanh toán thất bại', '/ket-qua?tt=loi'],
       ['K09d', 'Phiên thanh toán đã hết hạn', '/ket-qua?tt=het'],
@@ -110,6 +114,7 @@ const sections: { name: string; screens: Screen[] }[] = [
   },
 ]
 export function ScreenIndex() {
+  const { isAdmin } = useAuth()
   const [q, search] = useState('')
   const found = sections
     .map((section) => ({
@@ -124,9 +129,9 @@ export function ScreenIndex() {
       <div className="container page stack">
         <nav className="row">
           <Logo />
-          <Link className="link" to="/admin">
+          {isAdmin && <Link className="link" to="/admin">
             Quản trị <ArrowUpRight size={17} />
-          </Link>
+          </Link>}
         </nav>
         <div className="row">
           <h1 className="display">Thư viện giao diện</h1>
