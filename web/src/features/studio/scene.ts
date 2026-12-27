@@ -93,20 +93,48 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
   function render() {
     renderer.render(scene, camera)
   }
-  const switchAngle = 0.36
-  let transition: { start: number; angle: number } | undefined
+  const initialYaw = Math.atan(0.39)
+  const initialPitch = Math.atan(0.14 / Math.hypot(0.39, 1))
+  let transition: { start: number; apply: (progress: number) => void } | undefined
   function stopTransition() {
     transition = undefined
   }
   function reset() {
     stopTransition()
     controls.target.copy(center)
-    camera.position.set(0.39, 0.14, 1).setLength(distance).add(center)
+    camera.position.setFromSphericalCoords(distance, Math.PI / 2 - initialPitch, initialYaw).add(center)
     const rotating = controls.autoRotate
     controls.autoRotate = false
     controls.update()
     controls.autoRotate = rotating
     render()
+  }
+  // Orbit along the shorter arc and restore the full frame even after panning or zooming.
+  function setView(yaw: number, pitch: number) {
+    controls.autoRotate = false
+    const fromYaw = controls.getAzimuthalAngle()
+    const delta = Math.atan2(Math.sin(yaw - fromYaw), Math.cos(yaw - fromYaw))
+    const fromPolar = controls.getPolarAngle()
+    const fromTarget = controls.target.clone()
+    const ratio = camera.position.distanceTo(fromTarget) / distance
+    function apply(progress: number) {
+      controls.target.lerpVectors(fromTarget, center, progress)
+      camera.position
+        .setFromSphericalCoords(
+          distance * (ratio + (1 - ratio) * progress),
+          fromPolar + (Math.PI / 2 - pitch - fromPolar) * progress,
+          fromYaw + delta * progress,
+        )
+        .add(controls.target)
+      controls.update()
+    }
+    stopTransition()
+    if (!visible || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply(1)
+      return
+    }
+    transition = { start: performance.now(), apply }
+    animate()
   }
   function fit() {
     const w = canvas.clientWidth,
@@ -142,9 +170,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
     last = time
     if (transition) {
       const progress = Math.min(1, Math.max(0, (time - transition.start) / 620))
-      const remaining = switchAngle * (1 - progress) ** 3
-      controls.rotateLeft(transition.angle - remaining)
-      transition.angle = remaining
+      transition.apply(1 - (1 - progress) ** 3)
       if (progress === 1) stopTransition()
     } else if (controls.autoRotate) {
       controls.update(dt)
@@ -184,9 +210,8 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
         !controls.autoRotate &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches
       ) {
-        transition = { start: performance.now(), angle: switchAngle }
-        controls.rotateLeft(-transition.angle)
-        animate()
+        controls.rotateLeft(-0.36)
+        setView(initialYaw, initialPitch)
       }
     },
     spin(on: boolean) {
@@ -205,6 +230,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
       controls.rotateUp(dy)
     },
     reset,
+    setView,
     dispose() {
       document.removeEventListener('visibilitychange', animate)
       canvas.removeEventListener('wheel', passiveWheel, true)

@@ -128,16 +128,24 @@ h3 {
   width: 21px;
   stroke-width: 1.75;
 }
-.shop-header .icon-button b {
-  font-size: 10px;
-  line-height: 17px;
-  min-width: 17px;
-  color: #fff;
-  background: #1754dc;
+.shop-header .bag-count {
   position: absolute;
-  right: 0;
-  top: 0;
-  border-radius: 50%;
+  top: -1px;
+  left: calc(50% + 11px);
+  translate: -50% 0;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: #1754dc;
+  color: white;
+  border-radius: 20px;
+  pointer-events: none;
 }
 .shop-header .theme-toggle {
   width: 40px;
@@ -261,7 +269,7 @@ h3 {
   position: absolute;
   top: calc(100% + 8px);
   left: -22px;
-  min-width: 210px;
+  min-width: 285px;
   padding: 10px;
   box-shadow: 0 10px 36px #04163226;
   border-radius: 3px;
@@ -286,19 +294,78 @@ h3 {
   translate: 0;
   opacity: 1;
 }
-.nav-collection a {
-  padding: 12px;
+.shop-header .nav-collection a {
+  padding: 9px;
   display: flex;
+  gap: 14px;
   align-items: center;
-  justify-content: space-between;
-  border-radius: 6px;
+  border-radius: 3px;
+}
+.nav-collection img {
+  width: 68px;
+  aspect-ratio: 1.46;
+  object-fit: cover;
+  object-position: center top;
+}
+.nav-collection svg {
+  margin-left: auto;
 }
 .nav-collection a:hover {
   background: var(--wash);
 }
-.menu-list .nav-collection,
-.menu-list .nav-bikes svg {
+.shop-header dialog {
+  border-radius: 4px;
+}
+.shop-header dialog .list-item {
+  padding: 10px 0;
+}
+.shop-header dialog .list-item:hover {
+  background-color: var(--wash);
+}
+.shop-header dialog .list-item img {
+  background: white;
+  height: 62px;
+  object-fit: contain;
+  width: 82px;
+}
+.shop-header .menu-list {
+  gap: 4px;
+}
+.menu-list > a,
+.menu-list .nav-bikes > a,
+.menu-list .logout-link {
+  min-height: 43px;
+  font-weight: 500;
+}
+.menu-list .nav-bikes svg,
+.menu-list .nav-collection::before {
   display: none;
+}
+.menu-list .nav-collection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  position: static;
+  min-width: 0;
+  visibility: visible;
+  opacity: 1;
+  translate: none;
+  padding: 0;
+  margin: 6px 0 14px;
+  background: transparent;
+  box-shadow: none;
+}
+.menu-list .nav-collection a {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  justify-content: stretch;
+  padding: 0 0 6px;
+}
+.menu-list .nav-collection img {
+  width: 100%;
+  aspect-ratio: 2;
 }
 .menu-list a {
   display: flex;
@@ -618,34 +685,75 @@ h3 {
   color: white;
 }
 .auth form .display {
-  font-size: clamp(33px, 3vw, 46px);
-}
-.auth-nav a {
+  font-size: clamp(34px, 3.25vw, 50px);
   font-weight: 500;
+}
+.auth .auth-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+.auth section h2 {
+  font-weight: 500;
+  line-height: 1.12;
+  margin-top: 22px;
+}
+.auth section h4 {
+  color: white;
+}
+.auth form :is(.primary, .secondary),
+.auth form .field input {
+  border-radius: 4px;
+}
+.auth form .primary {
+  min-height: 54px;
+}
+.auth .login-form .primary svg {
+  transition: translate 0.28s var(--out);
+}
+.auth .login-form .primary:hover svg {
+  translate: 4px;
+}
+@media (min-width: 701px) {
+  .auth > section {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    padding-block: clamp(34px, 6vh, 84px) clamp(50px, 8vh, 116px);
+  }
+}
+@media (max-width: 700px) {
+  .auth section h2 {
+    margin-top: 0;
+  }
 }
 .account-grid aside.panel {
   background: var(--wash);
   border: none;
+}
+.account-grid :is(.panel, .empty, .primary, .secondary),
+.account-grid aside nav :is(a, button) {
+  border-radius: 4px;
+}
+.account-grid > section > .row:first-child {
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.account-grid h1.display {
+  font-weight: 500;
+  font-size: clamp(30px, 3.2vw, 52px);
 }
 .account-grid aside nav a.active,
 .chat-grid .threads button.active {
   background: var(--surface);
   color: var(--accent);
   box-shadow: 0 3px 16px #0416320b;
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .account-grid nav a:not(.active):hover {
   color: var(--accent);
-}
-.shopping-grid .summary {
-  background: var(--wash);
-  border-color: transparent;
-}
-.shopping-grid .bag-line img {
-  border-radius: 9px;
-}
-.shop-header + .chat-grid {
-  margin-block: 38px;
 }
 .chat-grid aside.panel {
   background: var(--wash);
@@ -654,13 +762,13 @@ h3 {
 .chat-grid .bubble.customer {
   border-radius: 22px 22px 4px 22px;
 }
-.chat-grid .chat-room {
+.chat-grid:not(.container) .chat-room {
   border-radius: 18px;
 }
-.chat-grid .compose input {
+.chat-grid:not(.container) .compose input {
   border-radius: 30px;
 }
-.chat-grid .compose .primary {
+.chat-grid:not(.container) .compose .primary {
   border-radius: 50%;
 }
 .mail-space .letter {

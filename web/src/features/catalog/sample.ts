@@ -172,6 +172,7 @@ export function setQuantity(bag: BagItem[], sku: string, qty: number): BagItem[]
   if (bag.some((l) => l.sku === sku)) return bag.map((l) => (l.sku === sku ? { ...l, quantity } : l))
   return [...bag, { sku, quantity, checked: true }]
 }
+export const itemCount = (items: BagItem[]) => items.reduce((sum, item) => sum + item.quantity, 0)
 export const subtotal = (items: BagItem[]) =>
   items.reduce((total, l) => total + skuInfo(l.sku).price * l.quantity, 0)
 export const shipping = 30000

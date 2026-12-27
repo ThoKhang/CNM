@@ -25,7 +25,9 @@ export function Studio({ selected }: { selected?: Bike }) {
     <section className="studio">
       <div className="container">
         <div className="studio-caption" data-reveal>
-          <div className="kicker">Trải nghiệm 3D</div>
+          <div className="kicker">
+            Trải nghiệm 3D <span>/</span> {current.category.name}
+          </div>
           <Heading key={current.id} aria-live="polite">
             {current.name}
           </Heading>
@@ -41,7 +43,10 @@ export function Studio({ selected }: { selected?: Bike }) {
             </div>
             <div>
               <dt>Màu sắc</dt>
-              <dd>{current.color}</dd>
+              <dd>
+                <i className="color-dot" style={{ background: current.swatch }} />
+                {current.color}
+              </dd>
             </div>
           </dl>
           <Link className="primary" to={'/san-pham/' + current.id}>
@@ -49,7 +54,7 @@ export function Studio({ selected }: { selected?: Bike }) {
           </Link>
         </div>
         <div className="studio-model" data-reveal>
-          <Viewer bike={current} />
+          <Viewer bike={current} presets />
           <p>
             <Orbit size={17} /> Kéo để xoay 360°
             <span className="mouse-guide">· Lăn chuột để thu phóng · Kéo chuột phải để di chuyển</span>
