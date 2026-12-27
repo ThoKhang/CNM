@@ -12,7 +12,7 @@ type AuthValue = {
   refreshMe: (broadcast?: boolean) => Promise<void>
   setAuthenticatedUser: (user: AuthUser) => void
   logout: () => Promise<void>
-  clearSessionLocally: (reason: SessionEnd) => void
+  clearSessionLocally: (reason: SessionEnd, broadcast?: boolean) => void
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)

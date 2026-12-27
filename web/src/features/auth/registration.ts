@@ -1,4 +1,5 @@
 import type { RegisterPayload } from './types'
+import { emailError, normalizeEmail, passwordErrors } from './credentials.ts'
 
 export type RegistrationErrors = Partial<Record<keyof RegisterPayload, string[]>>
 
@@ -7,7 +8,7 @@ export function normalizeRegistration(input: RegisterPayload): RegisterPayload {
   return {
     ho_ten: input.ho_ten.trim(),
     ten_dang_nhap: input.ten_dang_nhap.trim().toLowerCase(),
-    email: input.email.trim().toLowerCase(),
+    email: normalizeEmail(input.email),
     ...(phone && { so_dien_thoai: phone }),
     mat_khau: input.mat_khau,
     mat_khau_confirmation: input.mat_khau_confirmation,
@@ -28,15 +29,12 @@ export function validateRegistration(data: RegisterPayload) {
   }
   const username = usernameError(data.ten_dang_nhap)
   if (username) errors.ten_dang_nhap = [username]
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.email = ['Vui lòng nhập email hợp lệ.']
+  const email = emailError(data.email)
+  if (email) errors.email = [email]
   if (data.so_dien_thoai && !/^\+?[0-9]{9,15}$/.test(data.so_dien_thoai)) {
     errors.so_dien_thoai = ['Nhập 9–15 chữ số, có thể bắt đầu bằng dấu +.']
   }
-  if (Array.from(data.mat_khau).length < 8) errors.mat_khau = ['Mật khẩu phải có ít nhất 8 ký tự.']
-  if (!data.mat_khau_confirmation || data.mat_khau !== data.mat_khau_confirmation) {
-    errors.mat_khau_confirmation = ['Xác nhận mật khẩu không khớp.']
-  }
-  return errors
+  return { ...errors, ...passwordErrors(data.mat_khau, data.mat_khau_confirmation) }
 }
 
 export function verificationPath(email: string) {

@@ -162,7 +162,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshMe,
       setAuthenticatedUser: user => authenticate(user, true),
       logout,
-      clearSessionLocally: clear,
+      // Trang gọi tự quyết định điều hướng sau khi xóa phiên cục bộ.
+      clearSessionLocally: (reason, broadcast = true) => clear(reason, broadcast, false),
     }}>
       {failure && (
         <div role="alert">

@@ -48,14 +48,28 @@
     align-items: start;
   }
 }
-.auth .verification {
+.auth .verification,
+.auth .recovery {
   margin: auto;
   width: 100%;
   overflow-wrap: anywhere;
 }
-.verification .login-title svg {
+.verification .login-title svg,
+.recovery .login-title svg {
   color: var(--accent);
   margin-bottom: 12px;
+}
+.recovery .form-error .link {
+  display: block;
+  margin-top: 10px;
+}
+.recovery > .login-signup {
+  justify-content: center;
+}
+.recovery .primary {
+  padding-inline: 12px;
+  white-space: normal;
+  text-align: center;
 }
 .auth .verification form {
   margin: 0;

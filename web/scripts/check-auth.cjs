@@ -483,6 +483,138 @@ async function checkRegistration(browser, origin) {
   }
 }
 
+async function checkRecovery(browser, origin) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 } })
+  context.setDefaultTimeout(8000)
+  const page = await context.newPage()
+  const errors = []
+  context.on('weberror', event => errors.push(event.error().message))
+  const email = 'an+velo@example.com'
+  let signedIn = false
+  const calls = []
+  const payloads = []
+  const forgotResponses = [
+    { status: 422, json: { errors: { email: ['Email cần kiểm tra.'] } } },
+    { status: 503, json: { request_id: 'forgot-503' } },
+    { status: 429 },
+    { status: 200, json: { message: 'Backend message' } },
+  ]
+  const resetResponses = [
+    { status: 422, json: { code: 'TOKEN_DA_HET_HAN' } },
+    { status: 422, json: { errors: { mat_khau: ['Mật khẩu không phù hợp.'] } } },
+    { status: 500, json: { request_id: 'reset-500' } },
+    { status: 429 },
+    { status: 200 },
+    { status: 200 },
+  ]
+  await context.route('**/sanctum/csrf-cookie', route => {
+    calls.push('csrf')
+    return route.fulfill({ status: 204 })
+  })
+  await context.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/me') {
+      return signedIn
+        ? route.fulfill({ json: { data: { ma_nguoi_dung: '42', vai_tro: 'user', email, trang_thai_hoat_dong: true } } })
+        : route.fulfill({ status: 401, json: {} })
+    }
+    const forgot = path === '/api/v1/auth/forgot-password'
+    if (!forgot && path !== '/api/v1/auth/reset-password') return route.abort()
+    calls.push(route.request().method())
+    payloads.push(route.request().postDataJSON())
+    const response = (forgot ? forgotResponses : resetResponses).shift()
+    if (!forgot && response.status === 200) signedIn = false
+    return route.fulfill({
+      headers: { 'Retry-After': '2', 'Access-Control-Expose-Headers': 'Retry-After' }, json: {}, ...response,
+    })
+  })
+  const submit = page.locator('form button[type="submit"]')
+  const token = page.locator('#token')
+  const password = page.locator('#mat_khau')
+  const confirmation = page.locator('#mat_khau_confirmation')
+  try {
+    await page.goto(origin + '/dang-nhap')
+    await page.getByText('Quên mật khẩu?').click()
+    await page.locator('#email').fill('abc')
+    await submit.click()
+    await page.getByText('Vui lòng nhập email hợp lệ.').waitFor()
+    assert.deepEqual(calls, [])
+    await page.locator('#email').fill(' An+Velo@Example.com ')
+    await submit.click()
+    await page.getByText('Email cần kiểm tra.').waitFor()
+    await submit.click()
+    await page.getByText(/forgot-503/).waitFor()
+    await submit.click()
+    await page.getByText(/Gửi lại sau [12] giây/).waitFor()
+    assert.ok(await submit.isDisabled())
+    await submit.click()
+    await page.getByText(/Nếu địa chỉ email tồn tại trong hệ thống/).waitFor()
+    assert.equal(await page.getByText('Backend message').count(), 0)
+    assert.ok(await submit.isDisabled())
+    assert.deepEqual(payloads, Array(4).fill({ email }))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.getByText('Nhập mã đặt lại mật khẩu').click()
+    assert.equal(await token.inputValue(), '')
+    await token.fill(' manual ')
+    await password.fill(' abcdef ')
+    await confirmation.fill('abcdef')
+    await submit.click()
+    await page.locator('#mat_khau_confirmation-error').waitFor()
+    await confirmation.fill(' abcdef ')
+    await submit.click()
+    await page.getByText(/đã được sử dụng hoặc đã hết hạn/).waitFor()
+    await page.getByRole('link', { name: 'Yêu cầu liên kết mới' }).waitFor()
+    await submit.click()
+    await page.locator('#mat_khau-error').waitFor()
+    await submit.click()
+    await page.getByText(/reset-500/).waitFor()
+    await submit.click()
+    await page.getByText(/Thử lại sau [12] giây/).waitFor()
+    assert.ok(await submit.isDisabled())
+    await submit.click()
+    await page.getByText('Đăng nhập ngay').waitFor()
+    assert.deepEqual(payloads.at(-1), { token: 'manual', mat_khau: ' abcdef ', mat_khau_confirmation: ' abcdef ' })
+    await page.goto(origin + '/dat-lai-mat-khau#token=FromLaravel')
+    assert.equal(await token.inputValue(), 'FromLaravel')
+    await page.waitForURL(origin + '/dat-lai-mat-khau')
+    await password.fill('old draft')
+    await page.goto(origin + '/dat-lai-mat-khau#token=SecondCode')
+    await page.waitForURL(origin + '/dat-lai-mat-khau')
+    assert.equal(await token.inputValue(), 'SecondCode')
+    assert.equal(await password.inputValue(), '')
+    signedIn = true
+    const profile = await context.newPage()
+    await profile.goto(origin + '/tai-khoan')
+    await profile.getByRole('heading', { name: 'Hồ sơ cá nhân' }).waitFor()
+    await page.goto(origin + '/dat-lai-mat-khau?token=Code%2B1&email=' + encodeURIComponent(email))
+    await page.waitForURL(origin + '/dat-lai-mat-khau')
+    assert.equal(await token.inputValue(), 'Code+1')
+    assert.equal(await page.locator('#email').inputValue(), email)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await token.fill('edited-token')
+    await password.fill('new password')
+    await confirmation.fill('new password')
+    await page.getByRole('button', { name: 'Hiện mật khẩu mới' }).click()
+    assert.equal(await password.getAttribute('type'), 'text')
+    assert.equal(await confirmation.getAttribute('type'), 'password')
+    await submit.click()
+    await page.getByText('Đặt lại mật khẩu thành công').waitFor()
+    await profile.waitForURL(url => url.pathname === '/dang-nhap')
+    assert.deepEqual(payloads.at(-1), {
+      token: 'edited-token', email, mat_khau: 'new password', mat_khau_confirmation: 'new password',
+    })
+    const saved = await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage]))
+    assert.doesNotMatch(saved, /Code\+1|edited-token|new password|FromLaravel/)
+    await page.getByText('Đăng nhập ngay').click()
+    await page.waitForURL(origin + '/dang-nhap')
+    assert.deepEqual(calls, Array(10).fill(['csrf', 'POST']).flat())
+    assert.deepEqual(errors, [])
+    console.log('Forgot and reset password, cooldown and session revocation OK')
+  } finally {
+    await context.close()
+  }
+}
+
 async function run() {
   const { preview } = await import('vite')
   const server = await preview({ preview: { host: 'localhost', port: 0 } })
@@ -490,6 +622,7 @@ async function run() {
   try {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
+      await checkRecovery(browser, origin)
       await checkRegistration(browser, origin)
       await checkSocialAndPassword(browser, origin)
       await checkLogin(browser, origin)

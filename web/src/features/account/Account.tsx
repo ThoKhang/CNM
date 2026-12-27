@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import {
-  Eye,
-  EyeOff,
   UserRound,
   MapPin,
   Package,
@@ -13,7 +11,6 @@ import {
   Heart,
 } from 'lucide-react'
 import { Field, Crumb, Empty, Initials } from '../../components/UI'
-import { AuthLayout } from '../auth/AuthLayout'
 import { ChangePasswordCard } from '../auth/ChangePasswordCard'
 import { useDemo } from '../../demo'
 import { LogoutButton } from '../auth/LogoutButton'
@@ -23,93 +20,6 @@ import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
 
-const authPages: Record<string, [string, string, string[], string, string]> = {
-  '/quen-mat-khau': [
-    'Quên mật khẩu',
-    'Nhập email bạn đã dùng để đăng ký.',
-    ['Email'],
-    'Gửi liên kết đặt lại',
-    '/email/dat-lai',
-  ],
-  '/dat-lai-mat-khau': [
-    'Đặt lại mật khẩu',
-    'Chọn mật khẩu mới cho tài khoản của bạn.',
-    ['Mật khẩu mới', 'Nhập lại mật khẩu mới'],
-    'Lưu mật khẩu',
-    '/dang-nhap',
-  ],
-}
-export function Password({ name }: { name: string }) {
-  const [show, set] = useState(false)
-  return (
-    <Field title={name}>
-      <span className="password">
-        <input
-          required
-          type={show ? 'text' : 'password'}
-          defaultValue="velo7demo"
-          autoComplete="new-password"
-        />
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => set(!show)}
-          aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-        >
-          {show ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </span>
-    </Field>
-  )
-}
-export function Auth() {
-  const path = useLocation().pathname.replace(/\/$/, '')
-  const [title, desc, fields, cta, next] = authPages[path]
-  const nav = useNavigate()
-  const { notify } = useDemo()
-  function proceed() {
-    notify(
-      next.startsWith('/email')
-        ? 'Đang xem email mẫu. Không có thư nào được gửi.'
-        : 'Đang sử dụng tài khoản mẫu.',
-    )
-    nav(next)
-  }
-  return (
-    <AuthLayout>
-      <form
-        className="stack"
-        autoComplete="off"
-        onSubmit={(e) => {
-          e.preventDefault()
-          proceed()
-        }}
-      >
-        <h1 className="display">{title}</h1>
-        <p className="muted">{desc}</p>
-        {fields.map((n) =>
-          n.toLowerCase().includes('mật khẩu') ? (
-            <Password key={n} name={n} />
-          ) : (
-            <Field key={n} title={n}>
-              <input
-                required
-                autoComplete="off"
-                type={n === 'Email' ? 'email' : 'text'}
-                defaultValue="minh.an@example.com"
-              />
-            </Field>
-          ),
-        )}
-        <button className="primary">{cta}</button>
-        <Link to="/dang-nhap" className="link">
-          Quay lại đăng nhập
-        </Link>
-        <small>Bản thử giao diện · Dùng thông tin mẫu, không nhập mật khẩu thật.</small>
-      </form>
-    </AuthLayout>
-  )
-}
 const links = [
   ['Hồ sơ', '/tai-khoan', UserRound],
   ['Địa chỉ giao hàng', '/tai-khoan/dia-chi', MapPin],

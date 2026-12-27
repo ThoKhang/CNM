@@ -1,5 +1,7 @@
 import { http } from '../../lib/http'
-import type { AuthUser, RegisterPayload, ResendEmailPayload, VerifyEmailPayload } from './types'
+import type {
+  AuthUser, ForgotPasswordPayload, RegisterPayload, ResendEmailPayload, ResetPasswordPayload, VerifyEmailPayload,
+} from './types'
 
 // Mỗi POST dùng interceptor Sanctum để lấy cookie CSRF, kể cả lần thử lại sau 419.
 export async function registerAccount(payload: RegisterPayload, signal?: AbortSignal): Promise<void> {
@@ -13,6 +15,16 @@ export async function verifyEmailToken(payload: VerifyEmailPayload, signal?: Abo
 
 export async function resendVerificationEmail(payload: ResendEmailPayload, signal?: AbortSignal): Promise<void> {
   await http.post('/api/v1/auth/resend', payload, { signal, retryOnCsrfMismatch: true })
+}
+
+export async function forgotPassword(payload: ForgotPasswordPayload, signal?: AbortSignal): Promise<void> {
+  const response = await http.post('/api/v1/auth/forgot-password', payload, { signal, retryOnCsrfMismatch: true })
+  if (response.status !== 200) throw new Error('Chưa xác nhận được yêu cầu đặt lại mật khẩu.')
+}
+
+export async function resetPassword(payload: ResetPasswordPayload, signal?: AbortSignal): Promise<void> {
+  const response = await http.post('/api/v1/auth/reset-password', payload, { signal, retryOnCsrfMismatch: true })
+  if (response.status !== 200) throw new Error('Chưa xác nhận được kết quả đặt lại mật khẩu.')
 }
 
 export async function getMe(signal?: AbortSignal): Promise<AuthUser> {

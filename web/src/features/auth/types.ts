@@ -11,6 +11,13 @@ export type RegisterPayload = {
 
 export type VerifyEmailPayload = { token: string }
 export type ResendEmailPayload = { email: string }
+export type ForgotPasswordPayload = { email: string }
+export type ResetPasswordPayload = {
+  token: string
+  email?: string
+  mat_khau: string
+  mat_khau_confirmation: string
+}
 
 export type AuthUser = {
   ma_nguoi_dung: string

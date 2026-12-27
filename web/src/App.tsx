@@ -1,5 +1,7 @@
 import { useAuth } from './features/auth/useAuth'
 import { LoginPage } from './features/auth/LoginPage'
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { ChangePasswordCard } from './features/auth/ChangePasswordCard'
@@ -16,7 +18,7 @@ import { Product } from './features/catalog/Product'
 import { ShopLayout } from './features/catalog/ShopPanels'
 import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
-import { Account, Auth, Profile, Favorites, Addresses } from './features/account/Account'
+import { Account, Profile, Favorites, Addresses } from './features/account/Account'
 import { Cart, Checkout, Payment } from './features/orders/Shopping'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { Chat, History } from './features/support/Chat'
@@ -104,9 +106,8 @@ function SessionRoutes() {
           <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
           {/* Liên kết trong thư Laravel hiện dùng /xac-thuc#token=... */}
           <Route path="/xac-thuc" element={<VerifyEmailPage />} />
-          {['quen-mat-khau', 'dat-lai-mat-khau'].map((s) => (
-            <Route key={s} path={'/' + s} element={<Auth key={s} />} />
-          ))}
+          <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
+          <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
           <Route path="/email/:slug?" element={<Mail />} />
 
           {/* DQ · Thanh toán Stripe */}
