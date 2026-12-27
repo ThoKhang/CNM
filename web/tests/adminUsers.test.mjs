@@ -5,7 +5,7 @@ import { runnerImport } from 'vite'
 import { readAdminUserForm } from '../src/features/admin-users/adminUserForm.ts'
 import {
   countActiveAdmins, evaluateAdminUserGuard, normalizeAdminUserDetail, normalizeAdminUserItem,
-  normalizeAdminUsersQuery, validateCreateAdminUser, validateUpdateAdminUser,
+  normalizeAdminUsersQuery, prepareAdminUserAction, validateCreateAdminUser, validateUpdateAdminUser,
 } from '../src/features/admin-users/userAdminRules.ts'
 
 const admin = {
@@ -161,7 +161,7 @@ test('Hai GET giữ meta, chuẩn hóa hồ sơ và mã hóa ID trên đường 
   const calls = []
   respond = async config => {
     calls.push(config)
-    const data = config.url === root ? { data: [customer], meta } : { data: { ...customer, so_dia_chi: 3 } }
+    const data = config.url === root ? { data: [customer], meta } : { data: { ...customer, ma_nguoi_dung: '1/2', so_dia_chi: 3 } }
     return { config, data, status: 200, headers: {} }
   }
   const list = await api.fetchAdminUsers({ trang_thai: 'locked', page: 2 })
@@ -169,7 +169,93 @@ test('Hai GET giữ meta, chuẩn hóa hồ sơ và mã hóa ID trên đường 
   assert.equal((await api.fetchAdminUserDetail('1/2')).so_dia_chi, 3)
   assert.deepEqual(calls.map(c => [c.method, c.url]), [['get', root], ['get', root + '/1%2F2']])
   assert.deepEqual(calls[0].params, { page: 2, per_page: 12, trang_thai_hoat_dong: 0 })
+  await assert.rejects(api.fetchAdminUserDetail('13'), /không khớp/)
 })
+
+test('A03-08 chỉ lấy đơn đúng chủ, chuẩn hóa trạng thái và giữ tổng chi tiêu do API cung cấp', () => {
+  const order = { ma_don_hang: '1', ma_nguoi_dung: '13', trang_thai_don: 'da_giao', tong_tien: '720000' }
+  const raw = { ...customer, don_hang_gan_day: [{ ...order, ma_nguoi_dung: '12' }, order] }
+  const detail = normalizeAdminUserDetail({ data: { ...raw, tong_chi_tieu: '9000000' } })
+  assert.equal(detail.don_hang_gan_day.length, 1)
+  assert.equal(detail.don_hang_gan_day[0].trang_thai_don_hang, 'da_giao')
+  assert.equal(detail.don_hang_gan_day[0].tong_thanh_toan, 720000)
+  assert.equal(detail.tong_chi_tieu, 9000000)
+  assert.equal(normalizeAdminUserDetail({ ...raw, tong_chi_tieu: 0 }).tong_chi_tieu, 0)
+  assert.equal(normalizeAdminUserDetail(raw).tong_chi_tieu, null)
+})
+
+test('Tổng chi tiêu đọc đủ các trang đơn đã thanh toán, từ chối đơn sai chủ hoặc bị trùng', async () => {
+  const order = { ma_nguoi_dung: '13', trang_thai_thanh_toan: 'da_thanh_toan', tong_tien: 300000 }
+  const second = { ...order, ma_don_hang: '2' }
+  respond = async config => {
+    assert.equal(config.url, '/api/v1/admin/orders')
+    const { page } = config.params
+    assert.deepEqual(config.params, { ma_nguoi_dung: '13', trang_thai_thanh_toan: 'da_thanh_toan', page, per_page: 50 })
+    const data = { current_page: page, last_page: 2, total: 2, data: [page === 1 ? { ...order, ma_don_hang: '1' } : second] }
+    return { config, status: 200, data, headers: {} }
+  }
+  assert.equal(await api.fetchAdminUserSpending('13'), 600000)
+  second.ma_nguoi_dung = '12'
+  await assert.rejects(api.fetchAdminUserSpending('13'), /Không xác nhận/)
+  second.ma_nguoi_dung = '13'
+  second.ma_don_hang = '1'
+  await assert.rejects(api.fetchAdminUserSpending('13'), /Không xác nhận/)
+})
+
+test('B02 chuẩn hóa lý do cho khóa, mở khóa và vô hiệu hóa, không gửi lý do trống', () => {
+  assert.deepEqual(prepareAdminUserAction('lock', '  Tạm khóa  ').payload, {
+    trang_thai_hoat_dong: false, ly_do: 'Tạm khóa',
+  })
+  assert.deepEqual(prepareAdminUserAction('unlock', '   ').payload, { trang_thai_hoat_dong: true })
+  assert.deepEqual(prepareAdminUserAction('deactivate', ' Ngừng sử dụng ').payload, { ly_do: 'Ngừng sử dụng' })
+  assert.deepEqual(prepareAdminUserAction('deactivate').payload, {})
+  assert.equal(prepareAdminUserAction('lock', 'a'.repeat(255)).payload.ly_do.length, 255)
+  assert.throws(() => prepareAdminUserAction('unlock', 'b'.repeat(256)), RangeError)
+})
+
+test('A03-06–08 đọc lại trạng thái sau PATCH và DELETE, giữ tài khoản và lịch sử đơn hàng', async () => {
+  const order = { ma_don_hang: '100', tong_tien: 650000 }
+  const profile = { ...customer, so_don_hang: 1, don_hang_gan_day: [order] }
+  respond = async config => {
+    const ok = data => ({ config, status: 200, data, headers: {} })
+    if (config.url === cookie) return ok('')
+    if (config.method === 'get') return ok({ data: profile })
+    const body = JSON.parse(config.data)
+    assert.equal(body.ly_do, 'Yêu cầu')
+    if (config.method === 'delete') {
+      assert.equal(config.url, root + '/13')
+      assert.deepEqual(body, { ly_do: 'Yêu cầu' })
+      profile.trang_thai_hoat_dong = false
+      return ok({ message: 'Đã vô hiệu hóa' })
+    }
+    assert.equal(config.method, 'patch')
+    assert.equal(config.url, root + '/13/status')
+    profile.trang_thai_hoat_dong = body.trang_thai_hoat_dong
+    return ok({ data: profile })
+  }
+  for (const action of ['lock', 'unlock', 'deactivate']) {
+    await api.applyAdminUserAction('13', action, ' Yêu cầu ')
+    const detail = await api.fetchAdminUserDetail('13')
+    assert.equal(detail.trang_thai_hoat_dong, action === 'unlock')
+    assert.equal(detail.don_hang_gan_day[0].ma_don_hang, '100')
+  }
+})
+
+for (const status of [403, 422]) {
+  test('B02 giữ lý do và mã tra cứu khi máy chủ từ chối bằng ' + status, async () => {
+    const errors = { trang_thai_hoat_dong: [lastReason] }
+    respond = async config => {
+      if (config.url === cookie) return { config, status: 204, data: '', headers: {} }
+      const data = { message: lastReason, errors, request_id: 'B02-' + status }
+      throw new AxiosError('HTTP', undefined, config, null, { config, status, headers: {}, data })
+    }
+    for (const action of ['lock', 'deactivate']) {
+      await assert.rejects(api.applyAdminUserAction('12', action, ''), {
+        status, errors, requestId: 'B02-' + status, message: lastReason,
+      })
+    }
+  })
+}
 
 test('Bốn API ghi lấy CSRF một lần mỗi lượt, thử lại đúng một lần sau 419 và giữ body', async () => {
   const path = root + '/1%2F2'

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search, UserCheck, Users, UserX, X } from 'lucide-react'
 import { useDemo } from '../../demo'
 import { ApiError } from '../../lib/http'
@@ -9,9 +9,11 @@ import { useAuth } from '../auth/useAuth'
 import { fetchAdminUserDetail, fetchAdminUsers } from './api'
 import { evaluateAdminUserGuard } from './userAdminRules'
 import { AdminUserFormModal } from './AdminUserFormModal'
-import { AdminUsersTable, type UserActions } from './AdminUsersTable'
+import { AdminUsersTable } from './AdminUsersTable'
+import { AdminUserDetailModal } from './AdminUserDetailModal'
+import { AdminUserStatusModal } from './AdminUserStatusModal'
 import { AdminUserError } from './AdminUserError'
-import type { AdminUserItem, AdminUsersQuery } from './types'
+import type { AdminUserAction, AdminUserItem, AdminUsersQuery } from './types'
 import './adminUsers.css'
 
 const base = '/admin/nguoi-dung'
@@ -39,7 +41,7 @@ function UserMetrics({ data }: { data?: Awaited<ReturnType<typeof fetchAdminUser
   )
 }
 
-export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActions & { edit: boolean }) {
+export function AdminUsersSection({ edit }: { edit: boolean }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -48,6 +50,9 @@ export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActi
   const [filters, setFilters] = useState(defaults)
   const [term, setTerm] = useState('')
   const [editor, setEditor] = useState<AdminUserItem | 'create' | null>(null)
+  const [viewId, setViewId] = useState<string>()
+  const [message, setMessage] = useState('')
+  const [confirmation, setConfirmation] = useState<{ user: AdminUserItem; action: AdminUserAction } | null>(null)
   const q = term.trim()
   const searching = q !== filters.q
 
@@ -63,16 +68,16 @@ export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActi
     queryFn: ({ signal }) => fetchAdminUsers(filters, signal),
     enabled: !searching,
   })
-  // Chỉ cần tải riêng hồ sơ khi mở trực tiếp đường dẫn /:id/sua.
-  const direct = useQuery({
-    ...requestOptions, queryKey: [...userKey, 'edit', id],
-    queryFn: edit && id ? ({ signal }) => fetchAdminUserDetail(id, signal) : skipToken,
+  const detailId = id ?? viewId
+  const detail = useQuery({
+    ...requestOptions, queryKey: [...userKey, 'detail', detailId],
+    queryFn: detailId ? ({ signal }) => fetchAdminUserDetail(detailId, signal) : skipToken,
   })
-  const selected = edit ? (id ? direct.data : 'create') : editor
+  const selected = edit ? (id ? detail.data : 'create') : editor
   const target = selected && selected !== 'create' ? selected : undefined
   const currentId = user?.ma_nguoi_dung ?? ''
-  const needCount = !!onToggleLock || (target?.vai_tro === 'admin' &&
-    target.trang_thai_hoat_dong && target.ma_nguoi_dung !== currentId)
+  const needCount = [target, detail.data, confirmation?.user, ...(list.data?.items ?? [])].some(item =>
+    item?.vai_tro === 'admin' && item.trang_thai_hoat_dong && item.ma_nguoi_dung !== currentId)
   const admins = useQuery({
     ...requestOptions, queryKey: [...userKey, 'active-admins'],
     queryFn: async ({ signal }) => {
@@ -88,14 +93,31 @@ export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActi
         (admins.isFetching || admins.error || admins.data === undefined)) {
       const trace = admins.error instanceof ApiError && admins.error.requestId ? ' Mã tra cứu: ' + admins.error.requestId : ''
       const reason = admins.error ? 'Chưa xác minh được số quản trị viên đang hoạt động.' + trace : 'Đang kiểm tra quyền…'
-      return { roleReason: reason, lockReason: reason }
+      return { ...rules, canChangeRole: false, canToggleLock: false, canDeactivate: false,
+        roleReason: reason, lockReason: reason, deactivateReason: reason }
     }
     return rules
   }
 
   function close() {
-    if (edit) void navigate(base, { replace: true })
-    else setEditor(null)
+    if (edit || id) void navigate(base, { replace: true })
+    setEditor(null)
+    setViewId(undefined)
+    setMessage('')
+  }
+
+  function onAction(item: AdminUserItem, action: AdminUserAction) {
+    const rules = guard(item)
+    if (action === 'deactivate' ? !rules.canDeactivate : !rules.canToggleLock) return
+    setMessage('')
+    setConfirmation({ user: item, action })
+  }
+
+  function statusSaved(success: string) {
+    setConfirmation(null)
+    if (detailId) setMessage(success)
+    else notify(success)
+    void client.invalidateQueries({ queryKey: userKey })
   }
 
   function saved(item: AdminUserItem) {
@@ -112,7 +134,7 @@ export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActi
   const { data, error, isFetching, isPending } = list
   const meta = data?.meta
   const busy = isFetching || isPending || searching
-  if (id && !edit) return <Navigate replace to={base} />
+  const rules = confirmation && guard(confirmation.user)
 
   return (
     <>
@@ -151,8 +173,8 @@ export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActi
           : data && meta && (
             <div className="admin-table">
               {data.items.length ? (
-                <AdminUsersTable users={data.items} onEdit={setEditor} onViewDetail={onViewDetail}
-                  onToggleLock={onToggleLock} lockReason={item => guard(item).lockReason} />
+                <AdminUsersTable users={data.items} onEdit={setEditor} onViewDetail={item => setViewId(item.ma_nguoi_dung)}
+                  guard={guard} onAction={onAction} />
               ) : (
                 <div className="empty">
                   <p role="status">Không tìm thấy tài khoản phù hợp.</p>
@@ -175,16 +197,21 @@ export function AdminUsersSection({ edit, onViewDetail, onToggleLock }: UserActi
             </div>
           )}
       </section>
-      {edit && id && (direct.error ? (
+      {edit && id && (detail.error ? (
         <>
-          <AdminUserError error={direct.error} updatedAt={direct.errorUpdatedAt} retry={() => void direct.refetch()} />
+          <AdminUserError error={detail.error} updatedAt={detail.errorUpdatedAt} retry={() => void detail.refetch()} />
           <button className="link" onClick={close}>Quay lại danh sách</button>
         </>
-      ) : direct.isPending && <p role="status">Đang tải tài khoản…</p>)}
-      {selected && !direct.error && (
+      ) : detail.isPending && <p role="status">Đang tải tài khoản…</p>)}
+      {selected && !detail.error && (
         <AdminUserFormModal user={target} roleReason={target ? guard(target).roleReason : null}
           onClose={close} onSaved={saved} />
       )}
+      {!edit && detailId && <AdminUserDetailModal key={detailId} detail={detail} onClose={close}
+        message={message} guard={guard} onAction={onAction} />}
+      {confirmation && rules && <AdminUserStatusModal {...confirmation}
+        blocked={confirmation.action === 'deactivate' ? rules.deactivateReason : rules.lockReason}
+        onClose={() => setConfirmation(null)} onSaved={statusSaved} />}
     </>
   )
 }

@@ -32,8 +32,11 @@ export type AdminUserOrderSummary = {
 export type AdminUserDetail = AdminUserItem & {
   so_dia_chi: number
   tong_don_hang: number
+  tong_chi_tieu: number | null
   don_hang_gan_day: AdminUserOrderSummary[]
 }
+
+export type AdminUserAction = 'lock' | 'unlock' | 'deactivate'
 
 export type AdminUsersQuery = {
   q: string

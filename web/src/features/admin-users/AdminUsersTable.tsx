@@ -1,20 +1,16 @@
-import { Eye, LockKeyhole, LockKeyholeOpen, Pencil } from 'lucide-react'
+import { Eye, Pencil } from 'lucide-react'
 import { Status } from '../../components/UI'
+import { AdminUserActions, type UserActions } from './AdminUserActions'
 import type { AdminUserItem } from './types'
 
 type UserAction = (user: AdminUserItem) => void
-export type UserActions = {
-  onViewDetail?: UserAction
-  onToggleLock?: UserAction
-}
-
 type Props = UserActions & {
   users: AdminUserItem[]
   onEdit: UserAction
-  lockReason: (user: AdminUserItem) => string | null
+  onViewDetail: UserAction
 }
 
-export function AdminUsersTable({ users, onEdit, onViewDetail, onToggleLock, lockReason }: Props) {
+export function AdminUsersTable({ users, onEdit, onViewDetail, guard, onAction }: Props) {
   return (
     <div className="table-scroll">
       <table aria-label="Danh sách người dùng">
@@ -28,8 +24,6 @@ export function AdminUsersTable({ users, onEdit, onViewDetail, onToggleLock, loc
           {users.map(user => {
             const active = user.trang_thai_hoat_dong
             const admin = user.vai_tro === 'admin'
-            const lock = active ? 'Khóa' : 'Mở khóa'
-            const reason = onToggleLock ? lockReason(user) : null
             return (
               <tr key={user.ma_nguoi_dung}>
                 <td data-label="ID">{user.ma_nguoi_dung}</td>
@@ -51,15 +45,12 @@ export function AdminUsersTable({ users, onEdit, onViewDetail, onToggleLock, loc
                 <td data-label="Trạng thái"><Status>{active ? 'Hoạt động' : 'Đã khóa'}</Status></td>
                 <td data-label="Số đơn">{user.so_don_hang ?? '—'}</td>
                 <td>
-                  <div className="actions">
-                    <button className="icon-button" disabled={!onViewDetail} onClick={() => onViewDetail?.(user)}
+                  <div className="user-row-actions">
+                    <button className="icon-button" onClick={() => onViewDetail(user)}
                       aria-label={'Xem chi tiết ' + user.ho_ten} title="Xem chi tiết"><Eye size={17} /></button>
                     <button className="icon-button" onClick={() => onEdit(user)}
                       aria-label={'Sửa ' + user.ho_ten} title="Sửa"><Pencil size={17} /></button>
-                    <button className="icon-button" disabled={!onToggleLock || !!reason}
-                      aria-label={lock + ' ' + user.ho_ten} title={reason ?? lock} onClick={() => onToggleLock?.(user)}>
-                      {active ? <LockKeyhole size={17} /> : <LockKeyholeOpen size={17} />}
-                    </button>
+                    <AdminUserActions compact user={user} guard={guard} onAction={onAction} />
                   </div>
                 </td>
               </tr>

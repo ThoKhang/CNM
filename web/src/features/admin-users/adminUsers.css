@@ -39,6 +39,139 @@
   flex-wrap: nowrap;
   gap: 0;
 }
+.user-row-actions {
+  display: grid;
+  grid-template-columns: 40px 40px 80px;
+  justify-content: end;
+}
+.user-row-actions .user-actions {
+  display: contents;
+}
+.user-guard {
+  grid-column: 1 / -1;
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+}
+.admin-users .user-guard {
+  width: 160px;
+}
+.user-actions .icon-button:disabled {
+  opacity: 1;
+  color: #607087;
+}
+.admin dialog:has(.user-detail) {
+  width: min(94%, 740px);
+}
+.user-detail,
+.user-confirm {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.user-detail dl,
+.user-detail dd,
+.recent-orders ul {
+  margin: 0;
+}
+.user-profile,
+.user-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.user-detail dt,
+.user-detail small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  display: block;
+}
+.user-detail dd {
+  margin-top: 2px;
+  font-weight: 500;
+}
+.user-totals {
+  grid-template-columns: 1fr 1fr 2fr;
+  background: var(--ice);
+  padding: 14px 18px;
+  border-radius: 10px;
+}
+.user-totals dd {
+  font-size: 16px;
+  font-weight: 600;
+}
+.user-totals .link {
+  display: block;
+}
+.recent-orders ul {
+  padding: 0;
+  list-style: none;
+}
+.recent-orders li {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  align-items: center;
+  gap: 10px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.recent-orders li > strong {
+  text-align: right;
+}
+.user-detail .actions,
+.user-confirm .actions {
+  justify-content: flex-end;
+}
+.user-confirm .primary[data-danger='true'] {
+  background: var(--danger);
+}
+.user-confirm textarea {
+  resize: vertical;
+}
+.admin dialog:has(.user-detail, .user-confirm) .modal-body > .row {
+  flex-wrap: nowrap;
+}
+@media (max-width: 900px) {
+  .user-row-actions {
+    width: 100%;
+    grid-template-columns: 1fr 40px 40px 80px;
+  }
+  .user-row-actions > button:first-child {
+    grid-column: 2;
+  }
+  .admin-users .user-guard {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+}
+@media (max-width: 600px) {
+  .user-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .user-totals,
+  .recent-orders li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .user-totals > :last-child {
+    grid-column: span 2;
+  }
+  .recent-orders li > strong {
+    grid-area: 1 / 2;
+  }
+  .recent-orders li > div:nth-child(2) {
+    grid-column: span 2;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+  }
+  .user-detail .actions button,
+  .user-confirm .actions button {
+    width: 100%;
+  }
+}
 .admin-users .empty {
   border: 0;
 }

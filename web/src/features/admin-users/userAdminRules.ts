@@ -2,7 +2,7 @@ import { emailError, normalizeEmail, passwordErrors } from '../auth/credentials.
 import { usernameError } from '../auth/registration.ts'
 import type { AuthUser, SocialProvider } from '../auth/types'
 import type {
-  AdminUserDetail, AdminUserItem, AdminUserOrderSummary, AdminUsersQuery,
+  AdminUserAction, AdminUserDetail, AdminUserItem, AdminUserOrderSummary, AdminUsersQuery,
   CreateAdminUserPayload, UpdateAdminUserPayload,
 } from './types'
 
@@ -20,10 +20,12 @@ export function normalizeAdminUsersQuery(input: Partial<AdminUsersQuery> = {}) {
 }
 
 type RawOrder = {
+  ma_nguoi_dung?: string | number | bigint
   ma_don_hang: string | number | bigint
   ma_hien_thi?: string
   ma_hien_thi_don_hang?: string
-  trang_thai_don_hang: string
+  trang_thai_don_hang?: string
+  trang_thai_don?: string
   trang_thai_thanh_toan?: string | null
   tong_thanh_toan?: number | string
   tong_tien?: number | string
@@ -38,6 +40,7 @@ type RawUser = Omit<AdminUserItem, 'ma_nguoi_dung' | 'nha_cung_cap_da_lien_ket' 
   so_don_hang?: number | null
   so_dia_chi?: number
   tong_don_hang?: number
+  tong_chi_tieu?: number | string | null
   don_hang_gan_day?: RawOrder[]
   recent_orders?: RawOrder[]
 }
@@ -86,7 +89,7 @@ function normalizeOrder(order: RawOrder): AdminUserOrderSummary {
   return {
     ma_don_hang: String(order.ma_don_hang),
     ma_hien_thi: order.ma_hien_thi ?? order.ma_hien_thi_don_hang ?? String(order.ma_don_hang),
-    trang_thai_don_hang: order.trang_thai_don_hang,
+    trang_thai_don_hang: order.trang_thai_don_hang ?? order.trang_thai_don ?? 'Chưa xác định',
     trang_thai_thanh_toan: order.trang_thai_thanh_toan ?? null,
     tong_thanh_toan: Number(order.tong_thanh_toan ?? order.tong_tien),
     ngay_tao: order.ngay_tao ?? order.ngay_dat ?? '',
@@ -95,13 +98,27 @@ function normalizeOrder(order: RawOrder): AdminUserOrderSummary {
 
 export function normalizeAdminUserDetail(raw: AdminUserResponse): AdminUserDetail {
   const user = unwrapUser(raw)
-  const orders = user.don_hang_gan_day ?? user.recent_orders ?? []
+  const orders = (user.don_hang_gan_day ?? user.recent_orders ?? []).filter(order =>
+    order.ma_nguoi_dung == null || String(order.ma_nguoi_dung) === String(user.ma_nguoi_dung))
+  const total = user.tong_chi_tieu == null || user.tong_chi_tieu === '' ? null : Number(user.tong_chi_tieu)
   return {
     ...normalizeAdminUserItem(user),
     so_dia_chi: user.so_dia_chi ?? 0,
     tong_don_hang: user.tong_don_hang ?? user.so_don_hang ?? orders.length,
+    tong_chi_tieu: Number.isSafeInteger(total) ? total : null,
     don_hang_gan_day: orders.slice(0, 5).map(normalizeOrder),
   }
+}
+
+export const reasonLimit = 255
+
+export function prepareAdminUserAction(action: AdminUserAction, reason = '') {
+  const ly_do = reason.trim()
+  if (Array.from(ly_do).length > reasonLimit) throw new RangeError('Lý do tối đa 255 ký tự.')
+  const payload = ly_do ? { ly_do } : {}
+  return action === 'deactivate'
+    ? { action, payload } as const
+    : { action, payload: { ...payload, trang_thai_hoat_dong: action === 'unlock' } } as const
 }
 
 function isActiveAdmin(user: AdminUserItem) {

@@ -1,0 +1,112 @@
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { Modal } from '../../components/Modal'
+import { Status } from '../../components/UI'
+import { formatMoney, formatTime, orderStatusLabel, paymentStatusLabel } from '../payment/status'
+import { AdminUserActions, type UserActions } from './AdminUserActions'
+import { AdminUserError } from './AdminUserError'
+import { fetchAdminUserSpending } from './api'
+import type { AdminUserDetail, AdminUserOrderSummary } from './types'
+
+const paymentLabels: Record<string, { label: string }> = paymentStatusLabel
+const orderLabels: Record<string, string> = { ...orderStatusLabel, da_xac_nhan: 'Đã xác nhận' }
+
+function Spending({ user }: { user: AdminUserDetail }) {
+  const known = user.tong_chi_tieu ?? (user.so_don_hang === 0 ? 0 : null)
+  const amount = useQuery({
+    queryKey: ['admin', 'users', 'spending', user.ma_nguoi_dung],
+    queryFn: ({ signal }) => fetchAdminUserSpending(user.ma_nguoi_dung, signal),
+    enabled: known === null, retry: false, refetchOnWindowFocus: false, networkMode: 'always',
+  })
+  if (known !== null) return formatMoney(known)
+  if (amount.isFetching) return 'Đang tính…'
+  if (amount.error) return (
+    <div role="alert">
+      Chưa xác định
+      <button className="link" onClick={() => void amount.refetch()}>Thử lại</button>
+    </div>
+  )
+  return <>{formatMoney(amount.data)}<small>Đơn đã thanh toán</small></>
+}
+
+function RecentOrders({ orders }: { orders: AdminUserOrderSummary[] }) {
+  return (
+    <section className="recent-orders">
+      <h3>Đơn hàng gần nhất</h3>
+      {!orders.length ? <p className="muted">Tài khoản chưa phát sinh đơn hàng.</p> :
+        <ul>
+          {orders.map(order => {
+            const payment = order.trang_thai_thanh_toan
+            return (
+              <li key={order.ma_don_hang}>
+                <div>
+                  <strong>{order.ma_hien_thi}</strong>
+                  <small>{formatTime(order.ngay_tao)}</small>
+                </div>
+                <div>
+                  <span>{orderLabels[order.trang_thai_don_hang] ?? order.trang_thai_don_hang}</span>
+                  <small>{payment ? paymentLabels[payment]?.label ?? payment : 'Chưa rõ thanh toán'}</small>
+                </div>
+                <strong>{formatMoney(order.tong_thanh_toan)}</strong>
+              </li>
+            )
+          })}
+        </ul>}
+    </section>
+  )
+}
+
+function Profile({ user, guard, onAction }: UserActions & { user: AdminUserDetail }) {
+  const verified = user.thoi_gian_xac_thuc_email
+  const methods = user.nha_cung_cap_da_lien_ket.map(provider => provider === 'google' ? 'Google' : 'Facebook')
+  const profile = [
+    ['Email', user.email],
+    ['Xác thực email', verified ? 'Đã xác thực · ' + formatTime(verified) : 'Chưa xác thực'],
+    ['Số điện thoại', user.so_dien_thoai ?? 'Chưa có'],
+    ['Vai trò', user.vai_tro === 'admin' ? 'Quản trị viên' : 'Khách hàng'],
+    ['Mật khẩu', user.co_mat_khau ? 'Đã thiết lập' : 'Chưa thiết lập'],
+    ['Tài khoản liên kết', methods.join(', ') || 'Chưa liên kết'],
+    ['Ngày tạo', formatTime(user.ngay_tao)],
+    ['Cập nhật lần cuối', formatTime(user.ngay_cap_nhat)],
+  ]
+  return (
+    <>
+      <div className="row">
+        <div>
+          <h3>{user.ho_ten}</h3>
+          <p className="muted">@{user.ten_dang_nhap} · ID {user.ma_nguoi_dung}</p>
+        </div>
+        <Status>{user.trang_thai_hoat_dong ? 'Hoạt động' : 'Đã khóa'}</Status>
+      </div>
+      <dl className="user-profile">
+        {profile.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      <dl className="user-totals">
+        <div><dt>Địa chỉ</dt><dd>{user.so_dia_chi}</dd></div>
+        <div><dt>Đơn hàng</dt><dd>{user.so_don_hang ?? user.tong_don_hang}</dd></div>
+        <div><dt>Tổng chi tiêu</dt><dd><Spending user={user} /></dd></div>
+      </dl>
+      <AdminUserActions user={user} guard={guard} onAction={onAction} />
+      <RecentOrders orders={user.don_hang_gan_day} />
+    </>
+  )
+}
+
+type Props = UserActions & {
+  detail: UseQueryResult<AdminUserDetail>
+  onClose: () => void
+  message: string
+}
+
+export function AdminUserDetailModal({ detail, message, onClose, ...actions }: Props) {
+  return (
+    <Modal title="Chi tiết người dùng" onClose={onClose}>
+      <div className="stack user-detail">
+        {message && <p className="notice good" role="status">{message}</p>}
+        {detail.isFetching || detail.isPending ? <p role="status">Đang tải hồ sơ…</p>
+          : detail.error ? <AdminUserError error={detail.error} updatedAt={detail.errorUpdatedAt}
+            retry={() => void detail.refetch()} />
+          : <Profile user={detail.data} {...actions} />}
+      </div>
+    </Modal>
+  )
+}

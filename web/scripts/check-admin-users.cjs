@@ -1,6 +1,7 @@
 // Sau npm run build, chạy với Chrome và playwright-core như check-auth.cjs.
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')
+const checkActions = require('./check-admin-user-actions.cjs')
 
 async function check(browser, origin, width) {
   const page = await browser.newPage({ viewport: { width, height: 844 } })
@@ -155,7 +156,9 @@ async function run() {
   try {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
-      for (const width of [1440, 390]) await check(browser, new URL(server.resolvedUrls.local[0]).origin, width)
+      const origin = new URL(server.resolvedUrls.local[0]).origin
+      for (const width of [360, 768, 1280]) await checkActions(browser, origin, width)
+      for (const width of [1440, 390]) await check(browser, origin, width)
     } finally {
       await browser.close()
     }

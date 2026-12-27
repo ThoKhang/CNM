@@ -11,10 +11,13 @@ function userErrorMessage(error: unknown) {
   return error.message
 }
 
-export function UserErrorMessage({ error }: { error: unknown }) {
+export function UserErrorMessage({ error, action = false }: { error: unknown; action?: boolean }) {
+  const reason = action && error instanceof ApiError && (error.status === 403 || error.status === 422)
+    ? error.errors.trang_thai_hoat_dong?.[0] ?? error.errors.vai_tro?.[0] ?? error.errors.ly_do?.[0] ?? error.message
+    : userErrorMessage(error)
   return (
     <div>
-      {userErrorMessage(error)}
+      {reason}
       {error instanceof ApiError && error.requestId && <div>Mã tra cứu: {error.requestId}</div>}
     </div>
   )
