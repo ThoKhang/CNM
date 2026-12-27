@@ -26,7 +26,10 @@ function internalTarget(value: unknown) {
   }
 }
 
+export function returnTarget(from: unknown, search: string) {
+  return internalTarget(from) ?? internalTarget(new URLSearchParams(search).get('returnTo'))
+}
+
 export function loginTarget(role: AuthUser['vai_tro'], from: unknown, search: string) {
-  return internalTarget(from) ?? internalTarget(new URLSearchParams(search).get('returnTo')) ??
-    (role === 'admin' ? '/admin' : '/')
+  return returnTarget(from, search) ?? (role === 'admin' ? '/admin' : '/')
 }

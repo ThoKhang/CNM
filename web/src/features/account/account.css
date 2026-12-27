@@ -74,6 +74,31 @@
   right: 6px;
   color: var(--muted);
 }
+.change-password h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.change-password h3 svg {
+  color: var(--accent);
+}
+.change-password .field input {
+  border-radius: 9px;
+  font-size: 16px;
+  padding-right: 50px;
+}
+.change-password .field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.change-password .end {
+  margin-top: auto;
+}
+@media (max-width: 540px) {
+  .change-password .end {
+    width: 100%;
+  }
+}
 .end,
 .forgot {
   align-self: flex-end;

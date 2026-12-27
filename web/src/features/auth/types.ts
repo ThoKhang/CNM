@@ -1,4 +1,4 @@
-type SocialProvider = 'google' | 'facebook'
+export type SocialProvider = 'google' | 'facebook'
 
 export type AuthUser = {
   ma_nguoi_dung: string

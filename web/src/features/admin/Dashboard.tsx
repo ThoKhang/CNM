@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Wallet, Package, Users, Bike, ShoppingBag, Check } from 'lucide-react'
 import { Field, Initials, Select, Status } from '../../components/UI'
-import { Password } from '../account/Account'
+import { ChangePasswordCard } from '../auth/ChangePasswordCard'
 import { BikeImage } from '../catalog/ShopPanels'
 import { bikes, formatPrice } from '../catalog/sample'
 import { useDemo, orderTotal } from '../../demo'
@@ -23,42 +23,29 @@ export function AdminProfile() {
         </div>
       </div>
       <div className="pair">
-        {['Thông tin cá nhân', 'Đổi mật khẩu'].map((title, i) => (
-          <form
-            key={title}
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault()
-              notify('Đã thử lưu thay đổi trên mẫu giao diện.')
-            }}
-          >
-            <h3>{title}</h3>
-            {i === 0 ? (
-              <>
-                <Field title="Họ và tên">
-                  <input defaultValue={profile.name} />
-                </Field>
-                <Field title="Email">
-                  <input defaultValue={profile.email} />
-                </Field>
-                <Field title="Số điện thoại">
-                  <input defaultValue={profile.phone} />
-                </Field>
-              </>
-            ) : (
-              <>
-                {['Mật khẩu hiện tại', 'Mật khẩu mới', 'Xác nhận mật khẩu mới'].map((n) => (
-                  <Password key={n} name={n} />
-                ))}
-                <small>Chỉ sử dụng mật khẩu mẫu.</small>
-              </>
-            )}
-            <button className={i ? 'secondary' : 'primary'}>
-              <Check size={17} />
-              {i ? title : 'Lưu thông tin'}
-            </button>
-          </form>
-        ))}
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            notify('Đã thử lưu thay đổi trên mẫu giao diện.')
+          }}
+        >
+          <h3>Thông tin cá nhân</h3>
+          <Field title="Họ và tên">
+            <input defaultValue={profile.name} />
+          </Field>
+          <Field title="Email">
+            <input defaultValue={profile.email} />
+          </Field>
+          <Field title="Số điện thoại">
+            <input defaultValue={profile.phone} />
+          </Field>
+          <button className="primary">
+            <Check size={17} />
+            Lưu thông tin
+          </button>
+        </form>
+        <ChangePasswordCard />
       </div>
     </>
   )

@@ -187,6 +187,9 @@ async function checkLogin(browser, origin) {
     status = 200
     await submit.dblclick()
     assert.ok(await submit.isDisabled())
+    for (const provider of ['Google', 'Facebook']) {
+      assert.ok(await page.getByRole('button', { name: 'Tiếp tục với ' + provider }).isDisabled())
+    }
     releaseLogin()
     await page.waitForURL(origin + target)
     assert.deepEqual(calls, ['csrf', 'login', 'me'])
@@ -232,6 +235,132 @@ async function checkLogin(browser, origin) {
   }
 }
 
+async function checkSocialAndPassword(browser, origin) {
+  const context = await browser.newContext()
+  context.setDefaultTimeout(6000)
+  const page = await context.newPage()
+  const errors = []
+  context.on('weberror', event => errors.push(event.error().message))
+  const profile = {
+    ma_nguoi_dung: '7', ho_ten: 'Test OAuth', ten_dang_nhap: 'testoauth', email: 'oauth@example.test',
+    vai_tro: 'user', trang_thai_hoat_dong: true, co_mat_khau: false, nha_cung_cap_da_lien_ket: ['google'],
+  }
+  let signedIn = false
+  let callback = '/?oauth_success=1'
+  let passwordStatus = 422
+  const requests = []
+  const payloads = []
+  await page.route('**/oauth/*/redirect', route => {
+    requests.push(new URL(route.request().url()).pathname)
+    signedIn = callback.includes('oauth_success')
+    return route.fulfill({ status: 302, headers: { location: origin + callback } })
+  })
+  await page.route('**/api/v1/me', route => {
+    requests.push('me')
+    return signedIn ? route.fulfill({ json: { data: profile } }) : route.fulfill({ status: 401, json: {} })
+  })
+  await page.route('**/sanctum/csrf-cookie', route => {
+    requests.push('csrf')
+    return route.fulfill({ status: 204 })
+  })
+  await page.route('**/api/v1/me/password', route => {
+    requests.push(route.request().method())
+    payloads.push(route.request().postDataJSON())
+    const status = passwordStatus
+    if (status === 419) passwordStatus = 200
+    if (status === 200) profile.co_mat_khau = true
+    return route.fulfill({
+      status, headers: { 'Retry-After': '2', 'Access-Control-Expose-Headers': 'Retry-After' },
+      json: { request_id: 'pw-' + status, errors: {
+        mat_khau_hien_tai: ['Mật khẩu hiện tại không đúng.'],
+        mat_khau_moi: ['Mật khẩu mới quá ngắn.'],
+        mat_khau_moi_confirmation: ['Mật khẩu xác nhận không khớp.'],
+      } },
+    })
+  })
+  try {
+    const target = '/don-hang?sku=105&size=M'
+    const login = origin + '/dang-nhap?returnTo=' + encodeURIComponent(target + '&token=discard#fragment')
+    await page.goto(login)
+    await page.getByRole('button', { name: 'Tiếp tục với Google' }).click()
+    await page.waitForURL(origin + target)
+    assert.deepEqual(requests, ['me', '/oauth/google/redirect', 'me'])
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('cnm_oauth_return')), null)
+
+    await page.setViewportSize({ width: 360, height: 760 })
+    await page.goto(origin + '/tai-khoan')
+    const card = page.locator('form.change-password')
+    const current = card.locator('#mat_khau_hien_tai')
+    const password = card.locator('#mat_khau_moi')
+    const confirmation = card.locator('#mat_khau_moi_confirmation')
+    const submit = card.locator('button[type=submit]')
+    await card.getByText(/Tạo mật khẩu lần đầu/).waitFor()
+    assert.equal(await current.count(), 0)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth))
+    await password.fill(' new password ')
+    await confirmation.fill(' new password ')
+    await card.getByRole('button', { name: 'Hiện mật khẩu mới', exact: true }).click()
+    assert.equal(await password.getAttribute('type'), 'text')
+    requests.length = 0
+    passwordStatus = 419
+    await submit.click()
+    await card.getByText('Đã thiết lập mật khẩu.').waitFor()
+    await current.waitFor()
+    await page.waitForFunction(() => !document.querySelector('.change-password [type=submit]').disabled)
+    assert.deepEqual(requests, ['csrf', 'PATCH', 'csrf', 'PATCH', 'me'])
+    assert.deepEqual(payloads[0], { mat_khau_moi: ' new password ', mat_khau_moi_confirmation: ' new password ' })
+    assert.equal(await password.inputValue(), '')
+    assert.equal(await confirmation.inputValue(), '')
+    assert.equal(await password.getAttribute('type'), 'password')
+
+    await current.fill(' first password ')
+    await password.fill('second password')
+    await confirmation.fill('second password')
+    passwordStatus = 422
+    await submit.click()
+    await card.getByText('Mật khẩu hiện tại không đúng.').waitFor()
+    assert.equal(await card.locator('.field-error').count(), 3)
+    assert.equal(payloads.at(-1).mat_khau_hien_tai, ' first password ')
+    passwordStatus = 429
+    await submit.click()
+    await card.getByText(/Thử lại sau/).waitFor()
+    assert.ok(await submit.isDisabled())
+    passwordStatus = 503
+    await submit.click()
+    await card.getByText('Mã tra cứu: pw-503').waitFor()
+
+    signedIn = false
+    callback = '/dang-nhap?oauth_error=email_da_ton_tai'
+    await page.goto(login)
+    await page.getByRole('button', { name: 'Tiếp tục với Facebook' }).click()
+    await page.getByText(/Email từ tài khoản mạng xã hội này/).waitFor()
+    assert.ok(requests.includes('/oauth/facebook/redirect'))
+    assert.equal(new URL(page.url()).searchParams.get('returnTo'), target)
+    assert.ok(!page.url().includes('oauth_error'))
+    await page.reload()
+    await page.locator('#dinh_danh').waitFor()
+    assert.equal(await page.getByRole('alert').count(), 0)
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    profile.vai_tro = 'admin'
+    signedIn = true
+    await page.goto(origin + '/dang-nhap?oauth_success=1')
+    await page.waitForURL(origin + '/admin')
+    await page.goto(origin + '/admin/ho-so')
+    await current.fill('second password')
+    await password.fill('third password')
+    await confirmation.fill('third password')
+    passwordStatus = 200
+    await submit.click()
+    await card.getByText('Đổi mật khẩu thành công.').waitFor()
+    assert.equal(await current.inputValue(), '')
+    assert.deepEqual(errors, [])
+    console.log('OAuth, first password, password errors and admin OK')
+  } finally {
+    await context.close()
+  }
+}
+
 async function run() {
   const { preview } = await import('vite')
   const server = await preview({ preview: { host: 'localhost', port: 0 } })
@@ -239,6 +368,7 @@ async function run() {
   try {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
+      await checkSocialAndPassword(browser, origin)
       await checkLogin(browser, origin)
       await check(browser, origin, false)
       await check(browser, origin, true)

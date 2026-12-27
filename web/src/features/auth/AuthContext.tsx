@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { abortSessionRequests, ApiError, setUnauthorizedHandler } from '../../lib/http'
 import { getMe, logoutSession } from './api'
 import { loginRedirect } from './loginRedirect'
+import { oauthResult } from './oauth'
 import { createSessionSync } from './sessionSync'
 import type { AuthUser, SessionEnd } from './types'
 import { AuthContext } from './useAuth'
@@ -76,14 +77,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (broadcast) active.sync?.send('SESSION_UPDATED')
   }, [clear, discardPrivateData])
 
-  const refreshMe = useCallback(async () => {
+  const refreshMe = useCallback(async (broadcast = false) => {
     const active = runtime.current
     active.me?.abort()
     const request = new AbortController()
     active.me = request
     try {
       const user = await getMe(request.signal)
-      if (!request.signal.aborted) authenticate(user, false)
+      if (!request.signal.aborted) authenticate(user, broadcast)
     } catch (error) {
       // Nếu interceptor đã kết thúc phiên, giữ nguyên trạng thái expired hoặc locked.
       if (request.signal.aborted) return
@@ -116,7 +117,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     // StrictMode có thể dọn effect đầu tiên ngay khi mount. Chỉ gửi GET cho lần còn hiệu lực.
     queueMicrotask(() => {
-      if (active.sync === sync) void refreshMe()
+      if (active.sync !== sync) return
+      // OAuthCallback tự xác nhận phiên thành công, tránh gửi hai GET /me khi tải trang.
+      if (oauthResult(locationRef.current.location)?.error !== null) void refreshMe()
     })
     return () => {
       active.me?.abort()

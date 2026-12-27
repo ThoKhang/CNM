@@ -8,8 +8,10 @@ declare module 'axios' {
   }
 }
 
+export const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:8080'
+
 export const http = axios.create({
-  baseURL: import.meta.env.VITE_API_ORIGIN || 'http://localhost:8080',
+  baseURL: API_ORIGIN,
   headers: { Accept: 'application/json' },
   withCredentials: true,
   withXSRFToken: true,

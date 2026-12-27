@@ -39,3 +39,14 @@ export async function loginAccount(payload: LoginPayload, signal?: AbortSignal):
 export async function logoutSession(signal?: AbortSignal): Promise<void> {
   await http.post('/api/v1/auth/logout', {}, { signal, retryOnCsrfMismatch: true })
 }
+
+export type PasswordChange = {
+  mat_khau_hien_tai?: string
+  mat_khau_moi: string
+  mat_khau_moi_confirmation: string
+}
+
+export async function changeAccountPassword(payload: PasswordChange, signal?: AbortSignal): Promise<void> {
+  // Interceptor gọi ensureCsrfCookie trước PATCH và khi thử lại sau 419.
+  await http.patch('/api/v1/me/password', payload, { signal, retryOnCsrfMismatch: true })
+}

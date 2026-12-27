@@ -15,8 +15,10 @@ import {
 } from 'lucide-react'
 import { Field, Crumb, Empty, Initials } from '../../components/UI'
 import { AuthLayout } from '../auth/AuthLayout'
+import { ChangePasswordCard } from '../auth/ChangePasswordCard'
 import { useDemo } from '../../demo'
 import { LogoutButton } from '../auth/LogoutButton'
+import { useAuth } from '../auth/useAuth'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
@@ -49,13 +51,6 @@ const authPages: Record<string, [string, string, string[], string, string]> = {
     ['Mật khẩu mới', 'Nhập lại mật khẩu mới'],
     'Lưu mật khẩu',
     '/dang-nhap',
-  ],
-  '/doi-mat-khau': [
-    'Đổi mật khẩu',
-    'Xác minh mật khẩu hiện tại trước khi thay đổi.',
-    ['Mật khẩu hiện tại', 'Mật khẩu mới', 'Nhập lại mật khẩu mới'],
-    'Cập nhật mật khẩu',
-    '/tai-khoan',
   ],
 }
 export function Password({ name }: { name: string }) {
@@ -191,6 +186,7 @@ export function Account({
   )
 }
 export function Profile() {
+  const { user } = useAuth()
   const { profile, setProfile, notify, changes, update } = useDemo()
   const [image, setImage] = useState('')
   return (
@@ -236,17 +232,23 @@ export function Profile() {
         </div>
         <button className="primary end">Lưu thay đổi</button>
       </form>
+      <ChangePasswordCard />
       <div className="panel">
         <h3>Tài khoản liên kết</h3>
-        {['Google', 'Facebook'].map((s, i) => {
-          const active = changes[s] ? changes[s] === 'on' : !i
+        {(['google', 'facebook'] as const).map(provider => {
+          const s = provider === 'google' ? 'Google' : 'Facebook'
+          const linked = user?.nha_cung_cap_da_lien_ket?.includes(provider)
+          const active = changes[s] ? changes[s] === 'on' : linked
           return (
             <div className="row" key={s}>
               <strong>{s}</strong>
-              <span className="muted">{active ? 'm***@example.com' : 'Chưa kết nối'}</span>
+              <span className="muted">{active ? 'Đã kết nối' : 'Chưa kết nối'}</span>
               <button
                 className="secondary"
-                onClick={() => update({ ...changes, [s]: active ? 'off' : 'on' })}
+                onClick={() => {
+                  update({ ...changes, [s]: active ? 'off' : 'on' })
+                  notify('Thao tác mẫu. Liên kết trên tài khoản chưa thay đổi.')
+                }}
               >
                 {active ? 'Gỡ liên kết' : 'Liên kết'}
               </button>

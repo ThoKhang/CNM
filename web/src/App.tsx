@@ -1,5 +1,8 @@
 import { useAuth } from './features/auth/useAuth'
 import { LoginPage } from './features/auth/LoginPage'
+import { ChangePasswordCard } from './features/auth/ChangePasswordCard'
+import { OAuthCallback } from './features/auth/OAuthCallback'
+import { oauthResult } from './features/auth/oauth'
 import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
@@ -11,7 +14,7 @@ import { Product } from './features/catalog/Product'
 import { ShopLayout } from './features/catalog/ShopPanels'
 import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
-import { Auth, Profile, Favorites, Addresses } from './features/account/Account'
+import { Account, Auth, Profile, Favorites, Addresses } from './features/account/Account'
 import { Cart, Checkout, Payment } from './features/orders/Shopping'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { Chat, History } from './features/support/Chat'
@@ -36,6 +39,8 @@ const loading = (
 
 export default function App() {
   const { user } = useAuth()
+  const result = oauthResult(useLocation())
+  if (result) return <OAuthCallback error={result.error} />
   // Sổ địa chỉ và đơn hàng mẫu còn nằm trong state React ngoài QueryClient.
   return <SessionRoutes key={user?.ma_nguoi_dung ?? 'guest'} />
 }
@@ -68,6 +73,7 @@ function SessionRoutes() {
             <Route path="/gio-hang" element={<Cart />} />
             <Route element={<RequireAuth />}>
               <Route path="/tai-khoan" element={<Profile />} />
+              <Route path="/doi-mat-khau" element={<Account title="Mật khẩu"><ChangePasswordCard /></Account>} />
               <Route path="/tai-khoan/yeu-thich" element={<Favorites />} />
               <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
               <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
@@ -98,7 +104,6 @@ function SessionRoutes() {
           ].map((s) => (
             <Route key={s} path={'/' + s} element={<Auth key={s} />} />
           ))}
-          <Route path="/doi-mat-khau" element={<RequireAuth><Auth /></RequireAuth>} />
           <Route path="/email/:slug?" element={<Mail />} />
 
           {/* DQ · Thanh toán Stripe */}

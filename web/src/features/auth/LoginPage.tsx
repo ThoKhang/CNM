@@ -5,7 +5,10 @@ import { ApiError } from '../../lib/http'
 import { AuthLayout } from './AuthLayout'
 import { loginAccount } from './api'
 import { loginTarget } from './loginRedirect'
+import { OAuthButtons } from './OAuthButtons'
+import { oauthMessage } from './oauth'
 import { useAuth } from './useAuth'
+import { useRetryAfter } from './useRetryAfter'
 import './login.css'
 
 type Feedback = {
@@ -34,24 +37,18 @@ export function LoginPage() {
   const reason = status === 'expired' || status === 'locked' ? status : new URLSearchParams(search).get('reason')
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<Feedback>({})
-  const [seconds, setSeconds] = useState(0)
+  const [oauthError] = useState(() => typeof state?.oauthError === 'string' ? oauthMessage(state.oauthError) : null)
+  const [error, setError] = useState<Feedback>({ message: oauthError ?? undefined })
+  const { seconds, startCountdown } = useRetryAfter()
   const pending = useRef<AbortController | null>(null)
-  const deadline = useRef(0)
 
   useEffect(() => {
-    if (user) void navigate(loginTarget(user.vai_tro, state?.from, search), { replace: true })
-  }, [user, navigate, search, state])
+    // Lỗi OAuth chỉ hiển thị một lần, kể cả khi tải lại trang.
+    if (typeof state?.oauthError === 'string') void navigate(pathname + search, { replace: true })
+    else if (user && !oauthError) void navigate(loginTarget(user.vai_tro, state?.from, search), { replace: true })
+  }, [user, navigate, pathname, search, state, oauthError])
 
   useEffect(() => () => pending.current?.abort(), [])
-
-  useEffect(() => {
-    if (!seconds) return
-    const timer = window.setTimeout(() => {
-      setSeconds(Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000)))
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [seconds])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -71,9 +68,7 @@ export function LoginPage() {
       if (request.signal.aborted || (cause instanceof ApiError && cause.isCanceled)) return
       setError(feedbackFor(cause))
       if (cause instanceof ApiError && cause.status === 429) {
-        const delay = cause.retryAfterSeconds ?? 60
-        deadline.current = Date.now() + delay * 1000
-        setSeconds(delay)
+        startCountdown(cause.retryAfterSeconds)
       }
     } finally {
       pending.current = null
@@ -81,6 +76,15 @@ export function LoginPage() {
     }
   }
 
+  if (user && oauthError) {
+    return (
+      <main className="status-page">
+        <h1>Đăng nhập mạng xã hội</h1>
+        <p role="alert">{oauthError}</p>
+        <Link className="primary" to="/" replace>Về trang chủ</Link>
+      </main>
+    )
+  }
   if (user) return null
   if (status === 'unknown' && !sessionCheckFailed) {
     return <main className="status-page"><p role="status">Đang kiểm tra phiên…</p></main>
@@ -93,7 +97,7 @@ export function LoginPage() {
           <p className="muted">{admin ? 'Dành cho quản trị viên VELO7.' : 'Chào mừng bạn trở lại VELO7.'}</p>
         </div>
         {reason === 'expired' && <div role="status" className="notice">Phiên đã hết hạn. Vui lòng đăng nhập lại.</div>}
-        {reason === 'locked' && <div role="alert" className="form-error">Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.</div>}
+        {reason === 'locked' && !error.message && <div role="alert" className="form-error">Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.</div>}
         {error.message && (
           <div role="alert" className="form-error">
             {error.message}
@@ -127,6 +131,7 @@ export function LoginPage() {
           {busy ? 'Đang đăng nhập…' : seconds ? 'Thử lại sau ' + seconds + ' giây' : 'Đăng nhập'}
           {!busy && !seconds && <ArrowRight size={18} />}
         </button>
+        <OAuthButtons disabled={busy} />
         {!admin && (
           <div className="login-signup muted">
             Chưa có tài khoản? <Link to="/dang-ky" className="link">Đăng ký</Link>
