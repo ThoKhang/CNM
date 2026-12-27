@@ -102,13 +102,15 @@ Mã nằm trong [src/features/payment](src/features/payment). Mở [http://local
 
 | Đường dẫn | Màn hình |
 | --- | --- |
-| `/thanh-toan/stripe` | Nhập mã đơn. Khi chạy mô phỏng có danh sách đơn mẫu và nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
+| `/thanh-toan/stripe` | Nhập mã đơn hoặc chọn đơn đang chờ thanh toán của tài khoản (`GET /orders`). Khi chạy mô phỏng có thêm nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
 | `/orders/:ma/payment` | Trạng thái đơn, hạn giữ hàng, nút mở Stripe Checkout, lịch sử từng lần trả và hoàn |
 | `/orders/:ma/payment-result` | `success_url` và `cancel_url` của Stripe. Chỉ đọc trạng thái từ BE, polling có giới hạn |
-| `/admin/payments`, `/admin/payments/:id` | Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
-| `/admin/webhooks` | Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
+| `/admin/payments`, `/admin/payments/:id` | Nằm trong khung quản trị, mục **Thanh toán**. Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
+| `/admin/webhooks` | Mục **Webhook Stripe**. Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
 
-`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `mock` (mặc định) mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. `api` gọi Laravel thật, cần đăng nhập bằng cookie Sanctum (phần của MH) và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
+Đường dẫn cũ `/admin/thanh-toan` chuyển sang `/admin/payments`, `/admin/thanh-toan/:ma` mở bảng giao dịch lọc theo mã, `/admin/thanh-toan/webhook` chuyển sang `/admin/webhooks`. Sau khi tạo đơn, chuyển người dùng tới `orderPaymentPath(ma)` trong [status.ts](src/features/payment/status.ts).
+
+`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `api` (mặc định) gọi Laravel thật, cần đăng nhập bằng cookie Sanctum, khóa Stripe Sandbox trong `.env` của BE và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. `mock` mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. Mọi trang thanh toán đều có nhãn **API Laravel** hoặc **Mô phỏng** để biết đang xem nguồn nào. Khởi động lại Vite sau khi đổi biến. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
 
 ## 4. Kiểm tra trước khi gửi mã
 

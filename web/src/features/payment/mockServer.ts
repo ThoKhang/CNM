@@ -3,7 +3,7 @@
 // DoiSoatService, QuanTriWebhookController. Trạng thái lưu trong storage dùng chung giữa các tab
 // nên kiểm được kịch bản đóng tab, tải lại và hai tab cùng thao tác.
 import {
-  ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderPayments, type Page,
+  ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
   type Payment, type PaymentApi, type PaymentFilters, type PaymentStatus, type ReconcileResult, type ReconcileStatus,
   type Refund, type RefundResult, type RefundStatus, type WebhookEvent, type WebhookFilters, type WebhookStatus,
 } from './types.ts'
@@ -748,5 +748,15 @@ export class MockPaymentServer implements PaymentApi {
     this.tick(s)
     this.save(s)
     return s.orders.map(o => ({ code: o.code, status: o.status, total: o.total, due: o.due }))
+  }
+
+  /** Cùng dạng với Laravel: chỉ đơn còn chờ thanh toán. */
+  listMyOrders(): Promise<OrderLink[]> {
+    return this.run(s => s.orders
+      .filter(o => o.status === 'cho_thanh_toan')
+      .map(o => {
+        const latest = s.payments.filter(p => p.orderId === o.id).sort((a, b) => Number(b.id) - Number(a.id))[0]
+        return { code: o.code, status: o.status, total: o.total, due: o.due, paymentStatus: latest?.status ?? null }
+      }))
   }
 }

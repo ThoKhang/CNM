@@ -7,7 +7,7 @@ import { paymentApi } from './api.ts'
 import { paymentKeys, useCrossTabSync } from './hooks.ts'
 import { canRetryWebhook, formatTime, shortId, webhookStatusLabel } from './status.ts'
 import { ApiError, type WebhookEvent, type WebhookFilters, type WebhookStatus } from './types.ts'
-import { Badge, ErrorNotice, Notice, Pagination, PaymentLayout, StripeId, UpdatedAt } from './ui.tsx'
+import { Badge, ErrorNotice, Notice, Pagination, AdminPaymentShell, StripeId, UpdatedAt } from './ui.tsx'
 
 const EVENT_TYPES = [
   'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed',
@@ -92,7 +92,7 @@ export function AdminWebhooksPage() {
   const retryingId = retry.isPending ? retry.variables : null
 
   return (
-    <PaymentLayout admin>
+    <AdminPaymentShell>
       <div className="row wrap page-head">
         <h1 className="page-title">Sự kiện webhook Stripe</h1>
         <div className="row">
@@ -178,7 +178,7 @@ export function AdminWebhooksPage() {
       {openId && (
         <WebhookDetail id={openId} onClose={() => setOpenId(null)} busy={retryingId === openId} onRetry={runRetry} />
       )}
-    </PaymentLayout>
+    </AdminPaymentShell>
   )
 }
 

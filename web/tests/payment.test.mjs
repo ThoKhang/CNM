@@ -2,7 +2,7 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
-  reconcileBucket, shortId, amountMismatch, POLL_LIMIT,
+  reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
 
@@ -250,5 +250,48 @@ describe('Kịch bản tự kiểm trên mô phỏng', () => {
     assert.equal(r.ket_qua, 'chua_ro')
     assert.equal(r.stripe, null)
     assert.equal(r.sau.trang_thai_doi_soat, 'chua_ro')
+  })
+})
+
+describe('Sau 6 PR: một lối vào quản trị, đơn thật và đối soát giữa các tab', () => {
+  test('Đường dẫn cũ /admin/thanh-toan chuyển sang bảng giao dịch thật', () => {
+    assert.equal(legacyAdminPaymentPath(undefined), '/admin/payments')
+    assert.equal(legacyAdminPaymentPath(' '), '/admin/payments')
+    assert.equal(legacyAdminPaymentPath('XD-20261226-0001'), '/admin/payments?q=XD-20261226-0001')
+    assert.equal(legacyAdminPaymentPath('a&b'), '/admin/payments?q=a%26b')
+  })
+
+  test('Đường dẫn trả tiền của đơn mã hóa mã đơn', () => {
+    assert.equal(orderPaymentPath('XD-20261226-0001'), '/orders/XD-20261226-0001/payment')
+    assert.equal(orderPaymentPath('a/b'), '/orders/a%2Fb/payment')
+  })
+
+  test('FE-DQ-2: danh sách đơn của tôi chỉ gồm đơn còn chờ trả, đơn đã trả biến mất sau webhook', async () => {
+    const { server, clock } = setup()
+    const before = await server.listMyOrders()
+    assert.ok(before.length > 0)
+    assert.ok(before.every(o => o.status === 'cho_thanh_toan'))
+    assert.ok(before.some(o => o.code === 'XD-20261226-0001'))
+    const res = await server.createCheckoutSession('XD-20261226-0001', newRequestKey('tra'))
+    server.completeHostedSession(new URL(res.data.url).pathname.split('/').pop(), 'paid')
+    clock.now += 3000
+    const after = await server.listMyOrders()
+    assert.ok(!after.some(o => o.code === 'XD-20261226-0001'))
+  })
+
+  test('FE-DQ-6: kết quả Stripe đã lưu thành cũ khi tab khác đối soát lại', async () => {
+    const { clock, make } = setup()
+    const tabA = make()
+    const tabB = make()
+    const id = (await tabA.listPayments({ q: 'XD-20261226-0002' })).data[0].ma_thanh_toan
+    assert.equal(savedReconcileState(null, await tabA.getPayment(id)), 'none')
+    const result = await tabA.reconcile(id)
+    const saved = { result, ngay_doi_soat: (await tabA.getPayment(id)).ngay_doi_soat, at: clock.now }
+    // Tải lại tab A: vẫn là lần đối soát mới nhất.
+    assert.equal(savedReconcileState(saved, await tabA.getPayment(id)), 'fresh')
+    clock.now += 5000
+    await tabB.reconcile(id)
+    // Tab A đọc lại: bản đã lưu bị đánh dấu cũ, không dùng để cảnh báo lệch tiền.
+    assert.equal(savedReconcileState(saved, await tabA.getPayment(id)), 'stale')
   })
 })

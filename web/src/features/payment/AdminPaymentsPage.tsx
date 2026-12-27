@@ -6,7 +6,7 @@ import { paymentApi } from './api.ts'
 import { paymentKeys, useCrossTabSync } from './hooks.ts'
 import { formatMoney, formatTime, paymentStatusLabel, reconcileLabel } from './status.ts'
 import type { PaymentFilters, PaymentStatus, ReconcileStatus } from './types.ts'
-import { Badge, ErrorNotice, Pagination, PaymentBadge, PaymentLayout, StripeId, UpdatedAt } from './ui.tsx'
+import { Badge, ErrorNotice, Pagination, PaymentBadge, AdminPaymentShell, StripeId, UpdatedAt } from './ui.tsx'
 
 function readFilters(params: URLSearchParams): PaymentFilters {
   return {
@@ -53,7 +53,7 @@ export function AdminPaymentsPage() {
   const invalidRange = !!filters.tu_ngay && !!filters.den_ngay && filters.den_ngay < filters.tu_ngay
 
   return (
-    <PaymentLayout admin>
+    <AdminPaymentShell>
       <div className="row wrap page-head">
         <h1 className="page-title">Giao dịch thanh toán</h1>
         <div className="row">
@@ -143,6 +143,6 @@ export function AdminPaymentsPage() {
         <Pagination page={query.data.meta.page} lastPage={query.data.meta.last_page} total={query.data.meta.total}
           onPage={p => update({ page: String(p) })} />
       )}
-    </PaymentLayout>
+    </AdminPaymentShell>
   )
 }

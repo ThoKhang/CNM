@@ -34,9 +34,6 @@ const PaymentHub = lazy(() => import('./features/payment/PaymentHub').then(m => 
 const OrderPaymentPage = lazy(() => import('./features/payment/OrderPaymentPage').then(m => ({ default: m.OrderPaymentPage })))
 const PaymentResultPage = lazy(() => import('./features/payment/OrderPaymentPage').then(m => ({ default: m.PaymentResultPage })))
 const MockStripePage = lazy(() => import('./features/payment/MockStripePage').then(m => ({ default: m.MockStripePage })))
-const AdminPaymentsPage = lazy(() => import('./features/payment/AdminPaymentsPage').then(m => ({ default: m.AdminPaymentsPage })))
-const AdminPaymentDetailPage = lazy(() => import('./features/payment/AdminPaymentDetailPage').then(m => ({ default: m.AdminPaymentDetailPage })))
-const AdminWebhooksPage = lazy(() => import('./features/payment/AdminWebhooksPage').then(m => ({ default: m.AdminWebhooksPage })))
 
 const loading = (
   <main className="status-page">
@@ -128,9 +125,6 @@ function SessionRoutes() {
         <Route path="/mock-stripe/:session" element={<MockStripePage />} />
 
         <Route element={<RequireAdmin />}>
-          <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-          <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
-          <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
           <Route path="/admin/*" element={<Admin />} />
         </Route>
 

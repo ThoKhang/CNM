@@ -1,24 +1,33 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, FlaskConical } from 'lucide-react'
-import { mockServer, paymentMode } from './api.ts'
-import { formatMoney, formatTime, orderStatusLabel } from './status.ts'
-import { Badge, Notice, PaymentLayout } from './ui.tsx'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, FlaskConical, RefreshCw } from 'lucide-react'
+import { mockServer, paymentApi, paymentMode } from './api.ts'
+import { formatMoney, formatTime, orderPaymentPath, orderStatusLabel, paymentStatusLabel } from './status.ts'
+import { Badge, ErrorNotice, Notice, PaymentLayout, UpdatedAt } from './ui.tsx'
 
-/** Trang vào: nhập mã đơn; ở chế độ mô phỏng có danh sách đơn mẫu và công cụ tạo tình huống. */
+/**
+ * Trang vào: nhập mã đơn hoặc chọn đơn đang chờ trả của tài khoản (FE-DQ-2). Đóng tab hay mất mạng
+ * rồi quay lại vẫn mở được đúng đơn vì danh sách đọc từ BE. Mô phỏng có thêm công cụ tạo tình huống.
+ */
 export function PaymentHub() {
   const navigate = useNavigate()
   const client = useQueryClient()
   const [code, setCode] = useState('')
   const [demoMessage, setDemoMessage] = useState<string | null>(null)
   const [, force] = useState(0)
-  const orders = mockServer?.listOrders() ?? []
+  const mine = useQuery({
+    queryKey: ['payments', 'my-orders'],
+    queryFn: () => paymentApi.listMyOrders(),
+    retry: false,
+    refetchOnWindowFocus: 'always',
+  })
+  const allMock = mockServer?.listOrders() ?? []
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const value = code.trim().toUpperCase()
-    if (value) navigate(`/orders/${encodeURIComponent(value)}/payment`)
+    if (value) navigate(orderPaymentPath(value))
   }
 
   function demo(action: Parameters<NonNullable<typeof mockServer>['demo']>[0], order?: string) {
@@ -42,25 +51,56 @@ export function PaymentHub() {
 
       {paymentMode === 'api' && (
         <Notice tone="info">
-          Đang dùng API Laravel tại <code>/api/v1</code>. Cần đăng nhập (cookie Sanctum) và đơn của chính tài khoản để xem.
+          Đang dùng API Laravel tại <code>/api/v1</code>. Chỉ thấy đơn của chính tài khoản đang đăng nhập.
         </Notice>
       )}
+
+      <section aria-labelledby="don-cho">
+        <div className="row wrap">
+          <h2 id="don-cho" className="section-title">Đơn đang chờ thanh toán</h2>
+          <div className="row">
+            <UpdatedAt at={mine.dataUpdatedAt} fetching={mine.isFetching} />
+            <button className="secondary" onClick={() => mine.refetch()} disabled={mine.isFetching}>
+              <RefreshCw size={16} className={mine.isFetching ? 'spin' : undefined} /> Làm mới
+            </button>
+          </div>
+        </div>
+        {mine.isError && <ErrorNotice error={mine.error} />}
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Mã đơn</th><th>Lần thử gần nhất</th><th>Tổng</th><th>Hạn thanh toán</th><th /></tr></thead>
+            <tbody>
+              {mine.data?.map(o => (
+                <tr key={o.code}>
+                  <td><code>{o.code}</code></td>
+                  <td>{o.paymentStatus ? paymentStatusLabel[o.paymentStatus]?.label ?? o.paymentStatus : 'Chưa thanh toán'}</td>
+                  <td>{formatMoney(o.total)}</td>
+                  <td>{formatTime(o.due)}</td>
+                  <td><Link to={orderPaymentPath(o.code)}>Mở <ArrowRight size={14} /></Link></td>
+                </tr>
+              ))}
+              {mine.data?.length === 0 && <tr><td colSpan={5} className="empty">Không có đơn nào đang chờ thanh toán.</td></tr>}
+              {mine.isPending && <tr><td colSpan={5} className="empty">Đang tải…</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {mockServer && (
         <>
           <section aria-labelledby="don-mau">
-            <h2 id="don-mau" className="section-title">Đơn mẫu (mô phỏng)</h2>
+            <h2 id="don-mau" className="section-title">Mọi đơn mẫu (mô phỏng)</h2>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>Mã đơn</th><th>Trạng thái đơn</th><th>Tổng</th><th>Hạn thanh toán</th><th /></tr></thead>
                 <tbody>
-                  {orders.map(o => (
+                  {allMock.map(o => (
                     <tr key={o.code}>
                       <td><code>{o.code}</code></td>
                       <td>{orderStatusLabel[o.status] ?? o.status}</td>
                       <td>{formatMoney(o.total)}</td>
                       <td>{formatTime(o.due)}</td>
-                      <td><Link to={`/orders/${o.code}/payment`}>Mở <ArrowRight size={14} /></Link></td>
+                      <td><Link to={orderPaymentPath(o.code)}>Mở <ArrowRight size={14} /></Link></td>
                     </tr>
                   ))}
                 </tbody>

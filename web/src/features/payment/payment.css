@@ -157,6 +157,15 @@ td a { color: #174ea6; font-weight: 600; }
 .mock-actions { display: grid; gap: 10px; }
 .mock-actions .primary { background: #635bff; }
 
+/* Trang thanh toán đặt trong AdminLayout: bỏ nền và đầu trang riêng, giữ thanh chuyển Giao dịch / Webhook. */
+.pay-shell.in-admin { min-height: 0; background: transparent; }
+.pay-shell.in-admin .pay-main { width: 100%; padding-block: 0 32px; }
+.pay-admin-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.pay-admin-bar nav { display: flex; gap: 6px; }
+.pay-admin-bar nav a { padding: 6px 12px; border-radius: 7px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.pay-admin-bar nav a.active { background: #eef0f2; color: inherit; }
+.stale { opacity: .6; }
+
 .webhook-detail { display: grid; gap: 12px; }
 dialog { width: min(94%, 640px); }
 

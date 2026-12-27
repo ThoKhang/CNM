@@ -2,7 +2,7 @@ import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
 import { MockPaymentServer } from './mockServer.ts'
 import {
-  ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderPayments, type Page,
+  ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
   type PaymentApi, type PaymentFilters, type ReconcileResult, type RefundResult, type WebhookEvent, type WebhookFilters,
 } from './types.ts'
 
@@ -67,6 +67,27 @@ export class LaravelPaymentApi implements PaymentApi {
     return (await call(() => http.get<OrderPayments>(`${base}/orders/${encodeURIComponent(orderCode)}/payments`))).data
   }
 
+  async listMyOrders(): Promise<OrderLink[]> {
+    type Row = {
+      ma_hien_thi_don_hang: string
+      trang_thai_don_hang: OrderLink['status']
+      trang_thai_thanh_toan?: OrderLink['paymentStatus']
+      tong_tien: number | string
+      han_thanh_toan: string | null
+    }
+    // Phân trang kiểu Laravel ({ data, current_page, ... }). Chỉ lấy đơn còn chờ trả, BE tự lọc theo chủ.
+    const res = await call(() => http.get<{ data: Row[] }>(`${base}/orders`, {
+      params: { trang_thai_don_hang: 'cho_thanh_toan', per_page: 20 },
+    }))
+    return res.data.data.map(o => ({
+      code: o.ma_hien_thi_don_hang,
+      status: o.trang_thai_don_hang,
+      total: Number(o.tong_tien),
+      due: o.han_thanh_toan,
+      paymentStatus: o.trang_thai_thanh_toan ?? null,
+    }))
+  }
+
   async listPayments(filters: PaymentFilters): Promise<Page<AdminPayment>> {
     return (await call(() => http.get<Page<AdminPayment>>(`${base}/admin/payments`, { params: clean(filters) }))).data
   }
@@ -110,8 +131,11 @@ export class LaravelPaymentApi implements PaymentApi {
   }
 }
 
-/** VITE_PAYMENT_MODE=api dùng Laravel thật. Mặc định mock cho tới khi có đăng nhập (MH) và đơn thật (CH). */
-export const paymentMode: 'api' | 'mock' = import.meta.env.VITE_PAYMENT_MODE === 'api' ? 'api' : 'mock'
+/**
+ * Mặc định gọi Laravel thật (Sanctum, Stripe Sandbox ở BE). Chỉ dùng mô phỏng khi đặt rõ
+ * VITE_PAYMENT_MODE=mock, giống quy ước VITE_CART_MODE, để người thử không vô tình xem dữ liệu mẫu.
+ */
+export const paymentMode: 'api' | 'mock' = import.meta.env.VITE_PAYMENT_MODE === 'mock' ? 'mock' : 'api'
 
 export const mockServer = paymentMode === 'mock'
   ? new MockPaymentServer({ storage: window.localStorage, origin: window.location.origin })

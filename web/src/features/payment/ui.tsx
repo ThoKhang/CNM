@@ -115,7 +115,39 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
   )
 }
 
-export function PaymentLayout({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+function ModeBadge() {
+  return paymentMode === 'mock'
+    ? <Badge tone="warning">Mô phỏng · dữ liệu trong trình duyệt</Badge>
+    : <Badge tone="success">API Laravel</Badge>
+}
+
+/**
+ * Khung cho A11 khi nằm trong AdminLayout (FE-DQ-4, FE-DQ-5): một lối vào duy nhất `/admin/payments`
+ * và `/admin/webhooks`, luôn hiện nguồn dữ liệu để người thử không nhầm mô phỏng với Laravel.
+ */
+export function AdminPaymentShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="pay-shell in-admin">
+      <div className="pay-main">
+        <div className="pay-admin-bar">
+          <nav aria-label="Thanh toán quản trị">
+            <NavLink to="/admin/payments">Giao dịch</NavLink>
+            <NavLink to="/admin/webhooks">Webhook</NavLink>
+          </nav>
+          <ModeBadge />
+        </div>
+        {paymentMode === 'mock' && (
+          <Notice tone="warning">
+            Đang xem dữ liệu mô phỏng, không phải giao dịch Stripe thật. Đặt <code>VITE_PAYMENT_MODE=api</code> (mặc định) để đọc Laravel.
+          </Notice>
+        )}
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function PaymentLayout({ children }: { children: ReactNode }) {
   const { isAdmin } = useAuth()
   return (
     <div className="pay-shell">
@@ -128,12 +160,10 @@ export function PaymentLayout({ children, admin = false }: { children: ReactNode
             {isAdmin && <NavLink to="/admin/webhooks">Webhook</NavLink>}
           </nav>
           <div className="session-links"><SessionLinks /></div>
-          {paymentMode === 'mock'
-            ? <Badge tone="warning">Mô phỏng</Badge>
-            : <Badge tone="success">API Laravel</Badge>}
+          <ModeBadge />
         </div>
       </header>
-      <main className={`pay-container pay-main${admin ? ' is-admin' : ''}`}>{children}</main>
+      <main className="pay-container pay-main">{children}</main>
     </div>
   )
 }
