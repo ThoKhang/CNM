@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from './features/auth/useAuth'
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { Logo, SearchBox, Empty } from './components/UI'
@@ -14,6 +15,8 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K05', 'Danh sách & lọc xe', '/xe-dap'],
       ['K06', 'Chi tiết · Chọn cấu hình', '/san-pham/di-hoc-01'],
       ['K01b', 'Tạo tài khoản', '/dang-ky'],
+      ['3D', 'Trải nghiệm xe 3D', '/xe-3d'],
+      ['V07', 'Về VELO7', '/gioi-thieu'],
       ['K01', 'Đăng nhập', '/dang-nhap'],
       ['K01c', 'Xác thực email', '/xac-thuc'],
       ['K01d', 'Quên mật khẩu', '/quen-mat-khau'],
@@ -111,6 +114,7 @@ const sections: { name: string; screens: Screen[] }[] = [
   },
 ]
 export function ScreenIndex() {
+  const { isAdmin } = useAuth()
   const [q, search] = useState('')
   const found = sections
     .map((section) => ({
@@ -125,9 +129,9 @@ export function ScreenIndex() {
       <div className="container page stack">
         <nav className="row">
           <Logo />
-          <Link className="link" to="/admin">
+          {isAdmin && <Link className="link" to="/admin">
             Quản trị <ArrowUpRight size={17} />
-          </Link>
+          </Link>}
         </nav>
         <div className="row">
           <h1 className="display">Thư viện giao diện</h1>

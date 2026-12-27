@@ -35,13 +35,6 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError(0, 'KHONG_XAC_DINH', 'Đã xảy ra lỗi không xác định.')
 }
 
-let csrfReady: Promise<unknown> | null = null
-/** Sanctum SPA: lấy cookie XSRF-TOKEN một lần trước thao tác ghi. Axios tự gửi lại header X-XSRF-TOKEN. */
-function ensureCsrf() {
-  csrfReady ??= http.get('/sanctum/csrf-cookie').catch(error => { csrfReady = null; throw error })
-  return csrfReady
-}
-
 async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosResponse<T>> {
   try {
     return await request()
@@ -51,21 +44,7 @@ async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosR
 }
 
 async function write<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosResponse<T>> {
-  try {
-    await ensureCsrf()
-  } catch (error) {
-    throw toApiError(error)
-  }
-  try {
-    return await request()
-  } catch (error) {
-    const apiError = toApiError(error)
-    if (apiError.status !== 419) throw apiError
-    // Token CSRF hết hạn: làm mới rồi gửi lại đúng yêu cầu (cùng khóa chống lặp nên an toàn).
-    csrfReady = null
-    await ensureCsrf()
-    return call(request)
-  }
+  return call(request)
 }
 
 const clean = (params: object) =>
@@ -120,7 +99,6 @@ export class LaravelPaymentApi implements PaymentApi {
   async retryWebhook(id: string): Promise<{ http: number; data: WebhookEvent }> {
     // BE trả 422 kèm dữ liệu sự kiện khi lần xử lý lại vẫn lỗi: hiển thị kết quả đó thay vì lỗi chung.
     try {
-      await ensureCsrf()
       const res = await http.post<{ data: WebhookEvent }>(`${base}/admin/webhooks/${encodeURIComponent(id)}/retry`)
       return { http: res.status, data: res.data.data }
     } catch (error) {
