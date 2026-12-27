@@ -203,6 +203,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 27/12/2026 · **Kiểm tra chung** | FE-DH-1, 2, 3, 4, 6 · K06, A06, H03 | Kiểm tra chi tiết, quản trị, giỏ và kho | `41d2179` | `14af319` gồm #14, #13 | Trang xe đạt ở 3 kích thước. Mẫu tạo qua API không hiện ở admin | Nối danh sách và form trước, phối hợp thử giỏ và kho |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-DH-1 đến FE-DH-6 · K06, A06, A07, A08, A09 | [FE #20 và Chrome trên MySQL thử](#sau-6-pr) | `c274890` | `d6ff801` | Đủ 5 API sản phẩm. Gợi ý thay đổi sau khi gõ. Trang biến thể chưa gọi API. | Sửa gợi ý, ghép biến thể, ảnh và kho. |
 | 27/12/2026 21:50 | FE-DH-2 · A06-08 | [ProductEditor](../../web/src/features/admin/products/ProductEditor.tsx#L53) đọc `choices.data`, [productOptions](../../web/src/features/admin/products/productSupport.ts#L6) gộp theo mã với cache và mẫu đang sửa | `035a7f0` + sửa cục bộ | Đối chiếu `c64a506` | 85/85 test FE, lint và build đạt | Chờ API phân loại của Huỳnh để thử nhóm và hãng chưa có sản phẩm. |
+| 27/12/2026 22:10 | FE-DH-2 · A06-08, A07-01–10 | Sửa gợi ý phân loại và nối 5 API biến thể | `06762ed`, `d2f3c2c` và phần CRUD cục bộ | `c64a506` trên Docker thử | [Nhật ký API](dh/a07-network.txt), 89/89 test FE | Chờ API phân loại của Huỳnh và review nhóm. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -219,6 +220,19 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-DH-2 · A06-08 · 27/12/2026 | Chromium 1280 × 720, mở thẳng trang thêm và đi từ danh sách, phản hồi mô phỏng theo 36 mẫu trong `catalog.php` | Đủ gợi ý trước khi nhập | Từ 0/0 và 4/3 lên 8 danh mục, 7 hãng ở cả hai luồng. Giữ dữ liệu đang nhập và lựa chọn khi sửa. | Đạt mô phỏng, chưa thử API trực tiếp trên DB 36 mẫu | [Kịch bản hồi quy](../../web/scripts/check-product-options.cjs) · [Test gộp theo mã](../../web/tests/adminProducts.test.mjs) |
 | FE-DH-T1 · 27/12/2026 | Chạy `check-product.cjs` ở 360, 768, 1280 px | Chọn đúng ảnh, giá, trạng thái tồn | Các ca trong script đạt. Chưa kiểm hết chuyển phiên trong script | Đạt trong phạm vi script | [Kịch bản](../../web/scripts/check-product.cjs) |
 | FE-DH-2 · sau 6 PR · 27/12/2026 | Mở form trực tiếp rồi từ danh sách, chờ tải, chưa nhập | 8 danh mục con, 7 hãng trên 36 mẫu | 0 và 0 hoặc 4 và 3, sau khi gõ mới đủ | Đã tái hiện | [Form thêm](../../web/src/features/admin/products/ProductEditor.tsx#L53) |
+| FE-DH-2 · 27/12/2026 | Chromium, Laravel và MySQL thử, 36 mẫu | A06 hiện gợi ý ngay, A07 đọc và ghi đúng SKU | Hai lối vào đều có 8 danh mục con và 7 hãng. Biến thể trả 200, 201, 204, 409 và 422 đúng tình huống. | Đã tự kiểm cục bộ | [A06](dh/a06-options.txt) · [A07](dh/a07-network.txt) |
+
+### FE-DH-2 · Kiểm tra lại sau PR #20 · 27/12/2026
+
+Dùng Chromium với Laravel ở cổng 18086 và MySQL 8.4 tạm, nạp 36 mẫu bằng `ShopCatalogSeeder`. Các mã dưới đây thuộc lần chạy trên DB thử. Nhật ký chỉ lưu đường dẫn, trạng thái HTTP và dữ liệu sản phẩm thử.
+
+- **A06-08.** Form chỉ theo dõi `isError` và đọc cache, nên khi truy vấn thành công nó không cập nhật gợi ý đến lúc gõ. [Form](../../web/src/features/admin/products/ProductEditor.tsx) nay đọc `choices.data`, gộp theo mã với cache và lựa chọn hiện tại. Mở thẳng từng thấy 0 danh mục và 0 hãng, đi từ danh sách từng thấy 4 và 3. [Cả hai lần kiểm tra thật](dh/a06-options.txt) đều có 8 và 7 trước khi nhập. Vẫn cần API phân loại của Huỳnh cho danh mục và hãng chưa có sản phẩm.
+- **A07-01–10.** Route cũ dùng dữ liệu mẫu. [Trang biến thể](../../web/src/features/admin/products/Variants.tsx) nhận mã sản phẩm từ A06, đổi slug khớp chính xác thành ID và cho chọn lại nếu thiếu mã. Với Giant Contend 3, `xe=12` tải 4 SKU. [Form](../../web/src/features/admin/products/VariantEditor.tsx) dùng chung lớp truy vấn cho hai GET danh sách và chi tiết, POST, PATCH và DELETE. Không có ô ghi tồn kho.
+- **Sau khi tải lại.** [Nhật ký API](dh/a07-network.txt) ghi nhận SKU `DH-TEST-167506` (ID 231) được tạo một lần khi bấm lưu liên tiếp. Sửa giá từ 15.100.000 lên 16.400.000 đồng, màu xanh lá và khung XL. Tắt rồi bật bán, SKU khác vẫn đang bán. Xóa nhận 204, tải lại không còn dòng. ID 232 nhận giá 0 và hai kích thước không áp dụng, sau đó đổi SKU và bánh 29 rồi xóa.
+- **Lỗi nghiệp vụ.** Trùng SKU, trùng tổ hợp lúc thêm và chỉ sửa màu đều trả 422 tại trường tương ứng. Xóa `GCT3-A-M` (ID 104, tồn 1) nhận 409, vẫn đang bán trước khi xác nhận ngừng bán riêng. Mở bán lại, tồn vẫn là 1. Trường hợp có đơn, giỏ, ảnh hoặc lịch sử kho đã kiểm tra bằng PHPUnit, giao diện dùng phản hồi mô phỏng cho lỗi có liên kết.
+- **Hồi quy.** A06 thêm, sửa, xóa, lọc, phân trang. K06 mở chi tiết Giant Contend 3. Kiểm tra mở màn hình ảnh và kho hiện có. Frontend 89/89, lint và build đạt. Laravel `AdminProductVariantTest` 60/60, 718 phép kiểm tra. [Kịch bản A07 mô phỏng](../../web/scripts/check-admin-variants.cjs) kiểm tra thêm lỗi mạng, sai sản phẩm cha và đổi sản phẩm khi đang tải.
+
+Minh chứng Chromium · [Danh sách 1440 px](dh/a07-1440.jpg) · [Chặn xóa 1440 px](dh/a07-blocked-1440.jpg) · [Chi tiết 1280 px](dh/a07-detail-1280.jpg) · [Trùng tổ hợp 1280 px](dh/a07-conflict-1280.jpg) · [Danh sách 390 px](dh/a07-390.jpg) · [Form 390 px](dh/a07-edit-390.jpg)
 
 ### FE-DH-1 · Kết quả tự kiểm
 

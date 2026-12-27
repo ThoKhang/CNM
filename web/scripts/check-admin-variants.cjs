@@ -28,7 +28,16 @@ async function check(page, origin) {
   const dialog = page.locator('dialog')
   page.setDefaultTimeout(5000)
   page.on('pageerror', e => errors.push(e.message))
+  const writes = []
+  const headers = {
+    'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true',
+    'access-control-allow-methods': 'GET, POST, PATCH, DELETE',
+    'access-control-allow-headers': 'content-type,x-xsrf-token',
+  }
+  await page.route('**/sanctum/csrf-cookie', route => route.fulfill({ status: 204, headers }))
   await page.route('**/api/v1/**', async route => {
+    const method = route.request().method()
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const { pathname, searchParams } = new URL(route.request().url())
     const send = (json, status = 200) => route.fulfill({ json, status, headers: {
       'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true',
@@ -51,6 +60,16 @@ async function check(page, origin) {
     const item = products.find(x => x.ma_san_pham === id)
     if (!item) return send({}, 404)
     if (!resource) return send({ data: item })
+    if (method !== 'GET') {
+      const body = route.request().postDataJSON()
+      writes.push({ method, body })
+      if (method === 'DELETE') return send({
+        code: 'BIEN_THE_DANG_SU_DUNG', message: 'Biến thể đã có dữ liệu liên quan. Vui lòng chuyển sang ngừng bán.',
+      }, 409)
+      if (method === 'POST') return send({ errors: { ma_sku: ['Mã SKU đã được sử dụng.'] } }, 422)
+      if (body.mau_sac) return send({ errors: { mau_sac: ['Trùng tổ hợp màu, khung và bánh.'] } }, 422)
+      return send({ data: { ...variants(item)[0], ...body } })
+    }
     if (failure === 'network') return route.abort()
     if (failure === 'denied') return send({}, 403)
     if (failure === 'delay') await gate.promise
@@ -70,7 +89,7 @@ async function check(page, origin) {
   assert.match(await rows.nth(0).innerText(), /Đang bán/)
   assert.match(await rows.nth(1).innerText(), /Hết hàng/)
   assert.match(await rows.nth(2).innerText(), /Ngừng bán/)
-  await rows.nth(1).locator('button').click()
+  await rows.nth(1).getByRole('button', { name: 'Xem chi tiết SKU-11-1' }).click()
   await dialog.getByText('SKU-11-1').waitFor()
   assert.equal(calls.at(-1), root + '/11/variants/111')
   await page.reload()
@@ -130,6 +149,33 @@ async function check(page, origin) {
   failure = undefined
   await page.getByRole('button', { name: 'Thử lại' }).click()
   await rows.first().waitFor()
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Thêm biến thể').click()
+  assert.equal(await dialog.locator('[name=so_luong_ton]').count(), 0)
+  await dialog.locator('[name=ma_sku]').fill('SKU-11-1')
+  await dialog.locator('[name=mau_sac]').fill('Xanh')
+  await dialog.locator('[name=gia_ban]').fill('5000')
+  await button('Lưu biến thể').evaluate(el => { el.click(); el.click() })
+  await dialog.getByText('Mã SKU đã được sử dụng.').waitFor()
+  assert.equal(await dialog.locator('[name=gia_ban]').inputValue(), '5000')
+  assert.equal(writes.length, 1)
+  await button('Hủy').click()
+  await button('Sửa SKU-11-0').click()
+  await button('Lưu biến thể').click()
+  await dialog.getByText('Chưa có thay đổi để lưu.').waitFor()
+  await dialog.locator('[name=mau_sac]').fill('Lam')
+  await button('Lưu biến thể').click()
+  await dialog.getByText('Trùng tổ hợp màu, khung và bánh.').waitFor()
+  assert.deepEqual(writes[1], { method: 'PATCH', body: { mau_sac: 'Lam' } })
+  await button('Hủy').click()
+  await button('Xóa SKU-11-0').click()
+  await button('Xác nhận xóa').click()
+  await dialog.getByText(/đã có dữ liệu liên quan/).waitFor()
+  assert.equal(writes.length, 3)
+  assert.equal(writes[2].method, 'DELETE')
+  await button('Xác nhận ngừng bán').click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(writes[3], { method: 'PATCH', body: { trang_thai_ban: false } })
   await page.goto(origin + '/admin/hinh-anh')
   await page.locator('.gallery-image').waitFor()
   await page.goto(origin + '/admin/san-pham')

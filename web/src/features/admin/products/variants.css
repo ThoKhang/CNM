@@ -1,3 +1,40 @@
+
+.admin .variant-list .variant-editor input[type='checkbox'] {
+  width: 18px;
+}
+.admin .variant-list .variant-editor input:not([type='checkbox']) {
+  width: 100%;
+}
+.variant-editor fieldset {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  gap: 14px;
+}
+.variant-editor .field {
+  min-width: 0;
+}
+.variant-editor {
+  overflow-wrap: anywhere;
+}
+.variant-editor > .actions {
+  justify-content: flex-end;
+}
+.variant-editor input[aria-invalid=true] {
+  border-color: #ae2039;
+}
+.variant-list .icon-button {
+  width: 36px;
+  height: 36px;
+}
+@media (max-width: 900px) {
+  .admin .variant-list .product-cell {
+    padding-right: 122px;
+    min-height: 34px;
+  }
+}
 .variant-picker input {
   flex: 1;
 }

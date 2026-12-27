@@ -1,6 +1,8 @@
+import { useState } from 'react'
+import { VariantEditor, type VariantAction } from './VariantEditor'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight, Eye, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Modal } from '../../../components/Modal'
 import { Status } from '../../../components/UI'
 import { ApiError } from '../../../lib/http'
@@ -116,6 +118,7 @@ function VariantDetail({ productId, id }: { productId: string; id: string }) {
 function VariantList({ productId, page }: { productId: string; page: number }) {
   const [params, setParams] = useSearchParams()
   const selected = params.get('bien_the')
+  const [action, setAction] = useState<VariantAction | null>(null)
   const { data, error, refetch, isPaused, isFetching } = useQuery(productQueries.variants(productId, { page, per_page: 12 }))
   if (error) return <ProductError error={error} retry={() => refetch()} />
   if (!data) return <Loading offline={isPaused} />
@@ -133,13 +136,18 @@ function VariantList({ productId, page }: { productId: string; page: number }) {
 
   return (
     <section className="table-wrap product-list variant-list" aria-label="Danh sách biến thể">
+      <div className="actions">
+        <button className="primary" onClick={() => setAction({ mode: 'create' })}>
+          <Plus size={16} /> Thêm biến thể
+        </button>
+      </div>
       <div className="admin-table" aria-busy={isFetching}>
         {!data.data.length ? <p role="status">Sản phẩm chưa có biến thể.</p> : <>
           <div className="table-scroll">
             <table>
               <thead><tr>
                 <th>Mã SKU</th><th>Màu sắc</th><th>Khung</th><th>Bánh xe</th>
-                <th>Giá bán</th><th>Tồn kho</th><th>Trạng thái</th><th>Chi tiết</th>
+                <th>Giá bán</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th>
               </tr></thead>
               <tbody>{data.data.map(item => (
                 <tr key={item.ma_bien_the}>
@@ -150,8 +158,14 @@ function VariantList({ productId, page }: { productId: string; page: number }) {
                   <td data-label="Giá bán">{formatPrice(item.gia_ban)}</td>
                   <td data-label="Tồn kho">{item.so_luong_ton}</td>
                   <td data-label="Trạng thái"><Sale item={item} /></td>
-                  <td><button className="icon-button" aria-label={'Xem chi tiết ' + item.ma_sku}
-                    onClick={() => select(item.ma_bien_the)}><Eye size={18} /></button></td>
+                  <td><div className="actions">
+                    <button className="icon-button" aria-label={'Xem chi tiết ' + item.ma_sku}
+                      onClick={() => select(item.ma_bien_the)}><Eye size={18} /></button>
+                    <button className="icon-button" aria-label={'Sửa ' + item.ma_sku}
+                      onClick={() => setAction({ mode: 'edit', item })}><Pencil size={17} /></button>
+                    <button className="icon-button product-warning" aria-label={'Xóa ' + item.ma_sku}
+                      onClick={() => setAction({ mode: 'delete', item })}><Trash2 size={17} /></button>
+                  </div></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -159,6 +173,7 @@ function VariantList({ productId, page }: { productId: string; page: number }) {
           <Paging {...data.meta} />
         </>}
       </div>
+      {action && <VariantEditor action={action} productId={productId} close={() => setAction(null)} />}
       {selected !== null && <Modal title="Chi tiết biến thể" onClose={() => select()}>
         {validId(selected) ? <VariantDetail productId={productId} id={selected} /> :
           <p role="alert">Mã biến thể không hợp lệ.</p>}
