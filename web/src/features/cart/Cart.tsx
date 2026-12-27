@@ -1,8 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Bike, CircleAlert, ShoppingBag, Trash2 } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, Quantity } from '../../components/UI'
+import { loginRedirect } from '../auth/loginRedirect'
 import { formatPrice } from '../catalog/sample'
 import { CartApiError, cartApi, type CartAmount, type CartLine, type CartResponse } from './api'
 import { useCart, useCartMutation } from './queries'
@@ -42,6 +43,7 @@ function LineDetails({ line }: { line: CartLine }) {
 }
 
 function CartError({ error, retry, busy }: { error: Error; retry: () => void; busy: boolean }) {
+  const location = useLocation()
   const status = error instanceof CartApiError ? error.status : undefined
   const title = status === 401 ? 'Bạn cần đăng nhập' : status === 403 ? 'Giỏ hàng dành cho khách hàng' : 'Chưa tải được giỏ hàng'
   return (
@@ -50,7 +52,7 @@ function CartError({ error, retry, busy }: { error: Error; retry: () => void; bu
       <h2>{title}</h2>
       <p role="alert">{error.message}</p>
       <div className="actions">
-        {status === 401 && <Link className="primary" to="/dang-nhap">Đăng nhập</Link>}
+        {status === 401 && <Link className="primary" {...loginRedirect(location)}>Đăng nhập</Link>}
         <button className="secondary" disabled={busy} onClick={retry}>Thử lại</button>
       </div>
     </Empty>

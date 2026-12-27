@@ -9,7 +9,9 @@ export function loginRedirect({ pathname, search }: { pathname: string; search: 
 }
 
 export function shopLoginLink(location: { pathname: string; search: string }) {
-  return location.pathname.startsWith('/san-pham/') ? loginRedirect(location) : { to: '/dang-nhap' }
+  return location.pathname.startsWith('/san-pham/') || location.pathname === '/gio-hang'
+    ? loginRedirect(location)
+    : { to: '/dang-nhap' }
 }
 
 function internalTarget(value: unknown) {

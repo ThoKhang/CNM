@@ -2,11 +2,12 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { Box, Expand, Headset, Info, ShoppingBag, Zap } from 'lucide-react'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Quantity, Stars, Status } from '../../components/UI'
 import { useDemo } from '../../demo'
 import { http } from '../../lib/http'
+import { loginRedirect } from '../auth/loginRedirect'
 import { CartApiError, cartApi, isDemoCart } from '../cart/api'
 import { useCartMutation } from '../cart/queries'
 import { Favorite } from './ShopPanels'
@@ -332,6 +333,7 @@ function Gallery({
 }
 
 function Purchase({ product, active }: { product: ProductData; active: Sku }) {
+  const location = useLocation()
   const navigate = useNavigate()
   const mutation = useCartMutation()
   const running = useRef(false)
@@ -366,7 +368,7 @@ function Purchase({ product, active }: { product: ProductData; active: Sku }) {
         <p role="alert" className="danger">
           {mutation.error.message}
           {mutation.error instanceof CartApiError && mutation.error.status === 401 && (
-            <> <Link className="link" to="/dang-nhap">Đăng nhập</Link></>
+            <> <Link className="link" {...loginRedirect(location)}>Đăng nhập</Link></>
           )}
         </p>
       )}
