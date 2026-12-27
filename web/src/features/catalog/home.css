@@ -274,8 +274,41 @@
   margin-bottom: clamp(36px, 3.4vw, 72px);
   padding-inline: var(--shop-gutter);
 }
-.collection-intro .text-link {
-  margin-top: 22px;
+.collection-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(20px, 3.2vw, 56px);
+  margin-top: 16px;
+}
+.collection-picker button {
+  position: relative;
+  min-height: 42px;
+  color: #bfc2c5;
+  font-size: clamp(14px, 1.15vw, 18px);
+  font-weight: 500;
+  letter-spacing: -0.024em;
+}
+.collection-picker button:not(:disabled):is([aria-pressed='true'], :hover) {
+  color: white;
+}
+.collection-picker button::after {
+  content: '';
+  position: absolute;
+  height: 2px;
+  inset: auto 0 0;
+  background: currentColor;
+  scale: 0 1;
+  transform-origin: left;
+  transition: scale 0.38s var(--out);
+}
+.collection-picker button[aria-pressed='true']::after {
+  scale: 1;
+}
+.all-bikes {
+  text-align: center;
+  margin-top: clamp(26px, 3vw, 50px);
 }
 @media (min-width: 1101px) and (min-aspect-ratio: 3/2) {
   .disciplines {
@@ -682,9 +715,13 @@
   .studio h1 {
     font-size: clamp(32px, 8.2vw, 49px);
   }
-  .collection-intro .text-link {
-    margin-top: 16px;
+  .collection-picker {
+    column-gap: clamp(10px, 3vw, 19px);
   }
+  .collection-picker button {
+    font-size: clamp(11px, 3.15vw, 15px);
+  }
+
   .disciplines {
     --frame: 82vw;
     --space: 12px;

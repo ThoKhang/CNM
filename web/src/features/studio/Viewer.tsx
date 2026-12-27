@@ -3,12 +3,19 @@ import { Box, Minus, Plus, RotateCcw, Rotate3D, Pause, Maximize, Minimize } from
 import type { Bike } from '../catalog/sample'
 import type { mountScene } from './scene'
 
-export function Viewer({ bike }: { bike: Bike }) {
+const angles = [
+  { label: 'Nhìn ngang', yaw: 0, pitch: 0 },
+  { label: 'Góc chéo', yaw: Math.PI / 4, pitch: 0.16 },
+  { label: 'Chính diện', yaw: Math.PI / 2, pitch: 0.09 },
+]
+
+export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [scene, setScene] = useState<ReturnType<typeof mountScene>>()
   const [error, setError] = useState(false)
   const [spin, setSpin] = useState(false)
+  const [angle, setAngle] = useState<(typeof angles)[number] | null>(null)
   const [wide, setWide] = useState(false)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -31,7 +38,10 @@ export function Viewer({ bike }: { bike: Bike }) {
         import('./scene')
           .then(({ mountScene }) => {
             if (!active) return
-            view = mountScene(surface, () => setSpin(false))
+            view = mountScene(surface, () => {
+              setSpin(false)
+              setAngle(null)
+            })
             setScene(view)
           })
           .catch(fail)
@@ -52,6 +62,10 @@ export function Viewer({ bike }: { bike: Bike }) {
   useEffect(() => {
     scene?.spin(spin)
   }, [scene, spin])
+  // Keep the selected angle when comparing models in the showroom.
+  useEffect(() => {
+    if (angle) scene?.setView(angle.yaw, angle.pitch)
+  }, [scene, bike, angle])
   useEffect(() => {
     const element = host.current!
     const sync = () => setWide(document.fullscreenElement === element)
@@ -67,12 +81,33 @@ export function Viewer({ bike }: { bike: Bike }) {
       setWide(document.fullscreenElement === host.current)
     }
   }
+  function zoom(closer: boolean) {
+    setAngle(null)
+    scene?.zoom(closer)
+  }
   function reset() {
     setSpin(false)
+    setAngle(null)
     scene?.reset()
   }
   return (
     <div className="bike-view" ref={host}>
+      {presets && scene && !error && (
+        <div className="viewer-angles" role="group" aria-label="Góc nhìn xe">
+          {angles.map(({ label, yaw, pitch }) => (
+            <button
+              key={label}
+              aria-pressed={angle?.label === label}
+              onClick={() => {
+                setSpin(false)
+                setAngle({ label, yaw, pitch })
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <canvas
         key={retry}
         ref={canvas}
@@ -84,11 +119,12 @@ export function Viewer({ bike }: { bike: Bike }) {
           const key = e.key
           if (key.startsWith('Arrow')) {
             setSpin(false)
+            setAngle(null)
             scene?.turn(
               key === 'ArrowLeft' ? -0.23 : key === 'ArrowRight' ? 0.23 : 0,
               key === 'ArrowDown' ? -0.16 : key === 'ArrowUp' ? 0.16 : 0,
             )
-          } else if (['-', '+', '='].includes(key)) scene?.zoom(key !== '-')
+          } else if (['-', '+', '='].includes(key)) zoom(key !== '-')
           else if (key === 'Home') reset()
           else return
           e.preventDefault()
@@ -117,17 +153,20 @@ export function Viewer({ bike }: { bike: Bike }) {
       ) : (
         scene && (
           <div className="viewer-tools" role="group" aria-label="Điều khiển mô hình">
-            <button title="Thu nhỏ" aria-label="Thu nhỏ" onClick={() => scene?.zoom(false)}>
+            <button title="Thu nhỏ" aria-label="Thu nhỏ" onClick={() => zoom(false)}>
               <Minus />
             </button>
-            <button title="Phóng to" aria-label="Phóng to" onClick={() => scene?.zoom(true)}>
+            <button title="Phóng to" aria-label="Phóng to" onClick={() => zoom(true)}>
               <Plus />
             </button>
             <button
               title={spin ? 'Dừng xoay' : 'Tự xoay'}
               aria-label="Tự xoay"
               aria-pressed={spin}
-              onClick={() => setSpin(!spin)}
+              onClick={() => {
+                setAngle(null)
+                setSpin(!spin)
+              }}
             >
               {spin ? <Pause /> : <Rotate3D />}
             </button>

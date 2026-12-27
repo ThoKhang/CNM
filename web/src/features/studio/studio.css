@@ -14,6 +14,10 @@
 .studio-caption .kicker {
   color: var(--accent);
 }
+.studio-caption .kicker span {
+  margin-inline: 8px;
+  color: var(--muted);
+}
 .studio-caption :is(h1, h2) {
   margin: 20px 0;
   text-wrap: balance;
@@ -109,7 +113,7 @@
 .bike-view {
   position: relative;
   isolation: isolate;
-  height: clamp(400px, 36vw, 680px);
+  height: clamp(448px, calc(36vw + 48px), 728px);
   color: #102b50;
   border-radius: 12px;
 }
@@ -130,6 +134,33 @@
 }
 .bike-view canvas:active {
   cursor: grabbing;
+}
+.viewer-angles {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 36px);
+}
+.viewer-angles button {
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  transition:
+    border-color 0.25s,
+    color 0.25s;
+}
+.viewer-angles button:is(:hover, [aria-pressed='true']) {
+  color: #1754dc;
+  border-color: currentColor;
+}
+.bike-view:fullscreen .viewer-angles {
+  top: 14px;
+}
+.studio-model .bike-view canvas {
+  top: 48px;
+  height: calc(100% - 102px);
 }
 .viewer-tools {
   position: absolute;
@@ -214,6 +245,30 @@
 [data-theme='dark'] .studio-model .bike-view {
   background: radial-gradient(ellipse at center, #fff, #dae2ef);
 }
+@media (min-width: 1001px) and (max-height: 870px) {
+  .studio {
+    padding-block: 28px;
+  }
+  .studio > .container {
+    row-gap: 14px;
+  }
+  .studio .bike-view:not(:fullscreen) {
+    height: clamp(410px, calc(100svh - 326px), 544px);
+  }
+  .studio-caption :is(h1, h2) {
+    font-size: clamp(42px, 4vw, 62px);
+    margin: 14px 0;
+  }
+  .studio-caption dl {
+    margin: 20px 0;
+  }
+  .studio .model-switcher {
+    margin-top: 6px;
+  }
+  .studio .model-switcher button {
+    padding-block: 8px;
+  }
+}
 @media (max-width: 1000px) {
   .model-switcher button {
     flex-direction: column;
@@ -268,9 +323,6 @@
     gap: 15%;
   }
   .studio-caption .primary {
-  border-radius: 3px;
-  text-transform: uppercase;
-  font-size: 13px;
     order: 5;
   }
   .model-note {
@@ -286,7 +338,10 @@
     width: 96%;
   }
   .bike-view {
-    height: clamp(260px, 70vw, 425px);
+    height: clamp(308px, calc(70vw + 48px), 473px);
+  }
+  .viewer-angles button {
+    font-size: 12px;
   }
   .studio-model p {
     font-size: 11px;

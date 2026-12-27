@@ -169,9 +169,20 @@ function Collections() {
     <section id="dong-xe" className="disciplines" aria-label="Dòng xe" aria-roledescription="Trình chiếu">
       <div className="collection-intro" data-reveal>
         <h2>Khám phá dòng xe</h2>
-        <Link className="text-link" to="/xe-dap">
-          Tất cả xe đạp <ArrowUpRight size={17} />
-        </Link>
+        <div className="collection-picker" role="group" aria-label="Chọn dòng xe">
+          {collections.map(({ category }, index) => (
+            <button
+              key={category.slug}
+              aria-pressed={current === index}
+              onClick={() => {
+                const forward = wrap(index - current, collections.length)
+                move(forward > collections.length / 2 ? forward - collections.length : forward)
+              }}
+            >
+              {category.name}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="collection-stage" {...swipe} data-reveal>
         {[-2, -1, 0, 1, 2].map((offset) => {
@@ -244,6 +255,11 @@ function Highlights() {
         {featuredBikes.map((bike) => (
           <ProductCard key={bike.id} bike={bike} />
         ))}
+      </div>
+      <div className="all-bikes">
+        <Link className="text-link" to="/xe-dap">
+          Tất cả xe đạp <ArrowUpRight size={17} />
+        </Link>
       </div>
     </section>
   )
