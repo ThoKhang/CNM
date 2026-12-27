@@ -14,6 +14,8 @@ import { Logo, SearchBox, Empty } from '../../components/UI'
 import { Modal } from '../../components/Modal'
 import { ThemeToggle } from '../../components/Theme'
 import { useDemo } from '../../demo'
+import { isDemoCart } from '../cart/api'
+import { useCartSummary } from '../cart/queries'
 import { categories, formatPrice, filterBikes, type Bike, type Variant } from './sample'
 
 export function BikeImage({ bike }: { bike: Bike }) {
@@ -74,7 +76,8 @@ export function Header() {
   const [panel, open] = useState('')
   const [q, setQ] = useState('')
   const { bag, saved } = useDemo()
-  const count = bag.reduce((sum, l) => sum + l.quantity, 0)
+  const summary = useCartSummary(!isDemoCart)
+  const count = isDemoCart ? bag.reduce((sum, l) => sum + l.quantity, 0) : summary.isError ? 0 : summary.data?.data.tong_so_luong ?? 0
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const favorites = panel === 'Xe yêu thích'

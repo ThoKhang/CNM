@@ -9,6 +9,8 @@ import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
 import { Auth, Profile, Favorites, Addresses } from './features/account/Account'
 import { Cart, Checkout, Payment } from './features/orders/Shopping'
+import { isDemoCart } from './features/cart/api'
+import { ApiCart, CartCheckout } from './features/cart/Cart'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { Chat, History } from './features/support/Chat'
 import { Mail } from './features/support/Mail'
@@ -60,8 +62,8 @@ export default function App() {
             <Route path="/tai-khoan/dia-chi" element={<Addresses />} />
             <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
             <Route path="/tai-khoan/tu-van" element={<History />} />
-            <Route path="/gio-hang" element={<Cart />} />
-            <Route path="/thanh-toan" element={<Checkout />} />
+            <Route path="/gio-hang" element={isDemoCart ? <Cart /> : <ApiCart />} />
+            <Route path="/thanh-toan" element={isDemoCart ? <Checkout /> : <CartCheckout />} />
             <Route path="/ket-qua" element={<Payment />} />
             <Route path="/don-hang" element={<Orders />} />
             <Route path="/don-hang/:id" element={<OrderDetail />} />

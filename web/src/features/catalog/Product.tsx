@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { Expand, ShoppingBag, Zap } from 'lucide-react'
@@ -7,6 +7,8 @@ import { Modal } from '../../components/Modal'
 import { Crumb, Quantity, Stars, Status } from '../../components/UI'
 import { useDemo } from '../../demo'
 import { http } from '../../lib/http'
+import { CartApiError, cartApi, isDemoCart } from '../cart/api'
+import { useCartMutation } from '../cart/queries'
 import { Favorite } from './ShopPanels'
 import { formatPrice, setQuantity, variants } from './sample'
 import {
@@ -136,7 +138,9 @@ function ProductPage({ slug }: { slug: string }) {
                   </div>
                 )
               })}
-              <Purchase key={active.ma_bien_the} product={product} active={active} />
+              {isDemoCart
+                ? <DemoPurchase key={active.ma_bien_the} product={product} active={active} />
+                : <Purchase key={active.ma_bien_the} product={product} active={active} />}
             </>
           ) : (
             <div role="alert">
@@ -205,6 +209,49 @@ function Gallery({ photos, name, zoom }: { photos: Photo[]; name: string; zoom: 
 }
 
 function Purchase({ product, active }: { product: ProductData; active: Sku }) {
+  const navigate = useNavigate()
+  const mutation = useCartMutation()
+  const running = useRef(false)
+  const [requested, setRequested] = useState(1)
+  const qty = Math.min(requested, active.so_luong_ton)
+  const line = purchase(product.bien_the, active.ma_bien_the, qty)
+  const busy = mutation.isPending
+  const favoriteBike = variants.find((variant) => variant.sku === active.ma_sku)?.bike
+
+  function add() {
+    if (!line || running.current) return
+    running.current = true
+    mutation.mutate(() => cartApi.add(line), {
+      onSuccess: () => navigate('/gio-hang'),
+      onSettled: () => { running.current = false },
+    })
+  }
+
+  return (
+    <>
+      {qty > 0 && (
+        <div className="row">
+          Số lượng
+          <Quantity qty={qty} max={active.so_luong_ton} set={setRequested} disabled={busy} />
+          {favoriteBike && <Favorite bike={favoriteBike} />}
+        </div>
+      )}
+      <button className="primary" disabled={!line || busy} onClick={add}>
+        <ShoppingBag size={18} /> {busy ? 'Đang thêm vào giỏ…' : 'Thêm vào giỏ'}
+      </button>
+      {mutation.error && (
+        <p role="alert" className="danger">
+          {mutation.error.message}
+          {mutation.error instanceof CartApiError && mutation.error.status === 401 && (
+            <> <Link className="link" to="/dang-nhap">Đăng nhập</Link></>
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+
+function DemoPurchase({ product, active }: { product: ProductData; active: Sku }) {
   const { bag, setBag } = useDemo()
   const nav = useNavigate()
   const [requested, setQuantityRequested] = useState(1)

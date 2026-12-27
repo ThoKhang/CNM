@@ -1,4 +1,4 @@
-// Run against a dedicated seeded API and Vite dev server.
+// Run against a dedicated seeded API and Vite dev server with VITE_CART_MODE=mock.
 const { chromium } = require('playwright-core')
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')

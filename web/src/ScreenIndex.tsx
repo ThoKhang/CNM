@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { Logo, SearchBox, Empty } from './components/UI'
 import { normalize } from './features/catalog/sample'
+import { isDemoCart } from './features/cart/api'
 
 type Screen = [code: string, title: string, url: string]
 const sections: { name: string; screens: Screen[] }[] = [
@@ -22,7 +23,7 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K03', 'Địa chỉ giao hàng', '/tai-khoan/dia-chi'],
       ['K03b', 'Thêm địa chỉ', '/tai-khoan/dia-chi?them=1'],
       ['K07', 'Giỏ hàng', '/gio-hang'],
-      ['K08', 'Xác nhận đơn hàng', '/thanh-toan'],
+      ['K08', isDemoCart ? 'Xác nhận đơn hàng' : 'Kiểm tra đơn hàng', '/thanh-toan'],
       ['K09', 'Thanh toán thành công', '/ket-qua'],
       ['K10', 'Đơn hàng của tôi', '/don-hang'],
       ['K10b', 'Chi tiết đơn hàng', '/don-hang/XD-20261226-0001'],
@@ -88,7 +89,7 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K06p1', 'Ridge X3 Trail', '/san-pham/ridge-x3'],
       ['K06p2', 'City S1 Classic', '/san-pham/city-s1'],
       ['K06p3', 'Terra G2 Gravel', '/san-pham/terra-g2'],
-      ['K07b', 'Giỏ hàng · Giá thay đổi', '/gio-hang?doi-gia=1'],
+      ...(isDemoCart ? ([['K07b', 'Giỏ hàng · Giá thay đổi', '/gio-hang?doi-gia=1']] satisfies Screen[]) : []),
       ['K09b', 'Đang kiểm tra thanh toán', '/ket-qua?tt=cho'],
       ['K09c', 'Thanh toán thất bại', '/ket-qua?tt=loi'],
       ['K09d', 'Phiên thanh toán đã hết hạn', '/ket-qua?tt=het'],
