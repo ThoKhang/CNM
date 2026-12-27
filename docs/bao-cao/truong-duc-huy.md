@@ -7,14 +7,49 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Trang chi tiết xe đã ghép vào develop. Cần nối quản trị sản phẩm và thay thao tác mua thử bằng giỏ thật. |
+| Trạng thái | Chi tiết xe và chọn SKU đã chạy. **Trang quản trị sản phẩm và kho vẫn dùng dữ liệu mẫu.** API sản phẩm đã có trên develop. |
 | Người duyệt đề xuất | Trần Công Huy (CH) |
 | Tên dùng trên nhánh | `duchuy` |
-| Nhánh FE mẫu | `featurefe/duchuy-sanpham` |
-| Commit và tiêu đề PR mẫu | `featurefe/duchuy-sanpham: Đổi ảnh theo màu xe đã chọn` |
+| Nhánh FE mẫu | `featurefe/duchuy-quanlysanpham` |
+| Commit và tiêu đề PR mẫu | `featurefe/duchuy-quanlysanpham: Đọc và cập nhật sản phẩm quản trị qua API` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Nhận bộ lọc từ Nguyễn Huỳnh, thao tác giỏ từ Công Huy và khối đánh giá từ Châu. |
+| Phối hợp trong buổi tới | Minh Huy bàn giao phiên admin và giữ lựa chọn qua đăng nhập. Đức Huy nối form sản phẩm, truyền SKU thật cho Trần Công Huy và kiểm tra lại giỏ. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="kiem-tra-2712"></a>
+## Sau khi ghép ngày 27/12/2026 · Việc cần làm tiếp
+
+**Bản kiểm tra** · [FE `41d2179`](https://github.com/ThoKhang/CNM/commit/41d217984ede3adeb88d3c124bf98012543bb015) · [BE `14af319`](https://github.com/ThoKhang/CNM-be/commit/14af3197607dfa4ca42cd5ce4d33a0259df11320) · Báo cáo chung ở thư mục DoAnCMN, tệp `KIEM-TRA-DEVELOP-27-12-2026.md`.
+
+Đã có [PR BE #14 về sản phẩm](https://github.com/ThoKhang/CNM-be/pull/14), [PR BE #13 về lịch sử kho](https://github.com/ThoKhang/CNM-be/pull/13) và [PR FE #14 về đăng nhập](https://github.com/ThoKhang/CNM/pull/14). Hai PR của Đức Huy trong đợt này thuộc **backend**. [check-product.cjs](../../web/scripts/check-product.cjs) đã qua ở 360, 768 và 1280 px trên DB thử có dữ liệu. Chưa đủ bằng chứng để chốt phần quản trị từ giao diện.
+
+### Làm trước · FE-DH-2 · Sản phẩm mới không hiện ở trang quản trị
+
+**Cách tái hiện.** Đăng nhập admin trên DB thử đã nạp 6 sản phẩm. Tạo một mẫu tên riêng bằng `POST /api/v1/admin/products`, ghi lại `ma_san_pham` và xác nhận API chi tiết trả 200. Mở DevTools, chọn Network, tải lại `/admin/san-pham`. Lượt kiểm tra chỉ thấy yêu cầu hồ sơ `/me`, không thấy yêu cầu danh sách. Tìm theo tên mới không có kết quả. [Products](../../web/src/features/admin/Manage.tsx#L271) đang vẽ từ `bikes.map`.
+
+**Cách sửa đề nghị**
+
+1. Tạo hàm gọi danh sách, chi tiết, tạo, sửa và xóa trong `web/src/features/admin/`. Dùng [HTTP client](../../web/src/lib/http/client.ts) có sẵn CSRF và cookie, giữ [RequireAdmin](../../web/src/features/auth/RouteGuards.tsx). Lấy `ma_san_pham` làm khóa. Trang khách đọc theo slug, trang quản trị gọi theo ID. Đổi cả link sửa và phần đọc tham số của `ProductEditor` để tránh gửi slug vào API yêu cầu ID.
+2. Thay danh sách cứng bằng `GET /api/v1/admin/products`. Truyền `q`, `trang_thai_ban`, `noi_bat`, `sort`, `page`, `per_page` theo [hợp đồng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/08-hop-dong-api.md). Đọc `data` và `meta.total`, `meta.last_page`. Khi đổi bộ lọc, về trang 1. Tránh lọc hoặc chia trang lần nữa trên dữ liệu của một trang. Hiển thị riêng lúc tải, rỗng, lỗi và nút thử lại.
+3. Khi tạo, gửi `ten_san_pham`, `duong_dan_tinh`, `ma_danh_muc`, `ma_thuong_hieu`, `gia_co_ban` cùng các cờ cần thiết. Chuyển giá thành số nguyên và cờ thành boolean. Khi sửa, đọc `GET /admin/products/{id}` rồi `PATCH` các trường đã đổi. Không gửi tồn hoặc giá SKU qua form mẫu. Chặn nhấn lưu lặp, gắn lỗi 422 vào từng trường, tải lại danh sách và chi tiết sau khi thành công.
+4. Xác nhận trước khi xóa. `DELETE` trả 204 thì bỏ dòng và tải lại trang phù hợp. Gặp 409 vì đã có SKU, ảnh hoặc dữ liệu liên quan thì giữ dòng, đề nghị ngừng bán với `trang_thai_ban=false`. Khi API lỗi, không báo lưu thành công hoặc thay bằng danh sách tĩnh.
+
+**Điều kiện đạt.** Tạo mẫu chưa có SKU trong giao diện, tải lại vẫn thấy đúng ID, đổi tên và cờ nổi bật, lọc, sửa và xóa mẫu thử. Đối chiếu Network và tải lại trang sau mỗi lần lưu. Thử xóa mẫu đang có SKU để xác nhận 409. Khách hàng thường bị chặn, admin hợp lệ dùng được. Tách công việc biến thể và ảnh vì năm API trên mới quản lý cấp mẫu.
+
+### Phối hợp ngay · FE-DH-3 · Truyền đúng SKU sang giỏ
+
+- [Purchase](../../web/src/features/catalog/Product.tsx#L305) còn dò mã, giá và tồn trong mảng `variants` mẫu. SKU chỉ có trong API có thể hiển thị nhưng không mua được. Cùng Công Huy thay phụ thuộc này bằng biến thể thực, `ma_bien_the` và số lượng hợp lệ. Kiểm cả mã mới ngoài bộ mẫu, mã sai, SKU 101 còn hàng và 102 hết hàng.
+- [Minh Huy](pham-minh-huy.md#kiem-tra-2712) phụ trách giữ giỏ qua đăng nhập. Đức Huy đối chiếu đầu ra trang xe và nội dung trang xác nhận. Chỉ chọn một Aero R1 Carbon `AERO-R1-54`, bấm thanh toán rồi đăng nhập. Hiện trang đổi sang Đi Học 01, tổng 6.430.000 ₫. Với bộ mẫu phải giữ Aero R1 và 33.020.000 ₫ gồm phí giao hàng. **Mua ngay** đã giữ đúng xe. Thử riêng cả hai đường đi, chờ chuyển hướng xong mới kiểm SKU.
+- Nếu health trả 200 nhưng trang chi tiết 404, kiểm tra [dữ liệu mẫu](../../web/README.md#dữ-liệu-cho-trang-chi-tiết-sản-phẩm). DB phát triển ở lần kiểm tra có 0 sản phẩm. Dùng DB thử đã nạp mẫu và tài khoản hợp lệ để xác minh luồng có dữ liệu.
+
+### Sau khi có API kho · FE-DH-4 đến FE-DH-6
+
+[Stock](../../web/src/features/admin/Manage.tsx#L544) đang đọc `variants`, `useDemo()` và mảng lịch sử cố định. Chốt với [phiếu BE](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/truong-duc-huy.md#kiem-tra-2712) ba API **dự kiến** gồm `GET /api/v1/admin/inventory`, `GET /api/v1/admin/inventory/{id}/history` và `POST /api/v1/admin/inventory/{id}/movements`. Chỉ cho admin nhập hoặc điều chỉnh có lý do. Sau khi ghi thành công, đọc lại tồn và lịch sử. Dòng giữ và trả do đơn hàng tạo chỉ để xem. Kiểm thao tác hủy lặp ở hai tab, tồn chỉ tăng một lần và lịch sử cùng mã đơn.
+
+**Khi gửi PR.** Chạy `npm.cmd run lint`, `npm.cmd test` và `npm.cmd run build` tại `CNM/web`. Ghi vào nhật ký mã mẫu, SKU, ảnh sau tải lại, kết quả 201/200/204/409/422, các SHA và ca còn chờ BE. Che cookie, token và thông tin tài khoản.
+
+<details>
+<summary>Lịch sử ngày 25/12/2026 · Xem tình trạng và kế hoạch trước khi ghép</summary>
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 
@@ -24,15 +59,17 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 `FE-DH-1` và phần chọn SKU của `FE-DH-3` đã vào `develop` qua `11fc21a`. Trang [chi tiết xe](../../web/src/features/catalog/Product.tsx) đọc API, có ảnh, phóng to, thông số và sản phẩm liên quan. [3/3 bài kiểm thử](../../web/tests/product.test.mjs) đạt. Thử trên Chrome với xe `xe-mau-di-hoc-01`, khung M giá 6.400.000 ₫ còn 1 xe, khung L giá 7.200.000 ₫ hết hàng và nút mua bị khóa.
 
-### Lỗi và giới hạn hiện tại
+### Lỗi và giới hạn ghi nhận ngày 25/12
 
 Khi MySQL phát triển chưa có xe mẫu, API chi tiết trả 404 dù health trả 200. Với DB thử đã nạp mẫu, trang đọc được xe. Trong `Purchase`, nút mua chỉ bật nếu mã, giá và tồn khớp dữ liệu mẫu React. Vì vậy SKU mới có thể hiện đúng thông tin nhưng chưa mua được. Chưa thấy lỗi chọn biến thể trong các ca đã chạy.
 
-### Việc còn lại theo thứ tự ưu tiên
+### Kế hoạch tại ngày 25/12
 
 1. Dùng [hướng dẫn nạp mẫu](../../web/README.md#dữ-liệu-cho-trang-chi-tiết-sản-phẩm) trên DB phát triển. Ghép `FE-DH-2` với năm API quản trị mẫu sản phẩm trên nhánh BE `f5429a9` sau khi thống nhất phiên admin với Minh Huy. Không sửa tồn tại form giá.
 2. Cùng Công Huy truyền `ma_bien_the` và số lượng thực sang giỏ hoặc mua ngay. Nhận khối đánh giá từ Châu. Thử lại T1 với SKU 101, 102, ID sai và một SKU chỉ có trong API.
 3. Hoàn thiện biến thể, ảnh riêng và chung, kho và lịch sử giữ hoặc trả (`FE-DH-3–6`). Chụp T2–T4 sau khi mua và hủy trên hai tab, đối chiếu mã đơn và số tồn.
+
+</details>
 
 ## Kết quả chịu trách nhiệm tại CNM
 
@@ -49,7 +86,7 @@ Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
 ```powershell
-node tools/nhom-git.mjs mau duchuy sanpham "Đổi ảnh theo màu xe đã chọn"
+node tools/nhom-git.mjs mau duchuy quanlysanpham "Đọc và cập nhật sản phẩm quản trị qua API"
 ```
 
 ## Đầu vào và người cần phối hợp
@@ -58,15 +95,15 @@ NH giao phân loại và router. CH cung cấp hai nút thêm giỏ, mua ngay. N
 
 ## Việc phải giao tại FE
 
-Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nhận đến 25/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
+Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm cập nhật đến 27/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
 
 - [x] **FE-DH-1 · 21–23/12** — **Đã tự kiểm.** Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
-- [ ] **FE-DH-2 · 24–25/12** — **Chưa nối quản trị.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
-- [ ] **FE-DH-3 · 26–28/12** — **Đã có chọn SKU.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
+- [ ] **FE-DH-2 · 24–25/12** — **API cấp mẫu đã có, màn hình vẫn dùng dữ liệu tĩnh.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
+- [ ] **FE-DH-3 · 26–28/12** — **Đã chọn được SKU, thao tác mua còn phụ thuộc bộ mẫu.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
 - [ ] **FE-DH-4 · 29/12** — **Giao diện mẫu.** Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
 - [ ] **FE-DH-5 · 30/12** — **Chưa thử đồng thời.** Chạy mua và hủy trên hai tab cùng CH, tải lại tồn sau thay đổi. Ghi bằng chứng màn hình cho H03.
 
-- [ ] **FE-DH-6 · 25–29/12** — **Chưa nối sổ kho.** Hiển thị tách biệt nhập, điều chỉnh thủ công và dòng giữ/trả từ đơn. Không thêm nút cho phép admin tự gửi lệnh giữ hoặc trả của đơn.
+- [ ] **FE-DH-6 · 25–29/12** — **Dịch vụ BE đã có, màn hình chờ API kho.** Hiển thị tách biệt nhập, điều chỉnh thủ công và dòng giữ/trả từ đơn. Không thêm nút cho phép admin tự gửi lệnh giữ hoặc trả của đơn.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -103,6 +140,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | --- | --- | --- | --- | --- | --- | --- |
 | 25/12/2026 09:32 | FE-DH-1 · K06-01–11 và K06-13 | Chi tiết đọc API, gallery và chọn SKU | 81d3af7 + thay đổi DH cục bộ | b2c2a32 + thay đổi DH cục bộ | Chrome, xem dưới | Chờ ghép và duyệt, chưa tạo PR |
 | 25/12/2026 · **Kiểm tra chung** | FE-DH-1, 3 · K06 | Ghép `c74e5e6` qua `11fc21a` | `7954182` | `7dcdc53` | 3/3 bài đạt, đã thử ảnh và hai biến thể với API | Nối quản trị, giỏ và đánh giá |
+| 27/12/2026 · **Kiểm tra chung** | FE-DH-1, 2, 3, 4, 6 · K06, A06, H03 | Kiểm tra chi tiết, quản trị, giỏ và kho | `41d2179` | `14af319` gồm #14, #13 | Trang xe đạt ở 3 kích thước. Mẫu tạo qua API không hiện ở admin | Nối danh sách và form trước, phối hợp thử giỏ và kho |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -115,6 +153,8 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-DH-T3 | — | — | — | Chưa chạy | — |
 | FE-DH-T4 | — | — | — | Chưa chạy | — |
 | FE-DH-T1 · kiểm tra lại · 25/12/2026 | Chrome mở xe mẫu đã nạp dữ liệu và chuyển M sang L | Cập nhật giá, tồn, khóa mua khi hết | M còn 1, L hết, giá đổi đúng | Đạt trên API thử | [Ảnh M](dh/1280.jpg) · [Ảnh L](dh/102.jpg) |
+| FE-DH-2 · 27/12/2026 | Admin tạo mẫu bằng API rồi tải lại trang quản trị | Thấy đúng ID và tên mới | Không gọi API danh sách, không thấy mẫu | Chưa tích hợp | [Products](../../web/src/features/admin/Manage.tsx#L271) |
+| FE-DH-T1 · 27/12/2026 | Chạy `check-product.cjs` ở 360, 768, 1280 px | Chọn đúng ảnh, giá, trạng thái tồn | Các ca trong script đạt. Chưa kiểm hết chuyển phiên trong script | Đạt trong phạm vi script | [Kịch bản](../../web/scripts/check-product.cjs) |
 
 ### FE-DH-1 · Kết quả tự kiểm
 
