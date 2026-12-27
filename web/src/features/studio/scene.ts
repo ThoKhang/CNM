@@ -93,7 +93,13 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
   function render() {
     renderer.render(scene, camera)
   }
+  const switchAngle = 0.36
+  let transition: { start: number; angle: number } | undefined
+  function stopTransition() {
+    transition = undefined
+  }
   function reset() {
+    stopTransition()
     controls.target.copy(center)
     camera.position.set(0.39, 0.14, 1).setLength(distance).add(center)
     const rotating = controls.autoRotate
@@ -121,6 +127,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
     render()
   }
   controls.addEventListener('change', render)
+  controls.addEventListener('start', stopTransition)
   controls.addEventListener('start', onDrag)
   reset()
   fit()
@@ -133,12 +140,21 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
   function tick(time: number) {
     const dt = Math.min(0.05, (time - last) / 1000)
     last = time
-    controls.update(dt)
-    frame = requestAnimationFrame(tick)
+    if (transition) {
+      const progress = Math.min(1, Math.max(0, (time - transition.start) / 620))
+      const remaining = switchAngle * (1 - progress) ** 3
+      controls.rotateLeft(transition.angle - remaining)
+      transition.angle = remaining
+      if (progress === 1) stopTransition()
+    } else if (controls.autoRotate) {
+      controls.update(dt)
+    }
+    if (transition || controls.autoRotate) frame = requestAnimationFrame(tick)
   }
   function animate() {
     cancelAnimationFrame(frame)
-    if (visible && controls.autoRotate && !document.hidden) frame = requestAnimationFrame(tick)
+    if (visible && (transition || controls.autoRotate) && !document.hidden)
+      frame = requestAnimationFrame(tick)
   }
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
@@ -153,6 +169,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
   canvas.addEventListener('wheel', passiveWheel, { capture: true, passive: true })
   return {
     select(bike: Bike) {
+      const switching = Boolean(model)
       release(model)
       model = makeBicycle(bike)
       scene.add(model)
@@ -160,16 +177,30 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
       shadow.floor.children[1].position.x = -x
       shadow.floor.children[2].position.x = x
       reset()
+      // Reuse the render loop. Any manual input takes over at the current angle.
+      if (
+        switching &&
+        visible &&
+        !controls.autoRotate &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        transition = { start: performance.now(), angle: switchAngle }
+        controls.rotateLeft(-transition.angle)
+        animate()
+      }
     },
     spin(on: boolean) {
+      if (on) stopTransition()
       controls.autoRotate = on
       animate()
     },
     zoom(closer: boolean) {
+      stopTransition()
       if (closer) controls.dollyIn(0.82)
       else controls.dollyOut(0.82)
     },
     turn(dx: number, dy: number) {
+      stopTransition()
       controls.rotateLeft(dx)
       controls.rotateUp(dy)
     },
@@ -180,6 +211,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
       cancelAnimationFrame(frame)
       size.disconnect()
       observer.disconnect()
+      controls.removeEventListener('start', stopTransition)
       controls.removeEventListener('start', onDrag)
       controls.removeEventListener('change', render)
       controls.dispose()

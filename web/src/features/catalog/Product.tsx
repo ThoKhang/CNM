@@ -266,7 +266,7 @@ function Gallery({
         <Viewer bike={model} />
       ) : (
         <button className="photo main-image" aria-label="Phóng to ảnh" onClick={() => setOpen(true)}>
-          <img className="bike-image" src={photo.duong_dan_anh} alt={name} />
+          <img key={photo.ma_hinh_anh} className="bike-image" src={photo.duong_dan_anh} alt={name} />
           <Expand size={22} />
         </button>
       )}

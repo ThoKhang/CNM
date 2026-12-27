@@ -24,9 +24,11 @@ export function Studio({ selected }: { selected?: Bike }) {
   return (
     <section className="studio">
       <div className="container">
-        <div className="studio-caption">
+        <div className="studio-caption" data-reveal>
           <div className="kicker">Trải nghiệm 3D</div>
-          <Heading>{current.name}</Heading>
+          <Heading key={current.id} aria-live="polite">
+            {current.name}
+          </Heading>
           <p className="studio-description">{current.description}</p>
           <dl>
             <div>
@@ -46,7 +48,7 @@ export function Studio({ selected }: { selected?: Bike }) {
             Chi tiết xe <ArrowUpRight size={18} />
           </Link>
         </div>
-        <div className="studio-model">
+        <div className="studio-model" data-reveal>
           <Viewer bike={current} />
           <p>
             <Orbit size={17} /> Kéo để xoay 360°
@@ -54,7 +56,7 @@ export function Studio({ selected }: { selected?: Bike }) {
             <span className="touch-guide">· Chụm hai ngón để thu phóng</span>
           </p>
         </div>
-        <div className="model-switcher" aria-label="Chọn mẫu xe">
+        <div className="model-switcher" data-reveal aria-label="Chọn mẫu xe">
           {models.map((bike) => (
             <button
               key={bike.id}

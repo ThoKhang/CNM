@@ -1,10 +1,10 @@
 // Các màn hình đọc cùng một bộ dữ liệu mẫu, không gọi máy chủ.
 export const categories = [
-  { slug: 'duong-truong', name: 'Đường trường', title: 'Xe đua', cover: 'race' },
-  { slug: 'dia-hinh', name: 'Địa hình', title: 'Địa hình', cover: 'trail' },
-  { slug: 'do-thi', name: 'Đường phố', title: 'Đường phố', cover: 'urban' },
-  { slug: 'gravel', name: 'Gravel', title: 'Gravel', cover: 'terra' },
-  { slug: 'phu-kien', name: 'Phụ kiện', title: 'Phụ kiện', cover: 'hat' },
+  { slug: 'duong-truong', name: 'Đường trường', title: 'Xe đua', cover: 'race.jpg' },
+  { slug: 'dia-hinh', name: 'Địa hình', title: 'Địa hình', cover: 'trail.jpg' },
+  { slug: 'do-thi', name: 'Đường phố', title: 'Đường phố', cover: 'urban.jpg' },
+  { slug: 'gravel', name: 'Gravel', title: 'Gravel', cover: 'expedition.webp' },
+  { slug: 'phu-kien', name: 'Phụ kiện', title: 'Phụ kiện', cover: 'summit.webp' },
 ] as const
 
 export type Variant = { sku: string; size: string; price: number; stock: number }

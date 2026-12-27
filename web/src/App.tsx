@@ -6,6 +6,7 @@ import { oauthResult } from './features/auth/oauth'
 import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
+import { useStoreMotion } from './components/storeMotion'
 import { About } from './features/catalog/About'
 import { Showroom } from './features/studio/Showroom'
 import { Demo, useDemoState } from './demo'
@@ -49,9 +50,7 @@ function SessionRoutes() {
   const data = useDemoState()
   const { pathname } = useLocation()
   const { toast, notify } = data
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+  useStoreMotion(pathname)
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => notify(''), 3000)
