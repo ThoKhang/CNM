@@ -44,7 +44,7 @@ const loading = (
 export default function App() {
   const { user } = useAuth()
   const result = oauthResult(useLocation())
-  if (result) return <OAuthCallback error={result.error} />
+  if (result) return <OAuthCallback {...result} />
   // Sổ địa chỉ và đơn hàng mẫu còn nằm trong state React ngoài QueryClient.
   return <SessionRoutes key={user?.ma_nguoi_dung ?? 'guest'} />
 }

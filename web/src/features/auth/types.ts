@@ -1,4 +1,5 @@
 export type SocialProvider = 'google' | 'facebook'
+type SocialEntry = string | { nha_cung_cap?: string; provider?: string }
 
 export type RegisterPayload = {
   ho_ten: string
@@ -32,8 +33,10 @@ export type AuthUser = {
   da_xac_thuc_email?: boolean
   ngay_tao: string | null
   ngay_cap_nhat: string | null
-  nha_cung_cap_da_lien_ket: SocialProvider[]
-  socialAccounts: Array<{
+  nha_cung_cap_da_lien_ket?: SocialEntry[]
+  tai_khoan_mang_xa_hoi?: SocialEntry[]
+  social_providers?: SocialEntry[]
+  socialAccounts?: Array<{
     ma_tai_khoan_mxh: string
     nha_cung_cap: SocialProvider
     ngay_lien_ket: string | null

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Field, Crumb, Empty, Initials } from '../../components/UI'
 import { ChangePasswordCard } from '../auth/ChangePasswordCard'
+import { SocialConnectionsCard } from '../auth/SocialConnectionsCard'
 import { useDemo } from '../../demo'
 import { LogoutButton } from '../auth/LogoutButton'
 import { verificationPath } from '../auth/registration'
@@ -75,7 +76,7 @@ export function Account({
 }
 export function Profile() {
   const { user } = useAuth()
-  const { profile, setProfile, notify, changes, update } = useDemo()
+  const { profile, setProfile, notify } = useDemo()
   const [image, setImage] = useState('')
   return (
     <Account title="Hồ sơ cá nhân">
@@ -127,29 +128,7 @@ export function Profile() {
         <button className="primary end">Lưu thay đổi</button>
       </form>
       <ChangePasswordCard />
-      <div className="panel">
-        <h3>Tài khoản liên kết</h3>
-        {(['google', 'facebook'] as const).map(provider => {
-          const s = provider === 'google' ? 'Google' : 'Facebook'
-          const linked = user?.nha_cung_cap_da_lien_ket?.includes(provider)
-          const active = changes[s] ? changes[s] === 'on' : linked
-          return (
-            <div className="row" key={s}>
-              <strong>{s}</strong>
-              <span className="muted">{active ? 'Đã kết nối' : 'Chưa kết nối'}</span>
-              <button
-                className="secondary"
-                onClick={() => {
-                  update({ ...changes, [s]: active ? 'off' : 'on' })
-                  notify('Thao tác mẫu. Liên kết trên tài khoản chưa thay đổi.')
-                }}
-              >
-                {active ? 'Gỡ liên kết' : 'Liên kết'}
-              </button>
-            </div>
-          )
-        })}
-      </div>
+      <SocialConnectionsCard />
     </Account>
   )
 }

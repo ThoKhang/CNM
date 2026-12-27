@@ -30,7 +30,7 @@ function feedbackFor(error: unknown): Feedback {
 }
 
 export function LoginPage() {
-  const { user, status, setAuthenticatedUser, sessionCheckFailed } = useAuth()
+  const { user, status, setAuthenticatedUser, sessionCheckFailed, sessionRequestId } = useAuth()
   const { pathname, state, search } = useLocation()
   const navigate = useNavigate()
   const admin = pathname.startsWith('/admin/')
@@ -98,6 +98,7 @@ export function LoginPage() {
         </div>
         {reason === 'expired' && <div role="status" className="notice">Phiên đã hết hạn. Vui lòng đăng nhập lại.</div>}
         {reason === 'locked' && !error.message && <div role="alert" className="form-error">Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.</div>}
+        {reason && sessionRequestId && !error.message && <small>Mã tra cứu: {sessionRequestId}</small>}
         {error.message && (
           <div role="alert" className="form-error">
             {error.message}

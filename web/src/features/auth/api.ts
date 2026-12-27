@@ -1,6 +1,8 @@
-import { http } from '../../lib/http'
+import { ApiError, http } from '../../lib/http'
+import { redirectToSocialLink } from './oauth'
 import type {
   AuthUser, ForgotPasswordPayload, RegisterPayload, ResendEmailPayload, ResetPasswordPayload, VerifyEmailPayload,
+  SocialProvider,
 } from './types'
 
 // Mỗi POST dùng interceptor Sanctum để lấy cookie CSRF, kể cả lần thử lại sau 419.
@@ -30,6 +32,36 @@ export async function resetPassword(payload: ResetPasswordPayload, signal?: Abor
 export async function getMe(signal?: AbortSignal): Promise<AuthUser> {
   const response = await http.get<{ data: AuthUser }>('/api/v1/me', { signal })
   return response.data.data
+}
+
+type LinkResponse = { redirect_url?: string; url?: string; data?: { redirect_url?: string; url?: string } }
+
+export async function startSocialLink(
+  provider: SocialProvider,
+  signal?: AbortSignal,
+  options: { userId?: string; currentPassword?: string } = {},
+): Promise<void> {
+  const current = await getMe(signal)
+  if (!current?.ma_nguoi_dung || current.trang_thai_hoat_dong !== true ||
+      (options.userId && current.ma_nguoi_dung !== options.userId)) {
+    throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng tải lại hồ sơ.')
+  }
+  const path = '/api/v1/me/social/' + provider + '/link'
+  const payload = options.currentPassword ? { mat_khau_hien_tai: options.currentPassword } : {}
+  let redirect: string | undefined
+  try {
+    const { data } = await http.post<LinkResponse>(path, payload, { signal, retryOnCsrfMismatch: true })
+    redirect = data?.redirect_url ?? data?.data?.redirect_url ?? data?.url ?? data?.data?.url
+  } catch (error) {
+    // Chỉ dự phòng cho endpoint chưa hỗ trợ. Không bỏ qua lỗi phiên hoặc xác nhận mật khẩu.
+    if (!(error instanceof ApiError) || error.response?.config.url !== path ||
+        ![404, 405, 501].includes(error.status)) throw error
+  }
+  if (!signal?.aborted) redirectToSocialLink(provider, redirect)
+}
+
+export async function unlinkSocialProvider(provider: SocialProvider, signal?: AbortSignal): Promise<void> {
+  await http.delete('/api/v1/me/social/' + provider, { signal, retryOnCsrfMismatch: true })
 }
 
 type LoginPayload = { dinh_danh: string; mat_khau: string }
