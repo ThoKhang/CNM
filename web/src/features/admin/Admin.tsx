@@ -1,8 +1,10 @@
 import { Routes, Route, Navigate } from 'react-router'
 import { AdminLayout, Heading } from './Layout'
 import { Dashboard, AdminProfile } from './Dashboard'
-import { Users, Products, ProductEditor, Stock } from './Manage'
+import { Users, DemoProductPage, Stock } from './Manage'
 import { Taxonomy } from './Taxonomy'
+import { ProductEditor } from './products/ProductEditor'
+import { Products } from './products/Products'
 import { Sales, Transactions, Webhooks, Ratings, MailLog } from './Operations'
 import { Chat } from '../support/Chat'
 
@@ -19,9 +21,10 @@ export default function Admin() {
         <Route path="danh-muc" element={<Taxonomy key="categories" />} />
         <Route path="thuong-hieu" element={<Taxonomy key="brands" brand />} />
         <Route path="san-pham" element={<Products />} />
+        <Route path="san-pham/them" element={<ProductEditor />} />
         <Route path="san-pham/:id" element={<ProductEditor />} />
-        <Route path="bien-the" element={<ProductEditor mode="variants" />} />
-        <Route path="hinh-anh" element={<ProductEditor mode="images" />} />
+        <Route path="bien-the" element={<DemoProductPage mode="variants" />} />
+        <Route path="hinh-anh" element={<DemoProductPage mode="images" />} />
         <Route path="kho" element={<Stock />} />
         <Route path="kho/lich-su" element={<Stock history />} />
         <Route path="don-hang/:id?" element={<Sales />} />

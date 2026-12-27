@@ -4,8 +4,7 @@ import { Plus, Pencil, Upload, Check, History, ArrowLeft, Trash2 } from 'lucide-
 import { Heading, Table, SummaryCard } from './Layout'
 import { Field, Status } from '../../components/UI'
 import { useDemo, orderTotal, states } from '../../demo'
-import { bikes, variants, formatPrice, categories } from '../catalog/sample'
-import { BikeImage } from '../catalog/ShopPanels'
+import { bikes, variants, formatPrice } from '../catalog/sample'
 
 const people = ['Minh An', 'Đức Lâm', 'Linh Chi', 'Hoàng Nam', 'Khánh Vy', 'Quỳnh Anh']
 const email = ['minh.an', 'lam', 'chi', 'nam', 'vy', 'qa']
@@ -174,48 +173,16 @@ export function Users({ edit = false }: { edit?: boolean }) {
   )
 }
 const productPath = '/admin/san-pham'
-export function Products() {
-  return (
-    <>
-      <Heading
-        action={
-          <Link className="primary" to={productPath + '/them'}>
-            <Plus size={18} />
-            Thêm sản phẩm
-          </Link>
-        }
-      >
-        Sản phẩm
-      </Heading>
-      <Table
-        columns={['Tên sản phẩm', 'Danh mục', 'Thương hiệu', 'Giá cơ bản', 'Biến thể', 'Trạng thái bán']}
-        placeholder="Tên sản phẩm hoặc SKU"
-        filters={['Danh mục', 'Thương hiệu', 'Trạng thái bán']}
-        rows={bikes.map((b) => ({
-          cells: [
-            <span key="product" className="product-cell">
-              <BikeImage bike={b} />
-              {b.name}
-            </span>,
-            b.category.name,
-            b.brand,
-            formatPrice(b.variants[0].price),
-            b.variants.length,
-            <Status key="status">Đang bán</Status>,
-          ],
-          query: [b.name, ...b.variants.map((v) => v.sku)].join(' '),
-          tags: [b.category.name, b.brand, 'Đang bán'],
-          url: productPath + '/' + b.id,
-        }))}
-      />
-    </>
-  )
-}
-export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'variants' }) {
-  const { id } = useParams()
+type EditorMode = 'images' | 'variants'
+export function DemoProductPage({ mode }: { mode: EditorMode }) {
   const [params] = useSearchParams()
-  const add = id === 'them'
-  const bike = bikes.find((b) => b.id === (id || params.get('xe'))) || bikes[0]
+  const slug = params.get('xe')
+  const bike = slug === null ? bikes[0] : bikes.find(b => b.id === slug)
+  if (!bike) return <Link to={productPath}>Không tìm thấy sản phẩm. Quay lại danh sách</Link>
+  return <DemoProductEditor key={bike.id} mode={mode} bike={bike} />
+}
+
+function DemoProductEditor({ mode, bike }: { mode: EditorMode; bike: typeof bikes[number] }) {
   const [idx, select] = useState(0)
   const [images, setImages] = useState(['/images/' + bike.image + '.jpg'])
   const [current, setCurrent] = useState(0)
@@ -223,7 +190,7 @@ export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'v
   const v = bike.variants[idx],
     key = '?xe=' + bike.id
   const tabs = [
-    ['Thông tin', productPath + '/' + bike.id],
+    ['Thông tin', productPath + '?q=' + encodeURIComponent(bike.name)],
     ['Biến thể', '/admin/bien-the' + key],
     ['Hình ảnh', '/admin/hinh-anh' + key],
     ['Tồn kho', '/admin/kho'],
@@ -240,86 +207,20 @@ export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'v
           ) : (
             <button className="primary" type="submit" form="edit-product">
               <Check size={16} />
-              {mode === 'images' ? 'Lưu thứ tự' : 'Lưu sản phẩm'}
+              Lưu thứ tự
             </button>
           )
         }
       >
-        {mode === 'info'
-          ? add
-            ? 'Thêm sản phẩm'
-            : 'Chỉnh sửa sản phẩm'
-          : bike.name + ' / ' + (mode === 'images' ? 'Thư viện ảnh' : 'Biến thể')}
+        {bike.name + ' / ' + (mode === 'images' ? 'Thư viện ảnh' : 'Biến thể')}
       </Heading>
-      {!add && (
-        <div className="actions">
-          {tabs.map(([s, path], i) => (
-            <Link
-              className={'chip ' + (['info', 'variants', 'images'][i] === mode ? 'active' : '')}
-              key={s}
-              to={path}
-            >
-              {s}
-            </Link>
-          ))}
-        </div>
-      )}
-      {mode === 'info' && (
-        <form
-          id="edit-product"
-          className="admin-split"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save(productPath)
-          }}
-        >
-          <div className="stack">
-            <div className="panel">
-              <h3>Thông tin chung</h3>
-              <div className="pair">
-                <Input title="Tên xe" value={add ? '' : bike.name} />
-                <Input title="Giá cơ bản" value={add ? '' : formatPrice(v.price)} />
-                <Input title="Danh mục" options={categories.map((c) => c.name)} value={bike.category.name} />
-                <Input
-                  title="Thương hiệu"
-                  value={bike.brand}
-                  options={[...new Set(bikes.map((b) => b.brand))]}
-                />
-              </div>
-              <Field title="Mô tả">
-                <textarea defaultValue={add ? '' : bike.description} />
-              </Field>
-            </div>
-            <div className="panel">
-              <h3>Thông số kỹ thuật</h3>
-              <div className="pair">
-                <Input title="Chất liệu" value={add ? '' : bike.material} />
-                <Input
-                  title={bike.wheel ? 'Kích thước bánh' : 'Vòng đầu'}
-                  value={add ? '' : bike.wheel || '55–59 cm'}
-                />
-              </div>
-            </div>
-          </div>
-          <div className="panel">
-            <div className="row">
-              <h3>Ảnh đại diện</h3>
-              {!add && (
-                <Link className="link" to={tabs[2][1]}>
-                  Thư viện
-                </Link>
-              )}
-            </div>
-            {add ? <input type="file" accept="image/*" /> : <BikeImage bike={bike} />}
-            <Input title="Trạng thái bán" options={sales} />
-            {!add && (
-              <Link className="link" to={'/san-pham/' + bike.id}>
-                Xem trên cửa hàng →
-              </Link>
-            )}
-          </div>
-        </form>
-      )}
+      <div className="actions">
+        {tabs.map(([s, path], i) => (
+          <Link className={'chip ' + (['info', 'variants', 'images'][i] === mode ? 'active' : '')} key={s} to={path}>
+            {s}
+          </Link>
+        ))}
+      </div>
       {mode === 'variants' && (
         <>
           <Table
