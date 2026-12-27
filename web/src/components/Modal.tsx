@@ -13,7 +13,7 @@ export function Modal({ title, onClose, children }: Props) {
   }, [])
 
   return (
-    <dialog ref={ref} aria-labelledby="modal-title" onCancel={onClose}
+    <dialog ref={ref} aria-labelledby="modal-title" onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.target === event.currentTarget) onClose() }}>
       <div className="modal-body">
         <div className="row">

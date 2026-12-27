@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import axios, { AxiosError } from 'axios'
 import { runnerImport } from 'vite'
+import { readAdminUserForm } from '../src/features/admin-users/adminUserForm.ts'
 import {
   countActiveAdmins, evaluateAdminUserGuard, normalizeAdminUserDetail, normalizeAdminUserItem,
   normalizeAdminUsersQuery, validateCreateAdminUser, validateUpdateAdminUser,
@@ -108,6 +109,42 @@ for (const [name, validate] of [['Tạo', validateCreateAdminUser], ['Sửa', va
 test('PATCH không tự thêm định danh hoặc mật khẩu khi chỉ đổi số điện thoại và trạng thái', () => {
   const payload = { so_dien_thoai: null, trang_thai_hoat_dong: false }
   assert.deepEqual(validateUpdateAdminUser(payload), { payload, errors: {} })
+})
+
+function formData(values) {
+  const data = new FormData()
+  for (const [key, value] of Object.entries(values)) data.set(key, value)
+  return data
+}
+
+test('Form tạo tài khoản giữ trạng thái khóa, chuẩn hóa định danh và kiểm tra họ tên, điện thoại', () => {
+  const data = formData({ ...account, ho_ten: '  ', so_dien_thoai: '12 345', trang_thai_hoat_dong: '0' })
+  assert.deepEqual(Object.keys(readAdminUserForm(data).errors), ['ho_ten', 'so_dien_thoai'])
+  data.set('ho_ten', ' Minh An ')
+  data.set('so_dien_thoai', ' ')
+  assert.deepEqual(readAdminUserForm(data), {
+    mode: 'create', errors: {}, payload: {
+      ...account, ten_dang_nhap: 'minh.an', email: 'an@example.test', trang_thai_hoat_dong: false, so_dien_thoai: null,
+    },
+  })
+})
+
+test('B02 form sửa bỏ qua vai trò bị chặn kể cả khi có giá trị trong DOM, không PATCH trạng thái', () => {
+  const user = { ...admin, so_dien_thoai: '0901234567' }
+  const data = formData({ ...user, vai_tro: 'user', so_dien_thoai: '', mat_khau: '', mat_khau_confirmation: '',
+    trang_thai_hoat_dong: '0' })
+  assert.deepEqual(readAdminUserForm(data, user, false), {
+    mode: 'update', id: admin.ma_nguoi_dung, errors: {}, payload: { so_dien_thoai: null },
+  })
+  assert.deepEqual(readAdminUserForm(data, user, true).payload, { so_dien_thoai: null, vai_tro: 'user' })
+})
+
+test('Form sửa mật khẩu chỉ gửi cặp mật khẩu khi nhập mới và giữ nguyên khoảng trắng', () => {
+  const user = { ...admin, so_dien_thoai: null }
+  const data = formData({ ...admin, mat_khau: ' abcdef ', mat_khau_confirmation: '' })
+  assert.ok(readAdminUserForm(data, user).errors.mat_khau_confirmation)
+  data.set('mat_khau_confirmation', ' abcdef ')
+  assert.deepEqual(readAdminUserForm(data, user).payload, { mat_khau: ' abcdef ', mat_khau_confirmation: ' abcdef ' })
 })
 
 // Gắn adapter trước khi Vite khởi tạo client để kiểm tra cả interceptor Sanctum.

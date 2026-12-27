@@ -205,6 +205,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 25/12/2026 · **Kiểm tra chung** | FE-MH-1, 2, 6 · K01, A01 | Đối chiếu giao diện và phiên tại `646b9a9` | `7954182` | `7dcdc53` | 5/5 test theme đạt. Chưa tạo phiên đăng nhập | Ghép `/me`, bảo vệ trang quản trị |
 | 27/12/2026 · **Kiểm tra chung** | FE-MH-1, 2, 3, 5, 6 · K01, A01 | Kiểm tra đăng nhập, phân quyền và chuyển sang thanh toán | #14 · `41d2179` | #12 · `14af319` | 52/52 test FE. Tái hiện sai xe qua giỏ và 404 đổi mật khẩu | Sửa giữ giỏ trước, ghép API tài khoản sau |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-MH-1 đến FE-MH-6 · K01, A01, A03, H04 | [Đọc phiên, luồng xác thực và màn quản trị tài khoản](#sau-6-pr) | `c274890` | `d6ff801` | Đăng nhập quản trị được 200. Trang người dùng chưa gọi API. | Ghép 6 API, thử nhiều tab và OAuth. |
+| 27/12/2026 · 23:22 | FE-MH-4, 5, 6 · A03-01, A03-03–05, B02 | [Danh sách, bộ lọc, phân trang và form tạo, sửa](../../web/src/features/admin-users/) thay dữ liệu mẫu trong Manage.tsx | `featurefe/minhhuy-quantriuser` · sau `e36ca0a` | Đối chiếu mã BE `47b5956`, chưa chạy Laravel | 104/104 test, lint, TypeScript và build đạt. Chrome với API mô phỏng ở 1440 và 390 px. | Commit 3 tiếp tục A03-02, A03-06–08 và vô hiệu hóa. Cần thử phiên thật và kiểm tra CORS cho Retry-After. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -220,6 +221,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-MH-T1 · 27/12/2026 | Chỉ chọn Aero R1 rồi đăng nhập tại bước thanh toán | Giữ đúng xe và số lượng | Đi Học 01 xuất hiện thay Aero R1. Mua ngay giữ đúng xe | Lỗi qua giỏ | [Đối chiếu 27/12](#kiem-tra-2712) |
 | FE-MH-T3 · 27/12/2026 | Khách hàng vào admin, kiểm tra phiên admin sau khóa rồi mở lại | Chặn sai quyền và hủy phiên đã khóa | Chặn sai quyền đạt. Phiên admin cũ vẫn trả 200 sau mở khóa | Chờ BE sửa và thử lại | [Phiếu BE](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/pham-minh-huy.md#kiem-tra-2712) |
 | FE-MH-4 · sau 6 PR · 27/12/2026 | Mở `/admin/nguoi-dung` bằng quản trị, xem Network | Danh sách đọc từ Laravel | Không có GET users, hiện mẫu | Chưa tích hợp | [Màn người dùng](../../web/src/features/admin/Manage.tsx#L39) |
+| FE-MH-4, 5, 6 · 27/12/2026 | Từ web, chạy `npm run build` rồi `node scripts/check-admin-users.cjs` với Chrome và playwright-core | Hủy GET cũ, lọc và chuyển trang, bảo vệ vai trò theo B02, tải lại sau POST/PATCH | Đã kiểm tra cả lỗi 422, 429, 500, mã tra cứu và chặn gửi lặp. Khi trình duyệt không đọc được Retry-After, thời gian chờ mặc định là 60 giây. | Đạt với API mô phỏng | [Kịch bản](../../web/scripts/check-admin-users.cjs) · [Bảng 1440](mh/users-1440.png) · [Bảng 390](mh/users-390.png) · [Form 1440](mh/form-1440.png) · [Form 390](mh/form-390.png) |
 
 ### Chốt bàn giao
 

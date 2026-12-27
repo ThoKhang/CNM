@@ -133,6 +133,13 @@ type UserErrors = Partial<Record<keyof CreateAdminUserPayload, string[]>>
 function validateUser<T extends UpdateAdminUserPayload>(input: T, creating: boolean) {
   const payload = { ...input }
   const errors: UserErrors = {}
+  if ((creating || input.ho_ten !== undefined) &&
+      (!input.ho_ten?.trim() || Array.from(input.ho_ten).length > 150)) {
+    errors.ho_ten = ['Vui lòng nhập họ và tên, tối đa 150 ký tự.']
+  }
+  if (input.so_dien_thoai && !/^\+?[0-9]{9,15}$/.test(input.so_dien_thoai)) {
+    errors.so_dien_thoai = ['Nhập 9–15 chữ số, có thể bắt đầu bằng dấu +.']
+  }
   if (creating || input.ten_dang_nhap !== undefined) {
     payload.ten_dang_nhap = (input.ten_dang_nhap ?? '').trim().toLowerCase()
     const error = usernameError(payload.ten_dang_nhap)

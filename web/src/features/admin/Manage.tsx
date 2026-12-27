@@ -1,13 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Plus, Pencil, Upload, Check, History, ArrowLeft, Trash2 } from 'lucide-react'
-import { Heading, Table, SummaryCard } from './Layout'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Plus, Upload, Check, History, ArrowLeft, Trash2 } from 'lucide-react'
+import { Heading, Table } from './Layout'
 import { Field, Status } from '../../components/UI'
-import { useDemo, orderTotal, states } from '../../demo'
+import { useDemo } from '../../demo'
 import { bikes, variants, formatPrice } from '../catalog/sample'
+import { AdminUsersSection } from '../admin-users/AdminUsersSection'
 
-const people = ['Minh An', 'Đức Lâm', 'Linh Chi', 'Hoàng Nam', 'Khánh Vy', 'Quỳnh Anh']
-const email = ['minh.an', 'lam', 'chi', 'nam', 'vy', 'qa']
 const visibility = ['Hiển thị', 'Đang ẩn']
 function Input({ title, value = '', options }: { title: string; value?: string; options?: string[] }) {
   return (
@@ -33,145 +32,7 @@ function useSave() {
   }
 }
 export function Users({ edit = false }: { edit?: boolean }) {
-  const { id } = useParams(),
-    { orders, changes, update } = useDemo()
-  const save = useSave()
-  const base = '/admin/nguoi-dung'
-  const users = people.map((name, i) => ({
-    name: changes['name' + i] || name,
-    email: email[i] + '@example.com',
-    role: i === 5 ? 'Quản trị viên' : 'Khách hàng',
-    state: changes['lock' + i] || (i === 2 ? 'Đã khóa' : 'Hoạt động'),
-  }))
-  const person = users[Number(id)]
-  if (edit)
-    return (
-      <>
-        <Heading>Thông tin người dùng</Heading>
-        <form
-          className="admin-split"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const data = new FormData(e.currentTarget)
-            if (person)
-              update({
-                ...changes,
-                ['name' + id]: String(data.get('Họ và tên')),
-                ['lock' + id]: String(data.get('Trạng thái')),
-              })
-            save(person ? base + '/' + id : base)
-          }}
-        >
-          <section className="panel">
-            <h3>Tài khoản</h3>
-            <div className="pair">
-              <Input title="Họ và tên" value={person?.name} />
-              <Input title="Tên đăng nhập" value={person?.email.split('@')[0]} />
-              <Input title="Email" value={person?.email} />
-              <Input title="Số điện thoại" value={person ? '09•• ••• 582' : ''} />
-              <Input title="Vai trò" value={person?.role} options={['Khách hàng', 'Quản trị viên']} />
-              <Input title="Trạng thái" value={person?.state} options={['Hoạt động', 'Đã khóa']} />
-            </div>
-            <div className="row">
-              <Link to={base}>Hủy</Link>
-              <button className="primary">
-                <Check size={17} />
-                Lưu thay đổi
-              </button>
-            </div>
-          </section>
-          <SummaryCard
-            title="Thông tin hiện tại"
-            lines={
-              person
-                ? [
-                    ['Mã người dùng', 'KH-00' + (Number(id) + 1)],
-                    ['Ngày tạo', '13/12/2026'],
-                    ['Xác thực email', 'Đã xác thực'],
-                  ]
-                : [['Trạng thái', 'Tài khoản mới']]
-            }
-          />
-        </form>
-      </>
-    )
-  if (person)
-    return (
-      <>
-        <Heading
-          action={
-            <Link to={base + '/' + id + '/sua'} className="primary">
-              <Pencil size={17} />
-              Chỉnh sửa
-            </Link>
-          }
-        >
-          Chi tiết người dùng
-        </Heading>
-        <section className="panel">
-          <div className="row">
-            <div>
-              <h3>{person.name}</h3>
-              {person.role}　/　{person.email}
-            </div>
-            <Status>{person.state}</Status>
-            <button
-              className="secondary"
-              onClick={() =>
-                update({ ...changes, ['lock' + id]: person.state === 'Đã khóa' ? 'Hoạt động' : 'Đã khóa' })
-              }
-            >
-              {person.state === 'Đã khóa' ? 'Mở khóa' : 'Khóa tài khoản'}
-            </button>
-          </div>
-        </section>
-        <Table
-          title="Lịch sử đơn hàng"
-          columns={['Mã đơn', 'Ngày đặt', 'Tổng tiền', 'Đơn hàng', 'Thanh toán']}
-          rows={
-            id === '0'
-              ? orders.map((o) => ({
-                  cells: [
-                    o.id,
-                    o.date,
-                    formatPrice(orderTotal(o)),
-                    <Status key="status">{states[o.status]}</Status>,
-                    <Status key="payment">{o.payment}</Status>,
-                  ],
-                  url: '/admin/don-hang/' + o.id,
-                }))
-              : []
-          }
-        />
-        <Link className="link" to={base}>
-          ← Quay lại danh sách
-        </Link>
-      </>
-    )
-  return (
-    <>
-      <Heading
-        action={
-          <Link className="primary" to={base + '/them'}>
-            <Plus size={18} />
-            Thêm người dùng
-          </Link>
-        }
-      >
-        Người dùng
-      </Heading>
-      <Table
-        placeholder="Tìm theo tên hoặc email"
-        filters={['Tất cả vai trò', 'Tất cả trạng thái']}
-        columns={['Người dùng', 'Email', 'Vai trò', 'Trạng thái', 'Ngày tạo']}
-        rows={users.map((u, i) => ({
-          cells: [u.name, u.email, u.role, <Status key="status">{u.state}</Status>, 13 + i + '/12/2026'],
-          tags: [u.role, u.state],
-          url: base + '/' + i,
-        }))}
-      />
-    </>
-  )
+  return <AdminUsersSection edit={edit} />
 }
 export function Taxonomy({ brand = false }: { brand?: boolean }) {
   const word = brand ? 'thương hiệu' : 'danh mục'

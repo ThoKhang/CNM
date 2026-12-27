@@ -1,0 +1,170 @@
+// Sau npm run build, chạy với Chrome và playwright-core như check-auth.cjs.
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright-core')
+
+async function check(browser, origin, width) {
+  const page = await browser.newPage({ viewport: { width, height: 844 } })
+  page.setDefaultTimeout(6000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const current = {
+    ma_nguoi_dung: '9007199254740993', ho_ten: 'Nguyễn Minh An', vai_tro: 'admin', trang_thai_hoat_dong: true,
+    email: 'an@example.test', ten_dang_nhap: 'minh.an', so_don_hang: 3, nha_cung_cap_da_lien_ket: ['google', 'facebook'],
+  }
+  const other = { ...current, ma_nguoi_dung: '32', ho_ten: 'Lê Anh Thư', ten_dang_nhap: 'anh.thu', email: 'thu@example.test' }
+  const customer = { ...current, ma_nguoi_dung: '43', ho_ten: 'Đỗ Hải Nam', ten_dang_nhap: 'nam', email: 'nam@example.test',
+    vai_tro: 'user', so_don_hang: 0, trang_thai_hoat_dong: false, nha_cung_cap_da_lien_ket: [] }
+  let count = 1
+  let listError = true
+  const writes = []
+  const reads = []
+  const patch = Promise.withResolvers()
+  const path = '/api/v1/admin/users'
+  await page.route('**/sanctum/csrf-cookie', route => route.fulfill({ status: 204 }))
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const json = (data, status = 200, headers = {}) => route.fulfill({ json: data, status, headers })
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204 })
+    if (url.pathname === '/api/v1/me') return json({ data: current })
+    if (request.method() !== 'GET') {
+      const body = request.postDataJSON()
+      writes.push({ method: request.method(), path: url.pathname, body })
+      if (writes.length === 1) return json({ errors: { email: ['Email đã tồn tại.'] } }, 422)
+      if (writes.length === 2) return json({ request_id: 'slow-1' }, 429, {
+        'Retry-After': '1', 'Access-Control-Expose-Headers': 'Retry-After',
+      })
+      if (request.method() === 'PATCH') {
+        await patch.promise
+        customer.ho_ten = body.ho_ten
+      }
+      return json({ data: customer }, request.method() === 'POST' ? 201 : 200)
+    }
+    if (url.pathname === path + '/32') return json({ data: other })
+    const params = Object.fromEntries(url.searchParams)
+    if (params.per_page === '1') {
+      assert.deepEqual(params, { page: '1', per_page: '1', vai_tro: 'admin', trang_thai_hoat_dong: '1' })
+      return json({ data: [current], meta: { page: 1, per_page: 1, total: count, last_page: count } })
+    }
+    reads.push(params)
+    if (listError) {
+      listError = false
+      return json({ request_id: 'trace-500', message: 'debug secret' }, 500)
+    }
+    if (params.q === 'slow') return
+    const data = params.q ? [] : [current, other, customer]
+    return json({ data, meta: { page: Number(params.page), per_page: 12, total: data.length ? 15 : 0, last_page: data.length ? 2 : 1 } })
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const input = name => dialog.locator('[name="' + name + '"]')
+  const submit = dialog.locator('button[type=submit]')
+  const wait = text => page.getByText(text, { exact: false }).first().waitFor()
+  const fits = async () => assert.equal(await page.evaluate(() =>
+    [document.documentElement, ...document.querySelectorAll('dialog, .table-scroll')].every(e => e.scrollWidth <= e.clientWidth)), true)
+  const base = origin + '/admin/nguoi-dung'
+  await page.goto(base)
+  await wait('trace-500')
+  assert.equal(await page.getByText('debug secret').count(), 0)
+  await button('Thử lại').click()
+  await wait('@minh.an')
+  await fits()
+  if (process.env.USER_SCREENSHOTS) await page.screenshot({
+    path: process.env.USER_SCREENSHOTS + '/users-' + width + '.png', fullPage: true, animations: 'disabled',
+  })
+  await button('Trang sau').click()
+  await wait('Trang 2 / 2')
+  await page.getByLabel('Vai trò').selectOption('user')
+  await wait('Trang 1 / 2')
+  await page.getByLabel('Trạng thái', { exact: true }).selectOption('locked')
+  await wait('Trang 1 / 2')
+  const search = page.getByRole('searchbox')
+  const aborted = page.waitForEvent('requestfailed', req => req.url().includes('q=slow'))
+  const slow = page.waitForRequest(req => req.url().includes('q=slow'))
+  await search.fill('slow')
+  await slow
+  await search.fill('k')
+  await search.fill(' khongco ')
+  await aborted
+  await button('Đặt lại bộ lọc').waitFor()
+  assert.deepEqual(reads.at(-1), { page: '1', per_page: '12', q: 'khongco', vai_tro: 'user', trang_thai_hoat_dong: '0' })
+  assert.equal(reads.some(r => r.q === 'k'), false)
+  await button('Đặt lại bộ lọc').click()
+  await button('Sửa Nguyễn Minh An').click()
+  await wait('Không thể tự thay đổi')
+  assert.ok(await input('vai_tro').isDisabled())
+  await button('Hủy').click()
+  await button('Sửa Lê Anh Thư').click()
+  await wait('Hệ thống phải duy trì')
+  assert.ok(await input('vai_tro').isDisabled())
+  await page.keyboard.press('Escape')
+  count = 2
+  await button('Tạo tài khoản').click()
+  await fits()
+  if (process.env.USER_SCREENSHOTS) await page.screenshot({
+    path: process.env.USER_SCREENSHOTS + '/form-' + width + '.png', animations: 'disabled',
+  })
+  await input('ho_ten').fill('Mai Anh')
+  await input('ten_dang_nhap').fill(' MAI.ANH ')
+  await input('email').fill('MAI@EXAMPLE.TEST')
+  await input('mat_khau').fill(' abcdef ')
+  await submit.click()
+  await wait('Xác nhận mật khẩu không khớp')
+  assert.equal(writes.length, 0)
+  await input('mat_khau_confirmation').fill(' abcdef ')
+  await submit.click()
+  await wait('Email đã tồn tại.')
+  assert.equal(await input('ho_ten').inputValue(), 'Mai Anh')
+  await input('email').fill('MAI2@EXAMPLE.TEST')
+  await submit.click()
+  await wait('slow-1')
+  assert.ok(await submit.isDisabled())
+  const before = reads.length
+  await submit.click()
+  await wait('Đã tạo tài khoản.')
+  await button('Sửa Đỗ Hải Nam').click()
+  assert.equal(reads.length, before + 1)
+  assert.equal(writes.at(-1).method, 'POST')
+  assert.equal(writes.at(-1).body.email, 'mai2@example.test')
+  assert.equal(writes.at(-1).body.ten_dang_nhap, 'mai.anh')
+  await input('ho_ten').fill('Đỗ Hải Nam Anh')
+  await submit.click()
+  await wait('Đang lưu…')
+  await page.keyboard.press('Escape')
+  assert.ok(await dialog.isVisible())
+  assert.ok(await submit.isDisabled())
+  await dialog.locator('form').evaluate(form => form.requestSubmit())
+  patch.resolve()
+  await wait('Đã cập nhật tài khoản.')
+  await button('Sửa Đỗ Hải Nam Anh').waitFor()
+  assert.equal(reads.length, before + 2)
+  assert.equal(writes.length, 4)
+  assert.deepEqual(writes.at(-1), { method: 'PATCH', path: path + '/43', body: { ho_ten: 'Đỗ Hải Nam Anh' } })
+  await page.goto(base + '/32/sua')
+  await page.waitForSelector('dialog select[name=vai_tro]:enabled')
+  assert.equal(await input('ho_ten').inputValue(), other.ho_ten)
+  await fits()
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log('Đạt kiểm tra quản trị người dùng với API mô phỏng ở ' + width + 'px.')
+}
+
+async function run() {
+  const { preview } = await import('vite')
+  const server = await preview({ preview: { host: 'localhost', port: 0 } })
+  try {
+    const browser = await chromium.launch({ channel: 'chrome' })
+    try {
+      for (const width of [1440, 390]) await check(browser, new URL(server.resolvedUrls.local[0]).origin, width)
+    } finally {
+      await browser.close()
+    }
+  } finally {
+    await server.close()
+  }
+}
+
+run().catch(error => {
+  console.error(error)
+  process.exitCode = 1
+})
