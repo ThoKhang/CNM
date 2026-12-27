@@ -95,14 +95,36 @@ async function check(browser, origin, width) {
   }
 
   await page.goto(base)
-  await wait('Hệ thống phải duy trì')
+  const lastAdminHint = 'Đây là quản trị viên hoạt động cuối cùng.'
+  await page.locator('.user-row-actions button[title="' + lastAdminHint + '"]').first().waitFor()
   await fits()
+  assert.equal(await page.locator('.user-row-actions .user-guard').count(), 0)
+  const tooltip = page.getByRole('tooltip')
   for (const user of [self, other]) {
+    const edit = button('Sửa ' + user.ho_ten)
+    assert.ok(await edit.isEnabled())
     for (const action of ['Khóa tài khoản', 'Vô hiệu hóa tài khoản']) {
       const control = button(action + ' ' + user.ho_ten)
       assert.ok(await control.isDisabled())
       assert.equal(await control.getAttribute('aria-disabled'), 'true')
+      const reason = user === self ? 'Không thể tự ' + action.toLowerCase() + '.' : lastAdminHint
+      assert.equal(await control.getAttribute('title'), reason)
+      const rowHeight = () => control.evaluate(node => node.closest('tr').offsetHeight)
+      const height = await rowHeight()
+      await control.locator('..').hover()
+      await tooltip.waitFor()
+      assert.equal(await tooltip.textContent(), reason)
+      assert.equal(await rowHeight(), height)
+      await fits()
+      if (user === self && action === 'Khóa tài khoản') await screenshot('tooltip')
+      await edit.hover()
+      await tooltip.waitFor({ state: 'hidden' })
     }
+    await edit.focus()
+    await page.keyboard.press('Tab')
+    await tooltip.waitFor()
+    await page.keyboard.press('Shift+Tab')
+    await tooltip.waitFor({ state: 'hidden' })
   }
   const aborted = page.waitForEvent('requestfailed', req => req.url().endsWith(users + '/32'))
   const started = page.waitForRequest(req => req.url().endsWith(users + '/32'))

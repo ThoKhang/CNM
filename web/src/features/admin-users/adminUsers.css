@@ -40,27 +40,59 @@
   gap: 0;
 }
 .user-row-actions {
-  display: grid;
-  grid-template-columns: 40px 40px 80px;
-  justify-content: end;
-}
-.user-row-actions .user-actions {
-  display: contents;
+  display: flex;
+  justify-content: flex-end;
 }
 .user-guard {
-  grid-column: 1 / -1;
   display: block;
   margin-top: 6px;
   color: var(--muted);
   font-size: 12px;
   text-align: left;
 }
-.admin-users .user-guard {
-  width: 160px;
+.user-action-hint {
+  position: relative;
+  display: inline-flex;
+  cursor: not-allowed;
+  border-radius: 50%;
 }
-.user-actions .icon-button:disabled {
-  opacity: 1;
-  color: #607087;
+.user-action-hint .icon-button:disabled {
+  pointer-events: none;
+  color: var(--muted);
+  opacity: 0.55;
+}
+.user-action-hint:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.user-action-hint [role='tooltip'] {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: min(235px, 100vw - 110px);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: white;
+  box-shadow: 0 4px 12px #102b5026;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  pointer-events: none;
+}
+.user-action-hint [role='tooltip']::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 14px;
+  border: 6px solid transparent;
+  border-top-color: var(--navy);
+}
+.user-action-hint:is(:hover, :focus-visible) [role='tooltip'] {
+  display: block;
 }
 .admin dialog:has(.user-detail) {
   width: min(94%, 740px);
@@ -132,19 +164,6 @@
 }
 .admin dialog:has(.user-detail, .user-confirm) .modal-body > .row {
   flex-wrap: nowrap;
-}
-@media (max-width: 900px) {
-  .user-row-actions {
-    width: 100%;
-    grid-template-columns: 1fr 40px 40px 80px;
-  }
-  .user-row-actions > button:first-child {
-    grid-column: 2;
-  }
-  .admin-users .user-guard {
-    grid-column: 1 / -1;
-    width: auto;
-  }
 }
 @media (max-width: 600px) {
   .user-profile {

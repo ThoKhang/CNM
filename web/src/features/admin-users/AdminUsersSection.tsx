@@ -89,11 +89,12 @@ export function AdminUsersSection({ edit }: { edit: boolean }) {
 
   function guard(item: AdminUserItem) {
     const rules = evaluateAdminUserGuard(item, currentId, admins.data ?? 0)
-    if (!rules.isSelf && item.vai_tro === 'admin' && item.trang_thai_hoat_dong &&
+    if (rules.isSelf) return { ...rules, roleReason: 'Không thể tự thay đổi vai trò.' }
+    if (item.vai_tro === 'admin' && item.trang_thai_hoat_dong &&
         (admins.isFetching || admins.error || admins.data === undefined)) {
       const trace = admins.error instanceof ApiError && admins.error.requestId ? ' Mã tra cứu: ' + admins.error.requestId : ''
       const reason = admins.error ? 'Chưa xác minh được số quản trị viên đang hoạt động.' + trace : 'Đang kiểm tra quyền…'
-      return { ...rules, canChangeRole: false, canToggleLock: false, canDeactivate: false,
+      return { ...rules, isLastActiveAdmin: false, canChangeRole: false, canToggleLock: false, canDeactivate: false,
         roleReason: reason, lockReason: reason, deactivateReason: reason }
     }
     return rules
