@@ -1,7 +1,7 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
 import { MockPaymentServer } from './mockServer.ts'
-import { previewBike } from '../catalog/sample.ts'
+import { bikes, previewBike } from '../catalog/sample.ts'
 import { pickLinePhoto, productSlug, type OrderDetail, type ProductForPhoto } from './orderItems.ts'
 import {
   ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
@@ -146,11 +146,11 @@ export const mockServer = paymentMode === 'mock'
 export const paymentApi: PaymentApi = mockServer ?? new LaravelPaymentApi()
 
 /**
- * Chi tiết đơn (dòng sản phẩm, người nhận) cho trang thanh toán khách. Mô phỏng không có dòng
- * sản phẩm nên trả null và trang hiển thị theo mã đơn như trước.
+ * Chi tiết đơn (dòng sản phẩm, người nhận) cho trang thanh toán khách. Mô phỏng đọc dòng sản phẩm
+ * của đơn mẫu, cùng dạng với Laravel.
  */
 export async function fetchOrderDetail(code: string): Promise<OrderDetail | null> {
-  if (mockServer) return null
+  if (mockServer) return mockServer.getOrderDetail(code)
   return (await call(() => http.get<{ data: OrderDetail }>(`${base}/orders/${encodeURIComponent(code)}`))).data.data
 }
 
@@ -161,7 +161,7 @@ export async function fetchOrderDetail(code: string): Promise<OrderDetail | null
 export async function fetchLinePhoto(name: string, variantId: string): Promise<string | null> {
   const slug = productSlug(name)
   if (!slug) return null
-  const sample = previewBike(slug)
+  const sample = previewBike(slug) ?? bikes.find(b => productSlug(b.name) === slug)
   const fallback = sample ? `/images/${sample.image}.jpg` : null
   if (mockServer) return fallback
   try {

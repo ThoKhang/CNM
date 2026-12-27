@@ -5,7 +5,7 @@ import {
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
-import { itemCount, orderTitle, pickLinePhoto, productSlug } from '../src/features/payment/orderItems.ts'
+import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
   const map = new Map()
@@ -326,5 +326,39 @@ describe('Sản phẩm trên trang thanh toán khách', () => {
     assert.equal(orderTitle([{ ten_san_pham_luc_mua: 'Giant Contend 3' }, { ten_san_pham_luc_mua: 'Mũ V1' }, { ten_san_pham_luc_mua: 'Bình nước' }]),
       'Giant Contend 3 và 2 sản phẩm khác')
     assert.equal(itemCount([{ so_luong: 2 }, { so_luong: 1 }]), 3)
+  })
+})
+
+describe('Trang Stripe đồng bộ với BE', () => {
+  const line = (ten, thongTin, sl) => ({ ten_san_pham_luc_mua: ten, thong_tin_bien_the_luc_mua: thongTin, so_luong: sl })
+
+  test('tên và mô tả giống PhienThanhToanService', () => {
+    const p = stripeProduct({ ma_hien_thi_don_hang: 'XD-1', phi_van_chuyen: 30000, dong: [line('Giant Contend 3', 'Đen / S / 700C', 2), line('Giant Contend 3', 'Xanh / M / 700C', 1)] })
+    assert.equal(p.name, 'Giant Contend 3 và 1 sản phẩm khác')
+    // Cùng chuỗi với test_trang_stripe_hien_ten_xe_bien_the_so_luong_va_tieng_viet ở CNM-be.
+    assert.equal(p.description, 'Giant Contend 3 (Đen / S / 700C) × 2 · Giant Contend 3 (Xanh / M / 700C) × 1 · Gồm phí vận chuyển 30.000 ₫ · Mã đơn XD-1')
+    assert.deepEqual(stripeProduct({ ma_hien_thi_don_hang: 'XD-2', phi_van_chuyen: 0, dong: [] }), { name: 'Đơn hàng XD-2', description: null })
+    const many = stripeProduct({ ma_hien_thi_don_hang: 'XD-3', phi_van_chuyen: 0, dong: [1, 2, 3, 4, 5].map(n => line('Xe ' + n, null, 1)) })
+    assert.equal(many.description, 'Xe 1 × 1 · Xe 2 × 1 · Xe 3 × 1 · và 2 sản phẩm khác · Miễn phí vận chuyển · Mã đơn XD-3')
+  })
+
+  test('lời nhắc dùng giờ Việt Nam', () => {
+    assert.match(stripeSubmitMessage('2026-12-27T14:12:22.000Z'), /^VELO7 giữ đơn đến 21:12 27\/12\/2026\. Đơn chỉ được xác nhận/)
+    assert.doesNotMatch(stripeSubmitMessage(null), /giữ đơn đến/)
+  })
+
+  test('đơn mẫu có dòng sản phẩm khớp tổng tiền và trang Stripe giả hiện tên xe', async () => {
+    const server = new MockPaymentServer({ storage: memoryStorage(), latencyMs: 0, origin: 'http://localhost:5173' })
+    for (const o of server.listOrders()) {
+      const d = server.getOrderDetail(o.code)
+      assert.ok(d.dong.length > 0, o.code)
+      assert.equal(d.tam_tinh + d.phi_van_chuyen, o.total, o.code)
+    }
+    const res = await server.createCheckoutSession('XD-20261226-0001', 'tra-hien-thi-mau-01')
+    const session = new URL(res.data.url).pathname.split('/').pop()
+    const info = server.getHostedSession(session)
+    assert.equal(info.name, 'Đi Học 01')
+    assert.match(info.description, /Đi Học 01 \(Đen \/ M \/ 27\.5″\) × 1 · Gồm phí vận chuyển 30\.000 ₫ · Mã đơn XD-20261226-0001/)
+    assert.equal(server.getOrderDetail('KHONG-CO'), null)
   })
 })

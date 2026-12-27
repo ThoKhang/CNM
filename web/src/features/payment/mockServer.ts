@@ -2,6 +2,7 @@
 // Bám theo các luật trong CNM-be: PhienThanhToanService, XuLyKetQuaThanhToan, HoanTienService,
 // DoiSoatService, QuanTriWebhookController. Trạng thái lưu trong storage dùng chung giữa các tab
 // nên kiểm được kịch bản đóng tab, tải lại và hai tab cùng thao tác.
+import { stripeProduct, stripeSubmitMessage, type OrderDetail } from './orderItems.ts'
 import {
   ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
   type Payment, type PaymentApi, type PaymentFilters, type PaymentStatus, type ReconcileResult, type ReconcileStatus,
@@ -19,7 +20,9 @@ type StripeTruth = {
   failed?: boolean
 }
 
-type MOrder = { id: number; code: string; status: string; total: number; due: string; userId: number }
+/** Dòng sản phẩm chụp lúc mua, cùng dạng chi_tiet_don_hang của Laravel. */
+type MLine = { name: string; spec: string; qty: number; price: number }
+type MOrder = { id: number; code: string; status: string; total: number; due: string; userId: number; placedAt?: string; shipping?: number; lines?: MLine[] }
 type MPayment = {
   id: number; orderId: number; amount: number; status: PaymentStatus; settled: boolean
   session: string | null; intent: string | null; charge: string | null; key: string
@@ -43,7 +46,7 @@ type MEvent = {
 type MAlert = { id: number; type: string; key: string; paymentId: number | null; text: string; data: Record<string, unknown> | null; resolved: boolean; createdAt: string }
 
 type State = {
-  version: 1
+  version: 2
   seq: Record<'order' | 'payment' | 'refund' | 'event' | 'alert', number>
   orders: MOrder[]; payments: MPayment[]; refunds: MRefund[]; events: MEvent[]; alerts: MAlert[]
   failNextCheckout: boolean
@@ -51,6 +54,7 @@ type State = {
 
 const STORAGE_KEY = 'cnm.mock.thanh-toan.v1'
 export const MOCK_USER_ID = 7
+const MOCK_EMAIL = 'khach.mau@velo7.test'
 const SESSION_MIN_MS = 30 * 60_000
 const CLOCK_SKEW_MS = 120_000
 const WEBHOOK_DELAY_MS = 2500
@@ -93,7 +97,7 @@ export class MockPaymentServer implements PaymentApi {
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as State
-        if (parsed.version === 1) return parsed
+        if (parsed.version === 2) return parsed
       } catch { /* dữ liệu hỏng: tạo lại */ }
     }
     const seeded = this.seed()
@@ -132,12 +136,26 @@ export class MockPaymentServer implements PaymentApi {
   private seed(): State {
     const now = this.now()
     const s: State = {
-      version: 1,
+      version: 2,
       seq: { order: 0, payment: 14, refund: 0, event: 100, alert: 0 },
       orders: [], payments: [], refunds: [], events: [], alerts: [], failNextCheckout: false,
     }
+    // Mỗi đơn mẫu có dòng sản phẩm khớp tổng tiền (tạm tính + 30.000 ₫ vận chuyển).
+    const SHIP = 30_000
+    const itemsOf: Record<string, MLine[]> = {
+      'XD-20261226-0001': [{ name: 'Đi Học 01', spec: 'Đen / M / 27.5″', qty: 1, price: 6_400_000 }],
+      'XD-20261226-0002': [{ name: 'Terra G2 Gravel', spec: 'Bạc / L / 700C', qty: 1, price: 12_480_000 }, { name: 'Mũ bảo hiểm V1', spec: 'Đen', qty: 1, price: 390_000 }],
+      'XD-20261226-0003': [{ name: 'City S1 Classic', spec: 'Xanh nhạt / S / 26″', qty: 1, price: 2_440_000 }, { name: 'Mũ bảo hiểm V1', spec: 'Đen', qty: 2, price: 390_000 }],
+      'XD-20261226-0004': [{ name: 'Ridge X3 Trail', spec: 'Xanh rêu / M / 29″', qty: 1, price: 8_770_000 }],
+      'XD-20261226-0005': [{ name: 'City S1 Classic', spec: 'Xanh nhạt / S / 26″', qty: 1, price: 4_120_000 }],
+      'XD-20261226-0006': [{ name: 'Đi Học 01', spec: 'Đen / L / 27.5″', qty: 1, price: 5_570_000 }],
+      'XD-20261226-0007': [{ name: 'Aero R1 Carbon', spec: 'Đỏ / 54 / 700C', qty: 1, price: 2_360_000 }],
+    }
     const order = (code: string, status: string, total: number, dueInMin: number) => {
-      const o: MOrder = { id: this.next(s, 'order') + 40, code, status, total, due: iso(now + dueInMin * 60_000), userId: MOCK_USER_ID }
+      const o: MOrder = {
+        id: this.next(s, 'order') + 40, code, status, total, due: iso(now + dueInMin * 60_000), userId: MOCK_USER_ID,
+        placedAt: iso(now - 2 * 60 * 60_000), shipping: SHIP, lines: itemsOf[code] ?? [],
+      }
       s.orders.push(o)
       return o
     }
@@ -690,7 +708,11 @@ export class MockPaymentServer implements PaymentApi {
     const p = s.payments.find(x => x.session === sessionId)
     if (!p) return null
     const o = s.orders.find(x => x.id === p.orderId)!
-    return { orderCode: o.code, amount: p.amount, status: p.stripe?.status ?? 'open', expiresAt: p.sessionExpires }
+    const detail = this.detailOf(o)
+    return {
+      orderCode: o.code, amount: p.amount, status: p.stripe?.status ?? 'open', expiresAt: p.sessionExpires,
+      ...stripeProduct(detail), lines: detail.dong, message: stripeSubmitMessage(o.due), email: MOCK_EMAIL,
+    }
   }
 
   /** Khách hoàn tất trên trang Stripe. Trạng thái tại Laravel chỉ đổi khi webhook tới. */
@@ -741,6 +763,31 @@ export class MockPaymentServer implements PaymentApi {
     }
     this.save(s)
     return message
+  }
+
+  /** GET /orders/{ma} của khách: chỉ đơn của chính tài khoản mô phỏng. */
+  getOrderDetail(code: string): OrderDetail | null {
+    const o = this.load().orders.find(x => x.code === code && x.userId === MOCK_USER_ID)
+    return o ? this.detailOf(o) : null
+  }
+
+  private detailOf(o: MOrder): OrderDetail {
+    const lines = o.lines ?? []
+    return {
+      ma_hien_thi_don_hang: o.code,
+      tam_tinh: lines.reduce((sum, l) => sum + l.qty * l.price, 0),
+      phi_van_chuyen: o.shipping ?? 0,
+      tong_tien: o.total,
+      ngay_dat: o.placedAt ?? null,
+      ten_nguoi_nhan: 'Nguyễn Minh Anh',
+      so_dien_thoai_nhan: '0900000000',
+      dia_chi_giao_hang: '12 Lê Lợi, Phường Bến Nghé, TP. Hồ Chí Minh',
+      dong: lines.map((l, i) => ({
+        ma_chi_tiet_don_hang: `${o.id}-${i + 1}`, ma_bien_the: `${o.id}${i + 1}`, ma_sku_luc_mua: `MAU-${o.id}-${i + 1}`,
+        ten_san_pham_luc_mua: l.name, thong_tin_bien_the_luc_mua: l.spec, so_luong: l.qty,
+        don_gia_luc_mua: l.price, thanh_tien: l.qty * l.price,
+      })),
+    }
   }
 
   listOrders() {

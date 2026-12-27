@@ -66,3 +66,32 @@ export function orderTitle(lines: Pick<OrderLine, 'ten_san_pham_luc_mua'>[]) {
 }
 
 export const itemCount = (lines: Pick<OrderLine, 'so_luong'>[]) => lines.reduce((sum, l) => sum + Number(l.so_luong || 0), 0)
+
+const vnd = (n: number) => `${Math.round(n).toLocaleString('de-DE')} ₫`
+
+/**
+ * Tên và mô tả dòng hàng trên Stripe Checkout. Giống PhienThanhToanService::sanPhamHienThi ở BE
+ * để trang Stripe giả (mô phỏng) hiện đúng nội dung như Sandbox.
+ */
+export function stripeProduct(order: Pick<OrderDetail, 'ma_hien_thi_don_hang' | 'phi_van_chuyen' | 'dong'>) {
+  const lines = order.dong
+  if (lines.length === 0) return { name: `Đơn hàng ${order.ma_hien_thi_don_hang}`, description: null }
+  const parts = lines.slice(0, 3).map(l =>
+    `${l.ten_san_pham_luc_mua}${l.thong_tin_bien_the_luc_mua ? ` (${l.thong_tin_bien_the_luc_mua})` : ''} × ${Number(l.so_luong)}`)
+  if (lines.length > 3) parts.push(`và ${lines.length - 3} sản phẩm khác`)
+  const ship = Number(order.phi_van_chuyen)
+  parts.push(ship > 0 ? `Gồm phí vận chuyển ${vnd(ship)}` : 'Miễn phí vận chuyển')
+  parts.push(`Mã đơn ${order.ma_hien_thi_don_hang}`)
+  return { name: orderTitle(lines)!.slice(0, 250), description: parts.join(' · ').slice(0, 500) }
+}
+
+/** Lời nhắc trên nút trả tiền, giống PhienThanhToanService::loiNhac (giờ Việt Nam). */
+export function stripeSubmitMessage(due: string | null) {
+  const at = due ? new Date(due) : null
+  const han = at && !Number.isNaN(at.getTime())
+    ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric', hour12: false })
+      .formatToParts(at).reduce((m, p) => ({ ...m, [p.type]: p.value }), {} as Record<string, string>)
+    : null
+  return (han ? `VELO7 giữ đơn đến ${han.hour}:${han.minute} ${han.day}/${han.month}/${han.year}. ` : '')
+    + 'Đơn chỉ được xác nhận khi cửa hàng nhận thông báo đã thu tiền từ Stripe. VELO7 không lưu thông tin thẻ.'
+}

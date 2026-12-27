@@ -153,13 +153,43 @@ td a { color: #174ea6; font-weight: 600; }
 .scenario-list { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 1.6; }
 .scenario-list a { color: #174ea6; text-decoration: underline; }
 
-.mock-stripe { min-height: 100vh; display: grid; place-items: center; background: #f2f4fb; padding: 24px; }
-.mock-card { width: min(100%, 440px); background: #fff; border-radius: 16px; padding: 32px; display: grid; gap: 14px; box-shadow: 0 12px 40px rgb(30 40 90 / 12%); }
-.mock-brand { display: flex; align-items: center; gap: 6px; color: #635bff; font-weight: 700; font-size: 14px; }
-.mock-card h1 { font-size: 20px; }
-.mock-amount { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.mock-stripe { min-height: 100vh; background: #fff; color: #1a1f36; }
+.mock-sheet { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+.mock-summary { display: grid; align-content: start; gap: 10px; padding: 48px max(24px, 8vw) 48px max(24px, calc(50vw - 460px)); }
+.mock-pay {
+  display: grid; align-content: start; gap: 18px; padding: 48px max(24px, calc(50vw - 460px)) 48px max(24px, 6vw);
+  box-shadow: -14px 0 30px -24px rgb(0 0 0 / 30%);
+}
+.mock-top { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+.mock-back { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #697386; }
+.mock-back:hover { background: #f2f4f7; }
+.mock-shop { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+.mock-shop img { width: 24px; }
+.mock-test { padding: 2px 8px; border-radius: 4px; background: #ffde92; color: #8a4a00; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.mock-name { color: #697386; font-size: 16px; font-weight: 500; }
+.mock-amount { font-size: 36px; font-weight: 600; letter-spacing: -.02em; }
+.mock-desc { color: #697386; font-size: 14px; line-height: 1.5; max-width: 46ch; }
+.mock-lines { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; }
+.mock-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; font-size: 14px; }
+.mock-lines .pay-photo { width: 64px; border: 0; }
+.mock-lines span { display: grid; gap: 2px; min-width: 0; }
+.mock-lines small { color: #697386; font-size: 13px; }
+.mock-field { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.mock-field input { min-height: 44px; padding: 8px 12px; border: 1px solid #e0e6eb; border-radius: 6px; background: #f6f8fa; color: #1a1f36; }
+.mock-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 6px; background: #f6f8fa; color: #697386; font-size: 13px; line-height: 1.5; }
 .mock-actions { display: grid; gap: 10px; }
-.mock-actions .primary { background: #635bff; }
+.mock-actions .primary { background: #0074d4; min-height: 50px; border-radius: 6px; font-size: 16px; }
+.mock-actions .primary:not(:disabled):hover { background: #0060b0; }
+.mock-actions .secondary { border-radius: 6px; }
+.mock-message { color: #697386; font-size: 12.5px; line-height: 1.5; }
+.mock-foot { color: #8792a2; font-size: 12.5px; text-align: center; }
+.mock-pay .link-button { justify-self: center; }
+@media (max-width: 860px) {
+  .mock-sheet { grid-template-columns: 1fr; min-height: 0; }
+  .mock-summary, .mock-pay { padding: 24px 20px; }
+  .mock-pay { box-shadow: 0 -1px 0 #e0e6eb; }
+  .mock-top { margin-bottom: 12px; }
+}
 
 /* Trang thanh toán đặt trong AdminLayout: bỏ nền và đầu trang riêng. */
 .pay-shell.in-admin { min-height: 0; background: transparent; }
