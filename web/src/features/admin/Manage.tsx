@@ -268,48 +268,18 @@ export function Taxonomy({ brand = false }: { brand?: boolean }) {
   )
 }
 const productPath = '/admin/san-pham'
-export function Products() {
-  return (
-    <>
-      <Heading
-        action={
-          <Link className="primary" to={productPath + '/them'}>
-            <Plus size={18} />
-            Thêm sản phẩm
-          </Link>
-        }
-      >
-        Sản phẩm
-      </Heading>
-      <Table
-        columns={['Tên sản phẩm', 'Danh mục', 'Thương hiệu', 'Giá cơ bản', 'Biến thể', 'Trạng thái bán']}
-        placeholder="Tên sản phẩm hoặc SKU"
-        filters={['Danh mục', 'Thương hiệu', 'Trạng thái bán']}
-        rows={bikes.map((b) => ({
-          cells: [
-            <span key="product" className="product-cell">
-              <BikeImage bike={b} />
-              {b.name}
-            </span>,
-            b.category.name,
-            b.brand,
-            formatPrice(b.variants[0].price),
-            b.variants.length,
-            <Status key="status">Đang bán</Status>,
-          ],
-          query: [b.name, ...b.variants.map((v) => v.sku)].join(' '),
-          tags: [b.category.name, b.brand, 'Đang bán'],
-          url: productPath + '/' + b.id,
-        }))}
-      />
-    </>
-  )
-}
-export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'variants' }) {
-  const { id } = useParams()
+type EditorMode = 'info' | 'images' | 'variants'
+export function ProductEditor({ mode = 'info' }: { mode?: EditorMode }) {
   const [params] = useSearchParams()
-  const add = id === 'them'
-  const bike = bikes.find((b) => b.id === (id || params.get('xe'))) || bikes[0]
+  const slug = mode === 'info' ? null : params.get('xe')
+  const bike = slug === null ? bikes[0] : bikes.find(b => b.id === slug)
+  if (!bike) return <Link to={productPath}>Không tìm thấy sản phẩm. Quay lại danh sách</Link>
+  return <DemoProductEditor key={bike.id} mode={mode} bike={bike} />
+}
+
+function DemoProductEditor({ mode, bike }: { mode: EditorMode; bike: typeof bikes[number] }) {
+  const add = mode === 'info'
+  const [params] = useSearchParams()
   const [idx, select] = useState(0)
   const [images, setImages] = useState(['/images/' + bike.image + '.jpg'])
   const [current, setCurrent] = useState(0)
@@ -317,7 +287,7 @@ export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'v
   const v = bike.variants[idx],
     key = '?xe=' + bike.id
   const tabs = [
-    ['Thông tin', productPath + '/' + bike.id],
+    ['Thông tin', productPath + '?q=' + encodeURIComponent(bike.name)],
     ['Biến thể', '/admin/bien-the' + key],
     ['Hình ảnh', '/admin/hinh-anh' + key],
     ['Tồn kho', '/admin/kho'],
@@ -332,7 +302,7 @@ export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'v
               ＋ Thêm biến thể
             </button>
           ) : (
-            <button className="primary" type="submit" form="edit-product">
+            <button className="primary" type="submit" disabled={add} form="edit-product">
               <Check size={16} />
               {mode === 'images' ? 'Lưu thứ tự' : 'Lưu sản phẩm'}
             </button>
@@ -345,6 +315,9 @@ export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'v
             : 'Chỉnh sửa sản phẩm'
           : bike.name + ' / ' + (mode === 'images' ? 'Thư viện ảnh' : 'Biến thể')}
       </Heading>
+      {add && <Link className="link" to={{ pathname: productPath, search: params.toString() }}>
+        Giao diện mẫu chưa hỗ trợ lưu. Quay lại danh sách
+      </Link>}
       {!add && (
         <div className="actions">
           {tabs.map(([s, path], i) => (
@@ -364,7 +337,7 @@ export function ProductEditor({ mode = 'info' }: { mode?: 'info' | 'images' | 'v
           className="admin-split"
           onSubmit={(e) => {
             e.preventDefault()
-            save(productPath)
+            // Chưa kết nối thao tác tạo sản phẩm.
           }}
         >
           <div className="stack">

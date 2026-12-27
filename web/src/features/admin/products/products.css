@@ -1,0 +1,94 @@
+.admin .product-list {
+  gap: 14px;
+}
+.product-list .select select,
+.product-list .search,
+.product-list input {
+  min-width: 0;
+  max-width: 100%;
+}
+.product-list form input {
+  width: 130px;
+}
+.product-list .pagination,
+.product-list .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin .product-list :is(th, td) {
+  padding-inline: 10px;
+}
+.admin .product-list .product-cell {
+  width: auto;
+  min-width: 180px;
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 10px;
+}
+.product-list .product-cell small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.product-list .bike-image,
+.product-list .missing-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 42px;
+  object-fit: contain;
+  background: #edf5ff;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.product-list .featured {
+  color: #bb7400;
+}
+@media (max-width: 900px) {
+  .admin .product-list :is(table, tbody, tr) {
+    display: block;
+    white-space: normal;
+  }
+  .product-list thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .product-list tr {
+    position: relative;
+    border-bottom: 1px solid var(--line);
+    padding: 12px;
+  }
+  .admin .product-list td {
+    display: flex;
+    height: auto;
+    border: 0;
+    padding: 5px 0;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .product-list td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    flex: none;
+  }
+  .admin .product-list .product-cell {
+    min-width: 0;
+    max-width: 100%;
+    padding-right: 42px;
+    text-align: left;
+  }
+  .product-list td:last-child {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+  }
+  .product-list .pagination {
+    padding: 14px;
+  }
+}

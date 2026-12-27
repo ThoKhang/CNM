@@ -151,7 +151,7 @@ export function Dashboard() {
                 sold,
                 formatPrice(bike.variants[0].price * sold),
               ],
-              url: '/admin/san-pham/' + bike.id,
+              url: '/admin/san-pham?q=' + encodeURIComponent(bike.name),
             }
           })}
         />
