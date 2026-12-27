@@ -186,3 +186,9 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | --- | --- | --- | --- |
 | Nguyễn Huỳnh | — | — | Chưa tự xác nhận |
 | Trương Đức Huy | — | — | Chưa duyệt |
+
+### Kết quả tự kiểm FE-NH-4 · K04 trên nhánh trang chủ
+
+- Ba nút banner mở đúng danh mục. Nút xem 3D giữ liên kết mô hình.
+- Chrome với Laravel/MySQL trên dữ liệu mẫu 36 sản phẩm hiển thị đủ 7 nhóm. Từ trang chủ và danh sách thêm đúng `GCT3-A-S` và `CPC21-A`, mỗi SKU hai sản phẩm trong giỏ.
+- Nhánh trang chủ riêng đạt lint, build và 84/84 bài kiểm thử FE. Còn đối chiếu đơn nghiệp vụ và widget chat khi nhóm tích hợp.
