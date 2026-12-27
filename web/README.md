@@ -29,13 +29,16 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Đổi giữa khung M còn hàng và khung L hết hàng | [Đi Học 01](http://localhost:5173/san-pham/di-hoc-01) |
 | Sửa giỏ, chọn sản phẩm và kiểm tra giá, tồn kho | [Giỏ hàng](http://localhost:5173/gio-hang) |
 | Thử luồng đăng ký và xem mẫu thư xác thực | [Tạo tài khoản](http://localhost:5173/dang-ky) và [Mẫu email](http://localhost:5173/email/xac-thuc) |
-| Xem hồ sơ, địa chỉ, đơn hàng và đánh giá | [Tài khoản](http://localhost:5173/tai-khoan) |
+| Chọn địa chỉ, xem báo giá và đặt đơn | [Giỏ hàng](http://localhost:5173/gio-hang) và [Đơn hàng của tôi](http://localhost:5173/don-hang) |
+| Xem hồ sơ, địa chỉ và đánh giá | [Tài khoản](http://localhost:5173/tai-khoan) |
 | Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
-Giỏ hàng mặc định gọi `/api/v1/cart` và dùng phiên khách hàng Sanctum. Trang đăng nhập mẫu hiện chưa tạo phiên. Để xem giỏ mẫu, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite. Chế độ này cũng bật giao diện mua ngay và đặt đơn mô phỏng. Khi chạy API, trang `/thanh-toan` hiển thị các dòng đã chọn sau bước kiểm tra giỏ. Tạo đơn thuộc luồng UC08.
+Giỏ hàng và đặt hàng mặc định dùng API Laravel với phiên khách hàng Sanctum. Chọn sản phẩm trong giỏ, chọn hoặc thêm địa chỉ ở `/thanh-toan`, xem báo giá rồi xác nhận đặt hàng. Sau khi tạo đơn, `/don-hang` hiển thị các đơn của khách hàng. Đặt `VITE_PAYMENT_MODE=api` để mở luồng Stripe thật từ chi tiết đơn.
 
-Đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
+Trang đăng nhập mẫu hiện chưa tạo phiên. Để thử API bằng token phát triển, cấp quyền `cart` và `orders` cho tài khoản khách hàng mẫu theo mục chạy Postman trong `CNM-be/docs/cart/CART_API_DOCUMENTATION.md`. Để xem giao diện mô phỏng, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite.
+
+Tin nhắn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
 
 ## 2. Thử kết nối backend
 

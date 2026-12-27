@@ -12,6 +12,7 @@ import { Cart, Checkout, Payment } from './features/orders/Shopping'
 import { isDemoCart } from './features/cart/api'
 import { ApiCart, CartCheckout } from './features/cart/Cart'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
+import { CustomerOrderDetail, CustomerOrders } from './features/orders/CustomerOrders'
 import { Chat, History } from './features/support/Chat'
 import { Mail } from './features/support/Mail'
 
@@ -65,8 +66,8 @@ export default function App() {
             <Route path="/gio-hang" element={isDemoCart ? <Cart /> : <ApiCart />} />
             <Route path="/thanh-toan" element={isDemoCart ? <Checkout /> : <CartCheckout />} />
             <Route path="/ket-qua" element={<Payment />} />
-            <Route path="/don-hang" element={<Orders />} />
-            <Route path="/don-hang/:id" element={<OrderDetail />} />
+            <Route path="/don-hang" element={isDemoCart ? <Orders /> : <CustomerOrders />} />
+            <Route path="/don-hang/:id" element={isDemoCart ? <OrderDetail /> : <CustomerOrderDetail />} />
             <Route path="/danh-gia/:id" element={<Reviews />} />
             <Route
               path="/tu-van"

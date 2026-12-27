@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { http } from '../../lib/http'
+import { http, withCsrf } from '../../lib/http'
 import type { Address } from '../../demo'
 import {
   type AddressFieldErrors,
@@ -56,10 +56,10 @@ export async function fetchAddresses(): Promise<Address[]> {
 
 export async function createAddress(input: AddressInput): Promise<Address> {
   try {
-    const response = await http.post<{ data: ApiAddress }>(
+    const response = await withCsrf(() => http.post<{ data: ApiAddress }>(
       '/api/v1/me/addresses',
       toApiAddressPayload(input),
-    )
+    ))
     return fromApiAddress(response.data.data)
   } catch (error) {
     throw toAddressApiError(error, 'Không thể thêm địa chỉ mới.')

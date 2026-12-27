@@ -1,5 +1,5 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
-import { http } from '../../lib/http'
+import { http, withCsrf } from '../../lib/http'
 
 export const isDemoCart = import.meta.env.VITE_CART_MODE === 'mock'
 
@@ -84,16 +84,6 @@ function cartError(error: unknown): CartApiError {
 const base = '/api/v1/cart'
 const itemUrl = (id: string) => `${base}/items/${encodeURIComponent(id)}`
 
-let csrfReady: Promise<unknown> | undefined
-
-function ensureCsrf() {
-  csrfReady ??= http.get('/sanctum/csrf-cookie').catch((error: unknown) => {
-    csrfReady = undefined
-    throw error
-  })
-  return csrfReady
-}
-
 async function read<T>(request: Promise<AxiosResponse<T>>): Promise<T> {
   try {
     return (await request).data
@@ -103,19 +93,7 @@ async function read<T>(request: Promise<AxiosResponse<T>>): Promise<T> {
 }
 
 async function write(request: () => Promise<AxiosResponse<CartResponse>>) {
-  try {
-    await ensureCsrf()
-    try {
-      return (await request()).data
-    } catch (error) {
-      if (!isAxiosError(error) || error.response?.status !== 419) throw error
-      csrfReady = undefined
-      await ensureCsrf()
-      return (await request()).data
-    }
-  } catch (error) {
-    throw cartError(error)
-  }
+  return read(withCsrf(request))
 }
 
 export const cartApi = {

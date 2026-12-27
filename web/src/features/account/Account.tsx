@@ -218,10 +218,12 @@ export function Account({
   title,
   children,
   action,
+  showProfile = true,
 }: {
   title: string
   children: ReactNode
   action?: ReactNode
+  showProfile?: boolean
 }) {
   const { profile } = useDemo()
   return (
@@ -229,20 +231,24 @@ export function Account({
       <Crumb>Tài khoản　/　{title}</Crumb>
       <div className="account-grid">
         <aside className="panel">
-          <div className="actions">
-            <div className="avatar">
-              {profile.name
-                .split(' ')
-                .map((s) => s[0])
-                .join('')
-                .slice(-2)}
-            </div>
-            <div>
-              <strong>{profile.name}</strong>
-              <p className="muted">@{profile.username}</p>
-            </div>
-          </div>
-          <hr />
+          {showProfile && (
+            <>
+              <div className="actions">
+                <div className="avatar">
+                  {profile.name
+                    .split(' ')
+                    .map((s) => s[0])
+                    .join('')
+                    .slice(-2)}
+                </div>
+                <div>
+                  <strong>{profile.name}</strong>
+                  <p className="muted">@{profile.username}</p>
+                </div>
+              </div>
+              <hr />
+            </>
+          )}
           <nav>
             {links.map(([s, url, Icon]) => (
               <NavLink to={url} key={url} end={url === '/tai-khoan'}>
