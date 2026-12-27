@@ -110,8 +110,8 @@ function Cover({ rides }: { rides: Banner[] }) {
             </h1>
             <p className="cover-description">{bannerDescriptions[ride.mo_hinh]}</p>
             <div className="cover-links">
-              <Link className="cta" to={'/san-pham/' + ride.mo_hinh}>
-                Khám phá xe <ArrowUpRight size={19} />
+              <Link className="cta" to={'/xe-dap?' + new URLSearchParams({ danh_muc: ride.danh_muc })}>
+                Xem dòng xe <ArrowUpRight size={19} />
               </Link>
               <Link className="text-link" to={'/xe-3d/' + ride.mo_hinh}>
                 <Box size={19} /> Xem xe 3D
