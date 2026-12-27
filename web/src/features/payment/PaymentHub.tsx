@@ -1,32 +1,49 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Clock3, CreditCard, FlaskConical, LockKeyhole, RefreshCw, ScanSearch, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Clock3, CreditCard, FlaskConical, LockKeyhole, Package, RefreshCw, ScanSearch, ShieldCheck } from 'lucide-react'
 import { mockServer, paymentApi } from './api.ts'
-import { useNow } from './hooks.ts'
+import { useNow, useOrderDetail } from './hooks.ts'
 import { formatMoney, formatRemaining, formatTime, orderPaymentPath, orderStatusLabel, paymentStatusLabel } from './status.ts'
 import type { OrderLink } from './types.ts'
+import { OrderThumbs } from './OrderItems.tsx'
+import { itemCount, orderTitle } from './orderItems.ts'
 import { Badge, ErrorNotice, Notice, PaymentLayout, StatusPill, UpdatedAt } from './ui.tsx'
 
-/** Một đơn chờ trả: mã, trạng thái lần thử gần nhất, hạn còn lại và số tiền. */
+/** Một đơn chờ trả: ảnh, tên xe và số lượng (đọc chi tiết đơn), hạn còn lại và số tiền. */
 function PendingOrder({ order, now }: { order: OrderLink; now: number }) {
+  const detail = useOrderDetail(order.code)
+  const lines = detail.data?.dong ?? []
+  const title = orderTitle(lines)
+  const first = lines[0]
   const due = order.due ? Date.parse(order.due) : null
   const left = due ? due - now : null
   const status = order.paymentStatus ? paymentStatusLabel[order.paymentStatus] : null
   return (
     <article className="pay-order">
+      {lines.length > 0 ? <OrderThumbs lines={lines} /> : <div className="pay-thumbs"><span className="pay-photo pay-photo-sm is-empty" aria-hidden="true"><Package size={24} /></span></div>}
       <div className="pay-order-main">
         <div className="row pay-order-head">
-          <Link to={orderPaymentPath(order.code)} className="pay-order-code"><strong>{order.code}</strong></Link>
+          <Link to={orderPaymentPath(order.code)} className="pay-order-name">
+            <h3>{title ?? order.code}</h3>
+          </Link>
           <StatusPill tone={status?.tone ?? 'warning'}>{status?.label ?? 'Chưa thanh toán'}</StatusPill>
         </div>
-        {due && (
-          <p className="pay-order-due">
-            <Clock3 size={16} />
-            Hạn thanh toán {formatTime(order.due)}
-            {left != null && <span className={left < 10 * 60_000 ? 'danger' : undefined}> · còn {formatRemaining(left)}</span>}
+        {first && (
+          <p className="pay-order-spec">
+            {lines.length === 1 && first.thong_tin_bien_the_luc_mua && <>{first.thong_tin_bien_the_luc_mua} · </>}
+            Số lượng: <b>{itemCount(lines)}</b>
           </p>
         )}
+        <p className="pay-order-due">
+          {title && <span className="pay-order-code">Mã <code>{order.code}</code></span>}
+          {due && (
+            <span>
+              <Clock3 size={15} /> Hạn {formatTime(order.due)}
+              {left != null && <b className={left < 10 * 60_000 ? 'danger' : undefined}> · còn {formatRemaining(left)}</b>}
+            </span>
+          )}
+        </p>
       </div>
       <div className="pay-order-end">
         <span className="pay-order-total">{formatMoney(order.total)}</span>

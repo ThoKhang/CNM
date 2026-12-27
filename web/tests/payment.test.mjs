@@ -5,6 +5,7 @@ import {
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
+import { itemCount, orderTitle, pickLinePhoto, productSlug } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
   const map = new Map()
@@ -293,5 +294,37 @@ describe('Sau 6 PR: một lối vào quản trị, đơn thật và đối soát
     await tabB.reconcile(id)
     // Tab A đọc lại: bản đã lưu bị đánh dấu cũ, không dùng để cảnh báo lệch tiền.
     assert.equal(savedReconcileState(saved, await tabA.getPayment(id)), 'stale')
+  })
+})
+
+describe('Sản phẩm trên trang thanh toán khách', () => {
+  test('đường dẫn tĩnh suy từ tên xe bỏ dấu tiếng Việt', () => {
+    assert.equal(productSlug('Giant Contend 3'), 'giant-contend-3')
+    assert.equal(productSlug('Đi Học 01'), 'di-hoc-01')
+    assert.equal(productSlug('  Mũ bảo hiểm V1 / Đen '), 'mu-bao-hiem-v1-den')
+  })
+
+  test('chỉ nhận ảnh khi sản phẩm chứa đúng biến thể đã mua, ưu tiên ảnh biến thể', () => {
+    const product = {
+      hinh_anh: [
+        { ma_bien_the: null, duong_dan_anh: '/chung-2.jpg', la_anh_chinh: false, thu_tu_hien_thi: 2 },
+        { ma_bien_the: null, duong_dan_anh: '/chung-1.jpg', la_anh_chinh: true, thu_tu_hien_thi: 1 },
+        { ma_bien_the: '104', duong_dan_anh: '/xanh.jpg' },
+      ],
+      bien_the: [{ ma_bien_the: '103' }, { ma_bien_the: '104' }],
+    }
+    assert.equal(pickLinePhoto(product, '104'), '/xanh.jpg')
+    assert.equal(pickLinePhoto(product, '103'), '/chung-1.jpg')
+    assert.equal(pickLinePhoto(product, '999'), null, 'trùng tên nhưng khác xe thì không gắn ảnh')
+    assert.equal(pickLinePhoto({ hinh_anh: [], bien_the: [{ ma_bien_the: '103' }] }, '103'), null)
+    assert.equal(pickLinePhoto(null, '103'), null)
+  })
+
+  test('tiêu đề đơn dùng tên xe và đếm tổng số lượng', () => {
+    assert.equal(orderTitle([]), null)
+    assert.equal(orderTitle([{ ten_san_pham_luc_mua: 'Giant Contend 3' }]), 'Giant Contend 3')
+    assert.equal(orderTitle([{ ten_san_pham_luc_mua: 'Giant Contend 3' }, { ten_san_pham_luc_mua: 'Mũ V1' }, { ten_san_pham_luc_mua: 'Bình nước' }]),
+      'Giant Contend 3 và 2 sản phẩm khác')
+    assert.equal(itemCount([{ so_luong: 2 }, { so_luong: 1 }]), 3)
   })
 })

@@ -236,11 +236,17 @@ dialog { width: min(94%, 640px); }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px;
   border-top: 1px solid var(--line); padding-block: 22px;
 }
-.pay-order-main { display: grid; gap: 8px; min-width: 0; flex: 1 1 280px; }
+.pay-order-main { display: grid; gap: 6px; min-width: 0; flex: 1 1 260px; }
 .pay-order-head { justify-content: flex-start; flex-wrap: wrap; gap: 10px 14px; }
-.pay-order-code { font-size: 16px; letter-spacing: .01em; overflow-wrap: anywhere; }
-.pay-order-due { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 14px; }
+.pay-order-name { min-width: 0; }
+.pay-order-name h3 { font-size: clamp(17px, 1.35vw, 21px); font-weight: 600; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.pay-order-spec { font-size: 14px; color: var(--muted); }
+.pay-order-spec b { color: var(--navy); font-weight: 600; }
+.pay-order-due { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; }
+.pay-order-due > span { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pay-order-due b { font-weight: 500; }
 .pay-order-due .danger { color: var(--danger); font-weight: 600; }
+.pay-order-code code { font-size: 12px; letter-spacing: .02em; }
 .pay-order-end { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .pay-order-total { font-size: clamp(18px, 1.4vw, 22px); font-weight: 600; letter-spacing: -.03em; color: var(--brand-price, var(--navy)); font-variant-numeric: tabular-nums; }
 .pay-empty {
@@ -251,6 +257,41 @@ dialog { width: min(94%, 640px); }
 .pay-empty strong { color: var(--navy); font-size: 16px; }
 .pay-empty .secondary { margin-top: 8px; }
 .panel.pay-empty { border-top: 1px solid var(--line); }
+
+/* Ảnh sản phẩm: cùng kiểu .cart-photo của Giỏ hàng, ô thay thế có biểu tượng xe khi chưa có ảnh */
+.pay-photo {
+  display: grid; place-items: center; flex: none; overflow: hidden; border-radius: 6px;
+  aspect-ratio: 4 / 3; background: var(--ice); color: var(--accent);
+}
+.pay-photo img { width: 100%; height: 100%; object-fit: cover; }
+.pay-photo-md { width: clamp(84px, 11vw, 136px); }
+.pay-photo-sm { width: 92px; border: 2px solid var(--bg-surface, #fff); }
+.pay-photo.is-empty { background: linear-gradient(135deg, var(--ice), color-mix(in srgb, var(--accent) 14%, var(--ice))); }
+.pay-thumbs { display: flex; flex: none; }
+.pay-thumbs > .pay-photo + .pay-photo { margin-left: -46px; box-shadow: -4px 0 10px rgb(16 43 80 / 10%); }
+.pay-more { font-weight: 700; font-size: 15px; color: var(--accent); }
+.pay-heading-main { display: flex; align-items: center; gap: clamp(14px, 2vw, 24px); min-width: 0; }
+.pay-heading-main .pay-thumbs .pay-photo-sm { width: clamp(84px, 9vw, 120px); }
+.pay-page .pay-title { font-size: clamp(30px, 3.2vw, 52px); }
+.pay-meta { color: var(--muted); font-size: 14px; margin-top: 8px; }
+.pay-meta:empty { display: none; }
+.pay-meta code { font-size: 12.5px; color: var(--navy); }
+
+.pay-items ul { list-style: none; margin: 0; padding: 0; }
+.pay-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px;
+  border-top: 1px solid var(--line); padding-block: 18px;
+}
+.pay-item:first-child { border-top: 0; padding-top: 0; }
+.pay-item-main { display: grid; gap: 4px; min-width: 0; }
+.pay-item-main h3 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.pay-item-main .muted { font-size: 14px; }
+.pay-item-qty { font-size: 13.5px; color: var(--muted); }
+.pay-item-qty b { color: var(--navy); }
+.pay-item-total { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay-ship { display: grid; gap: 4px; padding: 16px 18px; border-radius: 6px; background: var(--wash, #f3f6fa); font-size: 14px; }
+.pay-ship .pay-eyebrow { margin: 0 0 2px; font-size: 12px; }
+:root[data-theme='dark'] .pay-ship { background: var(--bg-input); }
 
 /* Cột tóm tắt, cùng kiểu .summary của Giỏ hàng */
 .pay-aside { gap: 20px; }
@@ -275,6 +316,7 @@ dialog { width: min(94%, 640px); }
 .pay-summary dd { margin: 0; color: var(--navy); font-weight: 600; text-align: right; display: grid; justify-items: end; gap: 2px; overflow-wrap: anywhere; }
 .pay-summary dd small { font-size: 12.5px; font-weight: 500; }
 .pay-summary dd small.danger { color: var(--danger); }
+.pay-summary > .pay-summary-split { padding-top: 14px; border-top: 1px solid var(--line); }
 .pay-summary > .pay-summary-total { padding-top: 16px; border-top: 1px solid var(--line); color: var(--navy); font-weight: 600; font-size: 15px; }
 .pay-summary-total dd { color: var(--brand-price, var(--accent)); font-size: clamp(22px, 1.85vw, 30px); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .pay-aside .checkout-action { display: grid; gap: 12px; }
@@ -393,6 +435,13 @@ dialog { width: min(94%, 640px); }
   .pay-status-icon svg { width: 28px; height: 28px; }
   .pay-steps li { font-size: 12px; }
   .pay-order-end { width: 100%; justify-content: space-between; }
+  .pay-order { align-items: flex-start; }
+  .pay-photo-sm { width: 72px; }
+  .pay-thumbs > .pay-photo + .pay-photo { margin-left: -40px; }
+  .pay-heading-main { align-items: flex-start; flex-direction: column; }
+  .pay-item { grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; }
+  .pay-item-total { grid-column: 2; }
+  .pay-photo-md { width: 76px; }
   .pay-list-head { align-items: flex-start; flex-direction: column; }
   .pay-heading.row { align-items: flex-start; flex-direction: column; }
 }

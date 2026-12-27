@@ -1,6 +1,8 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
 import { MockPaymentServer } from './mockServer.ts'
+import { previewBike } from '../catalog/sample.ts'
+import { pickLinePhoto, productSlug, type OrderDetail, type ProductForPhoto } from './orderItems.ts'
 import {
   ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
   type PaymentApi, type PaymentFilters, type ReconcileResult, type RefundResult, type WebhookEvent, type WebhookFilters,
@@ -142,3 +144,30 @@ export const mockServer = paymentMode === 'mock'
   : null
 
 export const paymentApi: PaymentApi = mockServer ?? new LaravelPaymentApi()
+
+/**
+ * Chi tiết đơn (dòng sản phẩm, người nhận) cho trang thanh toán khách. Mô phỏng không có dòng
+ * sản phẩm nên trả null và trang hiển thị theo mã đơn như trước.
+ */
+export async function fetchOrderDetail(code: string): Promise<OrderDetail | null> {
+  if (mockServer) return null
+  return (await call(() => http.get<{ data: OrderDetail }>(`${base}/orders/${encodeURIComponent(code)}`))).data.data
+}
+
+/**
+ * Ảnh của một dòng đơn. Đơn chỉ lưu tên và mã biến thể lúc mua, nên tìm sản phẩm theo đường dẫn
+ * tĩnh suy từ tên rồi xác nhận biến thể khớp. Không có ảnh trong DB thì dùng ảnh mẫu của xe mẫu (nếu có).
+ */
+export async function fetchLinePhoto(name: string, variantId: string): Promise<string | null> {
+  const slug = productSlug(name)
+  if (!slug) return null
+  const sample = previewBike(slug)
+  const fallback = sample ? `/images/${sample.image}.jpg` : null
+  if (mockServer) return fallback
+  try {
+    const res = await http.get<{ data: ProductForPhoto }>(`${base}/products/${slug}`)
+    return pickLinePhoto(res.data.data, variantId) ?? fallback
+  } catch {
+    return fallback
+  }
+}

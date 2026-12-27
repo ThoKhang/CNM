@@ -5,9 +5,11 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, RefreshCw, 
 import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
-import { paymentKeys, useBoundedPolling, useNow } from './hooks.ts'
+import { paymentKeys, useBoundedPolling, useNow, useOrderDetail } from './hooks.ts'
 import { deriveCustomerView, formatMoney, formatRemaining, formatTime, orderStatusLabel, type CustomerView, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
+import { OrderItemList, OrderThumbs } from './OrderItems.tsx'
+import { itemCount, orderTitle, type OrderDetail } from './orderItems.ts'
 import { AttemptHistory, ErrorNotice, Notice, PaymentLayout, PaymentSteps, UpdatedAt } from './ui.tsx'
 
 function useOrderPayments(code: string) {
@@ -44,7 +46,7 @@ function StatusCard({ view }: { view: CustomerView }) {
 }
 
 /** Cột phải giống "Tóm tắt đơn hàng" của Giỏ hàng: số tiền, hạn và nút thanh toán. */
-function PaymentSummary({ view, data, now, children }: { view: CustomerView; data: OrderPayments; now: number; children: ReactNode }) {
+function PaymentSummary({ view, data, detail, now, children }: { view: CustomerView; data: OrderPayments; detail: OrderDetail | null | undefined; now: number; children: ReactNode }) {
   const order = data.don_hang
   const due = order.han_thanh_toan ? Date.parse(order.han_thanh_toan) : null
   const amount = view.current?.so_tien ?? data.data[0]?.so_tien
@@ -53,7 +55,7 @@ function PaymentSummary({ view, data, now, children }: { view: CustomerView; dat
     <aside className="panel summary pay-aside" aria-labelledby="tom-tat">
       <h2 id="tom-tat">Tóm tắt thanh toán</h2>
       <dl className="pay-summary">
-        <div><dt>Mã đơn</dt><dd><code>{order.ma_hien_thi_don_hang}</code></dd></div>
+        {detail && <div><dt>Sản phẩm</dt><dd>{itemCount(detail.dong)} sản phẩm</dd></div>}
         <div><dt>Trạng thái đơn</dt><dd><Status>{status}</Status></dd></div>
         <div><dt>Phương thức</dt><dd>Thẻ qua Stripe</dd></div>
         {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !view.settled && (
@@ -66,6 +68,8 @@ function PaymentSummary({ view, data, now, children }: { view: CustomerView; dat
           <div><dt>Phiên Stripe đóng lúc</dt><dd>{formatTime(view.current.het_han_phien)}</dd></div>
         )}
         {view.settled?.thoi_gian_thanh_toan && <div><dt>Thanh toán lúc</dt><dd>{formatTime(view.settled.thoi_gian_thanh_toan)}</dd></div>}
+        {detail && <div className="pay-summary-split"><dt>Tạm tính</dt><dd>{formatMoney(Number(detail.tam_tinh))}</dd></div>}
+        {detail && <div><dt>Vận chuyển</dt><dd>{Number(detail.phi_van_chuyen) ? formatMoney(Number(detail.phi_van_chuyen)) : 'Miễn phí'}</dd></div>}
         {amount != null && (
           <div className="pay-summary-total"><dt>{view.settled ? 'Đã thanh toán' : 'Cần thanh toán'}</dt><dd>{formatMoney(amount)}</dd></div>
         )}
@@ -78,7 +82,10 @@ function PaymentSummary({ view, data, now, children }: { view: CustomerView; dat
 /** Dùng chung cho trang đơn và trang quay về từ Stripe. */
 export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' | 'return-success' | 'return-cancel' }) {
   const query = useOrderPayments(code)
+  const detail = useOrderDetail(code)
   const now = useNow()
+  const lines = detail.data?.dong ?? []
+  const title = orderTitle(lines)
   const [watch, setWatch] = useState(mode === 'return-success')
   const view = query.data ? deriveCustomerView(query.data, now) : null
 
@@ -89,11 +96,19 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
   const refresh = async () => (await query.refetch()).data
 
   return (
-    <PaymentLayout crumbs={<><Link to="/thanh-toan/stripe">Thanh toán</Link><span>/</span>{code}</>}>
+    <PaymentLayout crumbs={<><Link to="/thanh-toan/stripe">Thanh toán</Link><span>/</span>{title ?? 'Đơn hàng'}</>}>
       <div className="pay-heading row">
-        <div>
-          <p className="pay-eyebrow">Thanh toán đơn hàng</p>
-          <h1 className="display pay-code">{code}</h1>
+        <div className="pay-heading-main">
+          {lines.length > 0 && <OrderThumbs lines={lines} />}
+          <div>
+            <p className="pay-eyebrow">Thanh toán đơn hàng</p>
+            <h1 className={'display ' + (title ? 'pay-title' : 'pay-code')}>{title ?? code}</h1>
+            <p className="pay-meta">
+              {title && <>Mã đơn <code>{code}</code></>}
+              {title && detail.data?.ngay_dat && ' · '}
+              {detail.data?.ngay_dat && <>Đặt lúc {formatTime(detail.data.ngay_dat)}</>}
+            </p>
+          </div>
         </div>
         <Link className="link" to="/thanh-toan/stripe"><ArrowLeft size={18} /> Đơn chờ thanh toán</Link>
       </div>
@@ -131,6 +146,8 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
               <Notice tone="info">Yêu cầu hoàn tiền đã được ghi nhận. Trang chỉ báo đã hoàn khi Stripe xác nhận.</Notice>
             )}
 
+            {detail.data && detail.data.dong.length > 0 && <OrderItemList order={detail.data} />}
+
             <section className="panel pay-history" aria-labelledby="lich-su">
               <div className="row">
                 <h2 id="lich-su">Lịch sử thanh toán</h2>
@@ -140,7 +157,7 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
             </section>
           </div>
 
-          <PaymentSummary view={view} data={query.data} now={now}>
+          <PaymentSummary view={view} data={query.data} detail={detail.data} now={now}>
             {view.canPay && (
               <CheckoutButton orderCode={code} view={view} refresh={refresh} onPending={() => setWatch(true)} />
             )}
