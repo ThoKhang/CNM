@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { Box, Expand, ShoppingBag, Zap } from 'lucide-react'
+import { Box, Expand, Headset, Info, ShoppingBag, Zap } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Quantity, Stars, Status } from '../../components/UI'
@@ -10,6 +10,7 @@ import { http } from '../../lib/http'
 import { CartApiError, cartApi, isDemoCart } from '../cart/api'
 import { useCartMutation } from '../cart/queries'
 import { Favorite } from './ShopPanels'
+import { Explore } from './Explore'
 import { Viewer } from '../studio/Viewer'
 import { formatPrice, setQuantity, variants, previewBike, type Bike } from './sample'
 import {
@@ -76,9 +77,12 @@ function ProductPage({ slug }: { slug: string }) {
   ) {
     // A static model is safe to explore even if price and inventory cannot be confirmed.
     return (
-      <main className="container page">
+      <main className="container page product-preview">
         <Crumb>
-          <Link to={model.wheel ? '/xe-dap' : '/phu-kien'}>{model.category.name}</Link> / {model.name}
+          <Link to={model.wheel ? '/xe-dap?danh_muc=' + model.category.slug : '/phu-kien'}>
+            {model.category.name}
+          </Link>{' '}
+          / {model.name}
         </Crumb>
         <div className="detail">
           <Gallery
@@ -96,9 +100,12 @@ function ProductPage({ slug }: { slug: string }) {
             model={model.wheel ? model : undefined}
           />
           <div className="config">
-            <h4>
-              {model.brand} / {model.category.name}
-            </h4>
+            <div className="row">
+              <h4>
+                {model.brand} / {model.category.name}
+              </h4>
+              <Favorite bike={model} />
+            </div>
             <h1 className="display">{model.name}</h1>
             <p>{model.description}</p>
             <dl className="preview-specs">
@@ -114,20 +121,34 @@ function ProductPage({ slug }: { slug: string }) {
               )}
               <div>
                 <dt>Màu sắc</dt>
-                <dd>{model.color}</dd>
+                <dd>
+                  <i className="color-dot" style={{ background: model.swatch }} />
+                  {model.color}
+                </dd>
               </div>
             </dl>
-            <p className="preview-caption">
-              Bản xem trước · Chưa lấy được giá và tồn kho từ cửa hàng.
-              <button className="link" onClick={() => query.refetch()}>
-                Thử lại
-              </button>
-            </p>
-            <Link className="primary" to={model.wheel ? '/xe-3d/' + model.id : '/phu-kien'}>
-              {model.wheel ? 'Khám phá các mẫu 3D' : 'Xem phụ kiện'}
-            </Link>
+            <div className="preview-status">
+              <Info size={18} />
+              <p className="preview-caption" role="status">
+                Bản xem trước · Chưa lấy được giá và tồn kho từ cửa hàng.{' '}
+                <button className="link" disabled={query.isFetching} onClick={() => query.refetch()}>
+                  {query.isFetching ? 'Đang tải…' : 'Thử lại'}
+                </button>
+              </p>
+            </div>
+            <div className="preview-actions">
+              {model.wheel && (
+                <Link className="primary" to={'/xe-3d/' + model.id}>
+                  <Box size={18} /> Phòng xe 3D
+                </Link>
+              )}
+              <Link className={model.wheel ? 'secondary' : 'primary'} to="/tu-van?phien=moi">
+                <Headset size={18} /> Tư vấn sản phẩm
+              </Link>
+            </div>
           </div>
         </div>
+        <Explore />
       </main>
     )
   }
@@ -274,26 +295,28 @@ function Gallery({
           <Expand size={22} />
         </button>
       )}
-      <div className="actions thumb">
-        {model && (
-          <button className="view-button" aria-pressed={is3D} onClick={() => show3D(!is3D)}>
-            <Box size={19} /> {is3D ? 'Xem ảnh' : 'Xem 3D'}
-          </button>
-        )}
-        {photos.map((item, index) => (
-          <button
-            key={item.ma_hinh_anh}
-            aria-label={'Xem ảnh ' + (index + 1)}
-            aria-pressed={!is3D && photo === item}
-            onClick={() => {
-              show3D(false)
-              select(item.ma_hinh_anh)
-            }}
-          >
-            <img className="bike-image" src={item.duong_dan_anh} alt="" />
-          </button>
-        ))}
-      </div>
+      {(model || photos.length > 1) && (
+        <div className="actions thumb">
+          {model && (
+            <button className="view-button" aria-pressed={is3D} onClick={() => show3D(!is3D)}>
+              <Box size={19} /> {is3D ? 'Xem ảnh' : 'Xem 3D'}
+            </button>
+          )}
+          {photos.map((item, index) => (
+            <button
+              key={item.ma_hinh_anh}
+              aria-label={'Xem ảnh ' + (index + 1)}
+              aria-pressed={!is3D && photo === item}
+              onClick={() => {
+                show3D(false)
+                select(item.ma_hinh_anh)
+              }}
+            >
+              <img className="bike-image" src={item.duong_dan_anh} alt="" />
+            </button>
+          ))}
+        </div>
+      )}
       {is3D && (
         <p className="preview-caption">Mô hình minh họa · Kéo để xoay, nhấn + hoặc − để thu phóng.</p>
       )}

@@ -10,7 +10,7 @@ import type { AuthUser, SessionEnd } from './types'
 import { AuthContext } from './useAuth'
 
 type Session =
-  | { status: 'unknown' | SessionEnd; user: null }
+  | { status: 'unknown' | SessionEnd; user: null; requestId?: string | null }
   | { status: 'authenticated'; user: AuthUser }
 
 type Runtime = {
@@ -50,9 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.getMutationCache().clear()
   }, [queryClient])
 
-  const clear = useCallback((reason: SessionEnd, broadcast = true, redirect = true) => {
+  const clear = useCallback((reason: SessionEnd, broadcast = true, redirect = true, requestId?: string | null) => {
     discardPrivateData()
-    setSession({ status: reason, user: null })
+    setSession({ status: reason, user: null, requestId })
     setFailure(null)
     if (broadcast) runtime.current.sync?.send('LOGOUT')
 
@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     active.sync = sync
     const unsubscribe = setUnauthorizedHandler(error => {
-      if (active.user) clear(error.status === 401 ? 'expired' : 'locked')
+      if (active.user) clear(error.status === 401 ? 'expired' : 'locked', true, true, error.requestId)
     })
     // StrictMode có thể dọn effect đầu tiên ngay khi mount. Chỉ gửi GET cho lần còn hiệu lực.
     queueMicrotask(() => {
@@ -159,10 +159,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isUser: user?.vai_tro === 'user',
       isLoggingOut,
       sessionCheckFailed: failure === 'me',
+      sessionRequestId: session.status === 'authenticated' ? null : session.requestId ?? null,
       refreshMe,
       setAuthenticatedUser: user => authenticate(user, true),
       logout,
-      clearSessionLocally: clear,
+      // Trang gọi tự quyết định điều hướng sau khi xóa phiên cục bộ.
+      clearSessionLocally: (reason, broadcast = true) => clear(reason, broadcast, false),
     }}>
       {failure && (
         <div role="alert">

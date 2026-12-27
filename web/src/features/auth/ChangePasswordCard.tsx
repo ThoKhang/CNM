@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react'
 import { ApiError } from '../../lib/http'
 import { changeAccountPassword, type PasswordChange } from './api'
+import { evaluateSignInMethods } from './oauth'
 import { useAuth } from './useAuth'
 import { useRetryAfter } from './useRetryAfter'
 
@@ -22,7 +23,8 @@ export function ChangePasswordCard() {
   const { user, refreshMe } = useAuth()
   const [passwordSet, setPasswordSet] = useState(false)
   const firstPassword = user?.co_mat_khau === false
-  const unknownPassword = !passwordSet && user?.co_mat_khau === undefined && !!user?.nha_cung_cap_da_lien_ket?.length
+  const unknownPassword = !passwordSet && user?.co_mat_khau === undefined &&
+    evaluateSignInMethods(user).linkedProviders.length > 0
   const [shown, setShown] = useState<Partial<Record<keyof PasswordChange, boolean>>>({})
   const [feedback, setFeedback] = useState<Feedback>({})
   const [busy, setBusy] = useState(false)

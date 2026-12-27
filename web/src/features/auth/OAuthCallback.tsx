@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { loginTarget } from './loginRedirect'
-import { takeOAuthTarget } from './oauth'
+import { evaluateSignInMethods, socialLinkError, takeLinkProvider, takeOAuthTarget } from './oauth'
 import { useAuth } from './useAuth'
 
-export function OAuthCallback({ error }: { error: string | null }) {
+export function OAuthCallback({ error, linking }: { error: string | null; linking: boolean }) {
   const { user, status, sessionCheckFailed, refreshMe } = useAuth()
   const navigate = useNavigate()
   const handled = useRef(false)
@@ -27,6 +27,19 @@ export function OAuthCallback({ error }: { error: string | null }) {
     if (status === 'unknown' && !sessionCheckFailed) return
     handled.current = true
     const from = takeOAuthTarget()
+    const provider = takeLinkProvider()
+    if ((linking || provider) && user && !sessionCheckFailed) {
+      const { linkedProviders } = evaluateSignInMethods(user)
+      const confirmed = provider ? linkedProviders.includes(provider) : linkedProviders.length > 0
+      const socialLink = {
+        success: error === null && confirmed,
+        message: error !== null ? socialLinkError(error) : confirmed
+          ? 'Liên kết tài khoản mạng xã hội thành công.'
+          : 'Chưa xác nhận được liên kết. Vui lòng kiểm tra lại tài khoản.',
+      }
+      void navigate('/tai-khoan', { replace: true, state: { socialLink } })
+      return
+    }
     if (error === null && user && !sessionCheckFailed) {
       void navigate(loginTarget(user.vai_tro, from, ''), { replace: true })
       return
@@ -34,7 +47,7 @@ export function OAuthCallback({ error }: { error: string | null }) {
     const oauthError = error ?? (status === 'locked' ? 'tai_khoan_bi_khoa' : 'xac_thuc_mxh_that_bai')
     const to = '/dang-nhap' + (from ? '?returnTo=' + encodeURIComponent(from) : '')
     void navigate(to, { replace: true, state: { oauthError } })
-  }, [checked, error, navigate, sessionCheckFailed, status, user])
+  }, [checked, error, linking, navigate, sessionCheckFailed, status, user])
 
-  return <main className="status-page"><p role="status">Đang xác nhận đăng nhập…</p></main>
+  return <main className="status-page"><p role="status">Đang xác nhận tài khoản…</p></main>
 }

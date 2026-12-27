@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
@@ -8,6 +8,23 @@ import { bikes, categories, filterBikes, formatPrice, variants } from './sample'
 import './catalog.css'
 
 export { Storefront } from './Home'
+
+function filterText(key: string, value: string) {
+  switch (key) {
+    case 'danh_muc':
+      return categories.find((c) => c.slug === value)?.name ?? value
+    case 'gia':
+      return 'Đến ' + formatPrice(Number(value))
+    case 'khung':
+      return 'Khung ' + value
+    case 'banh':
+      return 'Bánh ' + value
+    case 'con_hang':
+      return 'Còn hàng'
+    default:
+      return value
+  }
+}
 
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const [params, setParams] = useSearchParams()
@@ -28,6 +45,11 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     filters.getAll('danh_muc').length === 1
       ? categories.find((c) => c.slug === filters.get('danh_muc'))
       : undefined
+  const activeFilters = Array.from(params).filter(
+    ([key]) =>
+      ['danh_muc', 'hang', 'mau', 'khung', 'banh', 'gia', 'con_hang'].includes(key) &&
+      !(accessories && key === 'danh_muc'),
+  )
   const chips = (title: string, key: string, options: string[]) => (
     <fieldset>
       <legend>{title}</legend>
@@ -158,7 +180,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
         <strong aria-live="polite">{rows.length} sản phẩm</strong>
         <button className="secondary mobile" onClick={() => setShow(true)}>
           <SlidersHorizontal size={18} />
-          Lọc
+          Lọc{activeFilters.length > 0 ? ' (' + activeFilters.length + ')' : ''}
         </button>
         <select
           aria-label="Sắp xếp"
@@ -173,19 +195,33 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
       <div className="catalog-grid">
         <aside className="filters">{groups}</aside>
         <section id="results">
+          {activeFilters.length > 0 && (
+            <div className="active-filters" aria-label="Bộ lọc đang dùng" role="group">
+              {activeFilters.map(([key, value]) => (
+                <button
+                  key={key + '-' + value}
+                  aria-label={'Bỏ lọc ' + filterText(key, value)}
+                  onClick={() => change(key, value, true)}
+                >
+                  {filterText(key, value)} <X size={15} />
+                </button>
+              ))}
+            </div>
+          )}
           {rows.length ? (
             <div className="products">
               {rows.map((r) => (
                 <ProductCard
                   key={r.bike.id}
                   {...r}
+                  single={rows.length === 1}
                   filtered={params.has('khung') || r.variant !== r.bike.variants[0]}
                 />
               ))}
             </div>
           ) : (
             <Empty>
-              <h2>Chưa tìm thấy xe phù hợp</h2>Hãy tăng mức giá hoặc bỏ bớt điều kiện lọc.
+              <h2>Chưa có sản phẩm phù hợp</h2>Thử đổi từ khóa hoặc bỏ bớt điều kiện lọc.
               <button className="primary" onClick={() => setParams({})}>
                 Xóa bộ lọc
               </button>

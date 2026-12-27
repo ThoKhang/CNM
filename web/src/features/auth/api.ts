@@ -1,9 +1,67 @@
-import { http } from '../../lib/http'
-import type { AuthUser } from './types'
+import { ApiError, http } from '../../lib/http'
+import { redirectToSocialLink } from './oauth'
+import type {
+  AuthUser, ForgotPasswordPayload, RegisterPayload, ResendEmailPayload, ResetPasswordPayload, VerifyEmailPayload,
+  SocialProvider,
+} from './types'
+
+// Mỗi POST dùng interceptor Sanctum để lấy cookie CSRF, kể cả lần thử lại sau 419.
+export async function registerAccount(payload: RegisterPayload, signal?: AbortSignal): Promise<void> {
+  const response = await http.post('/api/v1/auth/register', payload, { signal, retryOnCsrfMismatch: true })
+  if (response.status !== 201) throw new Error('Chưa xác nhận được kết quả đăng ký.')
+}
+
+export async function verifyEmailToken(payload: VerifyEmailPayload, signal?: AbortSignal): Promise<void> {
+  await http.post('/api/v1/auth/verify', payload, { signal, retryOnCsrfMismatch: true })
+}
+
+export async function resendVerificationEmail(payload: ResendEmailPayload, signal?: AbortSignal): Promise<void> {
+  await http.post('/api/v1/auth/resend', payload, { signal, retryOnCsrfMismatch: true })
+}
+
+export async function forgotPassword(payload: ForgotPasswordPayload, signal?: AbortSignal): Promise<void> {
+  const response = await http.post('/api/v1/auth/forgot-password', payload, { signal, retryOnCsrfMismatch: true })
+  if (response.status !== 200) throw new Error('Chưa xác nhận được yêu cầu đặt lại mật khẩu.')
+}
+
+export async function resetPassword(payload: ResetPasswordPayload, signal?: AbortSignal): Promise<void> {
+  const response = await http.post('/api/v1/auth/reset-password', payload, { signal, retryOnCsrfMismatch: true })
+  if (response.status !== 200) throw new Error('Chưa xác nhận được kết quả đặt lại mật khẩu.')
+}
 
 export async function getMe(signal?: AbortSignal): Promise<AuthUser> {
   const response = await http.get<{ data: AuthUser }>('/api/v1/me', { signal })
   return response.data.data
+}
+
+type LinkResponse = { redirect_url?: string; url?: string; data?: { redirect_url?: string; url?: string } }
+
+export async function startSocialLink(
+  provider: SocialProvider,
+  signal?: AbortSignal,
+  options: { userId?: string; currentPassword?: string } = {},
+): Promise<void> {
+  const current = await getMe(signal)
+  if (!current?.ma_nguoi_dung || current.trang_thai_hoat_dong !== true ||
+      (options.userId && current.ma_nguoi_dung !== options.userId)) {
+    throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng tải lại hồ sơ.')
+  }
+  const path = '/api/v1/me/social/' + provider + '/link'
+  const payload = options.currentPassword ? { mat_khau_hien_tai: options.currentPassword } : {}
+  let redirect: string | undefined
+  try {
+    const { data } = await http.post<LinkResponse>(path, payload, { signal, retryOnCsrfMismatch: true })
+    redirect = data?.redirect_url ?? data?.data?.redirect_url ?? data?.url ?? data?.data?.url
+  } catch (error) {
+    // Chỉ dự phòng cho endpoint chưa hỗ trợ. Không bỏ qua lỗi phiên hoặc xác nhận mật khẩu.
+    if (!(error instanceof ApiError) || error.response?.config.url !== path ||
+        ![404, 405, 501].includes(error.status)) throw error
+  }
+  if (!signal?.aborted) redirectToSocialLink(provider, redirect)
+}
+
+export async function unlinkSocialProvider(provider: SocialProvider, signal?: AbortSignal): Promise<void> {
+  await http.delete('/api/v1/me/social/' + provider, { signal, retryOnCsrfMismatch: true })
 }
 
 type LoginPayload = { dinh_danh: string; mat_khau: string }

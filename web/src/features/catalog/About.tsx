@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowUpRight, Plus } from 'lucide-react'
+import { Explore } from './Explore'
 import alpine from '../../assets/alpine.webp'
 
 const questions = [
@@ -17,7 +18,7 @@ const questions = [
     text: 'Đo chiều cao và chiều dài từ đũng quần đến sàn rồi đối chiếu với bảng cỡ của từng hãng. Nếu phân vân giữa hai cỡ khung, hãy cho trợ lý biết số đo và tư thế đạp bạn thích.',
     image: '/images/race.jpg',
     alt: 'Tư thế đạp xe đường trường',
-    to: '/tu-van',
+    to: '/tu-van?phien=moi',
     link: 'Tư vấn cỡ khung',
   },
   {
@@ -91,23 +92,24 @@ export function Story({ full = false }: { full?: boolean }) {
   return (
     <section className="story">
       <img
-        src="/images/summit.webp"
-        alt="Tay đua trên cung đường qua núi"
+        src={full ? '/images/expedition.webp' : '/images/summit.webp'}
+        alt={full ? 'Đạp xe trên đường sỏi lúc hoàng hôn' : 'Tay đua trên cung đường qua núi'}
         loading={full ? 'eager' : 'lazy'}
       />
       <div className="container">
         <div data-reveal>
           <p className="kicker">Về VELO7</p>
           <Heading>
-            Mỗi người một
+            {full ? 'Từ phố nhỏ' : 'Mỗi người một'}
             <br />
-            cung đường.
+            {full ? 'đến đèo cao.' : 'cung đường.'}
           </Heading>
           <p>
-            Từ chuyến đi làm mỗi sáng đến những con đèo cuối tuần, VELO7 giúp bạn tìm chiếc xe vừa với vóc
-            dáng, ngân sách và cách bạn đạp.
+            {full
+              ? 'Ở VELO7, bạn có thể chọn xe theo địa hình, xem từng góc khung xe trong phòng 3D và hỏi về cỡ xe trước khi quyết định.'
+              : 'Từ chuyến đi làm mỗi sáng đến những con đèo cuối tuần, VELO7 giúp bạn tìm chiếc xe vừa với vóc dáng, ngân sách và cách bạn đạp.'}
           </p>
-          <Link className="cta" to={full ? '/tu-van' : '/gioi-thieu'}>
+          <Link className="cta" to={full ? '/tu-van?phien=moi' : '/gioi-thieu'}>
             {full ? 'Tư vấn chọn xe' : 'Tìm hiểu VELO7'}
             <ArrowUpRight size={19} />
           </Link>
@@ -121,6 +123,7 @@ export function About() {
     <main className="about">
       <Story full />
       <Guide />
+      <Explore />
     </main>
   )
 }
