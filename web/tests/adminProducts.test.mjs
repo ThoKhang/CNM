@@ -20,6 +20,24 @@ const { module: api } = await load('api')
 const { module: { productKeys, productQueries, productMutations } } = await load('queries')
 axios.defaults.adapter = original
 
+test('A06 gộp gợi ý từ trang đã tải, kết quả mới và sản phẩm hiện tại theo từng mã', async () => {
+  const { module: { productOptions } } = await load('productSupport')
+  const client = new QueryClient()
+  const item = (category, brand, name) => ({
+    ma_danh_muc: category, danh_muc: { ten_danh_muc: name },
+    ma_thuong_hieu: brand, thuong_hieu: { ten_thuong_hieu: name },
+  })
+  assert.equal(productOptions(client).categories.size, 0)
+  client.setQueryData(productQueries.list({ page: 2 }).queryKey, { data: [
+    item('1', '2', 'Cũ'), item('3', '4', 'Đã tải'),
+  ] })
+  const choices = { data: [item('1', '5', 'Mới'), item('6', '5', 'Mới')] }
+  const { categories, brands } = productOptions(client, choices, item('7', '8', 'Đang sửa'))
+  assert.deepEqual([...categories], [['1', 'Mới'], ['3', 'Đã tải'], ['6', 'Mới'], ['7', 'Đang sửa']])
+  assert.deepEqual([...brands], [['2', 'Cũ'], ['4', 'Đã tải'], ['5', 'Mới'], ['8', 'Đang sửa']])
+  client.clear()
+})
+
 function simulate(status, data) {
   const calls = []
   respond = async config => {

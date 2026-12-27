@@ -202,6 +202,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 25/12/2026 · **Kiểm tra chung** | FE-DH-1, 3 · K06 | Ghép `c74e5e6` qua `11fc21a` | `7954182` | `7dcdc53` | 3/3 bài đạt, đã thử ảnh và hai biến thể với API | Nối quản trị, giỏ và đánh giá |
 | 27/12/2026 · **Kiểm tra chung** | FE-DH-1, 2, 3, 4, 6 · K06, A06, H03 | Kiểm tra chi tiết, quản trị, giỏ và kho | `41d2179` | `14af319` gồm #14, #13 | Trang xe đạt ở 3 kích thước. Mẫu tạo qua API không hiện ở admin | Nối danh sách và form trước, phối hợp thử giỏ và kho |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-DH-1 đến FE-DH-6 · K06, A06, A07, A08, A09 | [FE #20 và Chrome trên MySQL thử](#sau-6-pr) | `c274890` | `d6ff801` | Đủ 5 API sản phẩm. Gợi ý thay đổi sau khi gõ. Trang biến thể chưa gọi API. | Sửa gợi ý, ghép biến thể, ảnh và kho. |
+| 27/12/2026 21:50 | FE-DH-2 · A06-08 | [ProductEditor](../../web/src/features/admin/products/ProductEditor.tsx#L53) đọc `choices.data`, [productOptions](../../web/src/features/admin/products/productSupport.ts#L6) gộp theo mã với cache và mẫu đang sửa | `035a7f0` + sửa cục bộ | Đối chiếu `c64a506` | 85/85 test FE, lint và build đạt | Chờ API phân loại của Huỳnh để thử nhóm và hãng chưa có sản phẩm. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -215,6 +216,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-DH-T4 | — | — | — | Chưa chạy | — |
 | FE-DH-T1 · kiểm tra lại · 25/12/2026 | Chrome mở xe mẫu đã nạp dữ liệu và chuyển M sang L | Cập nhật giá, tồn, khóa mua khi hết | M còn 1, L hết, giá đổi đúng | Đạt trên API thử | [Ảnh M](dh/1280.jpg) · [Ảnh L](dh/102.jpg) |
 | FE-DH-2 · 27/12/2026 | Admin tạo mẫu bằng API rồi tải lại trang quản trị | Thấy đúng ID và tên mới | Không gọi API danh sách, không thấy mẫu | Chưa tích hợp | [Products](../../web/src/features/admin/Manage.tsx#L271) |
+| FE-DH-2 · A06-08 · 27/12/2026 | Chromium 1280 × 720, mở thẳng trang thêm và đi từ danh sách, phản hồi mô phỏng theo 36 mẫu trong `catalog.php` | Đủ gợi ý trước khi nhập | Từ 0/0 và 4/3 lên 8 danh mục, 7 hãng ở cả hai luồng. Giữ dữ liệu đang nhập và lựa chọn khi sửa. | Đạt mô phỏng, chưa thử API trực tiếp trên DB 36 mẫu | [Kịch bản hồi quy](../../web/scripts/check-product-options.cjs) · [Test gộp theo mã](../../web/tests/adminProducts.test.mjs) |
 | FE-DH-T1 · 27/12/2026 | Chạy `check-product.cjs` ở 360, 768, 1280 px | Chọn đúng ảnh, giá, trạng thái tồn | Các ca trong script đạt. Chưa kiểm hết chuyển phiên trong script | Đạt trong phạm vi script | [Kịch bản](../../web/scripts/check-product.cjs) |
 | FE-DH-2 · sau 6 PR · 27/12/2026 | Mở form trực tiếp rồi từ danh sách, chờ tải, chưa nhập | 8 danh mục con, 7 hãng trên 36 mẫu | 0 và 0 hoặc 4 và 3, sau khi gõ mới đủ | Đã tái hiện | [Form thêm](../../web/src/features/admin/products/ProductEditor.tsx#L53) |
 

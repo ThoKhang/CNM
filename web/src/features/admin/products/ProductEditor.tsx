@@ -51,7 +51,7 @@ function ProductForm({ item, refreshError }: { item?: ProductDetail; refreshErro
   const locked = useRef(false)
   const missing = [refreshError, update.error].some(error => error instanceof ApiError && error.status === 404)
   const choices = useQuery(productQueries.list({ page: 1, per_page: 50, sort: 'moi_nhat' }))
-  const { categories, brands } = productOptions(client, item)
+  const { categories, brands } = productOptions(client, choices.data, item)
 
   function change(values: Partial<typeof draft>) {
     setDraft({ ...draft, ...values })
