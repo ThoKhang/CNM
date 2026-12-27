@@ -1,9 +1,13 @@
 import { useAuth } from './features/auth/useAuth'
 import { LoginPage } from './features/auth/LoginPage'
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
+import { RegisterPage } from './features/auth/RegisterPage'
+import { VerifyEmailPage } from './features/auth/VerifyEmailPage'
 import { ChangePasswordCard } from './features/auth/ChangePasswordCard'
 import { OAuthCallback } from './features/auth/OAuthCallback'
 import { oauthResult } from './features/auth/oauth'
-import { RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
+import { GuestOnlyRoute, RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
 import { useStoreMotion } from './components/storeMotion'
@@ -15,7 +19,7 @@ import { Product } from './features/catalog/Product'
 import { ShopLayout } from './features/catalog/ShopPanels'
 import { ScreenIndex } from './ScreenIndex'
 import { HealthPage } from './features/health/HealthPage'
-import { Account, Auth, Profile, Favorites, Addresses } from './features/account/Account'
+import { Account, Profile, Favorites, Addresses } from './features/account/Account'
 import { Cart, Checkout, Payment } from './features/orders/Shopping'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { Chat, History } from './features/support/Chat'
@@ -41,7 +45,7 @@ const loading = (
 export default function App() {
   const { user } = useAuth()
   const result = oauthResult(useLocation())
-  if (result) return <OAuthCallback error={result.error} />
+  if (result) return <OAuthCallback {...result} />
   // Sổ địa chỉ và đơn hàng mẫu còn nằm trong state React ngoài QueryClient.
   return <SessionRoutes key={user?.ma_nguoi_dung ?? 'guest'} />
 }
@@ -95,14 +99,14 @@ function SessionRoutes() {
 
           <Route path="/dang-nhap" element={<LoginPage />} />
           <Route path="/admin/dang-nhap" element={<LoginPage />} />
-          {[
-            'dang-ky',
-            'xac-thuc',
-            'quen-mat-khau',
-            'dat-lai-mat-khau',
-          ].map((s) => (
-            <Route key={s} path={'/' + s} element={<Auth key={s} />} />
-          ))}
+          <Route element={<GuestOnlyRoute />}>
+            <Route path="/dang-ky" element={<RegisterPage />} />
+          </Route>
+          <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
+          {/* Liên kết trong thư Laravel hiện dùng /xac-thuc#token=... */}
+          <Route path="/xac-thuc" element={<VerifyEmailPage />} />
+          <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
+          <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
           <Route path="/email/:slug?" element={<Mail />} />
 
           {/* DQ · Thanh toán Stripe */}

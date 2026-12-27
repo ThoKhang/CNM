@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router'
 import { startOAuth } from './oauth'
+import type { SocialProvider } from './types'
 
 function GoogleIcon() {
   return (
@@ -21,6 +22,10 @@ function FacebookIcon() {
   )
 }
 
+export function ProviderIcon({ provider }: { provider: SocialProvider }) {
+  return provider === 'google' ? <GoogleIcon /> : <FacebookIcon />
+}
+
 export function OAuthButtons({ disabled }: { disabled: boolean }) {
   const { state, search } = useLocation()
   return (
@@ -29,7 +34,7 @@ export function OAuthButtons({ disabled }: { disabled: boolean }) {
       {(['google', 'facebook'] as const).map(provider => (
         <button key={provider} type="button" className="secondary" disabled={disabled}
           onClick={() => startOAuth(provider, state?.from, search)}>
-          {provider === 'google' ? <GoogleIcon /> : <FacebookIcon />}
+          <ProviderIcon provider={provider} />
           Tiếp tục với {provider === 'google' ? 'Google' : 'Facebook'}
         </button>
       ))}
