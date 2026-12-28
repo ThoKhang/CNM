@@ -260,6 +260,33 @@ export function reconcileBucket(detail: Pick<AdminPaymentDetail, 'trang_thai_doi
   return 'unchecked'
 }
 
+/**
+ * Kết quả Stripe của lần đối soát gần nhất, lưu theo tab để tải lại vẫn thấy (FE-DQ-6).
+ * `ngay_doi_soat` là giá trị BE ghi ngay sau lần đối soát đó: BE cập nhật cột này mỗi lần đối soát
+ * hoặc xử lý webhook, nên khi giá trị hiện tại khác thì bản đã lưu đã cũ (tab khác, lệnh quét, webhook).
+ */
+export type SavedReconcile = { result: ReconcileResult; ngay_doi_soat: string | null; at: number }
+
+export function savedReconcileState(saved: SavedReconcile | null, detail: Pick<AdminPaymentDetail, 'ngay_doi_soat'>): 'none' | 'fresh' | 'stale' {
+  if (!saved) return 'none'
+  return saved.ngay_doi_soat === detail.ngay_doi_soat ? 'fresh' : 'stale'
+}
+
+// ---------------------------------------------------------------------------
+// Đường dẫn dùng chung.
+
+/** Trang trả tiền của một đơn. Công Huy chuyển người dùng tới đây sau `POST /orders`. */
+export const orderPaymentPath = (orderCode: string) => `/orders/${encodeURIComponent(orderCode)}/payment`
+
+/**
+ * `/admin/thanh-toan/:ma` cũ dùng mã đơn mẫu, còn `/admin/payments/:id` dùng mã lần thử.
+ * Chuyển sang bảng giao dịch thật đã lọc theo mã để không mở nhầm nguồn dữ liệu.
+ */
+export function legacyAdminPaymentPath(code?: string) {
+  const value = code?.trim()
+  return value ? `/admin/payments?q=${encodeURIComponent(value)}` : '/admin/payments'
+}
+
 /** So tiền và tiền tệ cục bộ với bản tóm tắt Stripe. */
 export function amountMismatch(local: { so_tien: number; don_vi_tien_te: string }, stripe: ReconcileResult['stripe']) {
   if (!stripe || stripe.amount_total == null) return null

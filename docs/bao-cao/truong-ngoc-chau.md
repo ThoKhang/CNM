@@ -7,14 +7,125 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Sổ địa chỉ đã ghép vào CNM và chọn được địa chỉ khi thanh toán mẫu. Cần kiểm tra lưu thật sau khi có phiên Sanctum. |
+| Trạng thái | **29/12** · Địa chỉ dùng được khi đặt hàng. Hồ sơ, đánh giá và lịch sử thư còn dữ liệu mẫu hoặc thiếu giao diện. |
 | Người duyệt đề xuất | Phạm Minh Huy (MH) |
 | Tên dùng trên nhánh | `ngocchau` |
-| Nhánh FE mẫu | `featurefe/ngocchau-diachi` |
-| Commit và tiêu đề PR mẫu | `featurefe/ngocchau-diachi: Chọn địa chỉ vừa thêm khi đặt hàng` |
+| Nhánh FE mẫu | `featurefe/ngocchau-lichsumail` |
+| Commit và tiêu đề PR mẫu | `featurefe/ngocchau-lichsumail: Đối chiếu lịch sử email theo từng lượt gửi` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Ghép phiên của Minh Huy và kiểm tra địa chỉ tại trang thanh toán cùng Công Huy. |
+| Phối hợp trong buổi tới | Dùng địa chỉ thật với Công Huy. Nhận mã sự kiện từ Minh Huy, Công Huy và Quốc để kiểm tra nhật ký cùng Khang. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="hien-tai"></a>
+
+## Cập nhật ngày 29/12/2026
+
+<a id="ra-soat-2912"></a>
+
+[Việc được giao](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Báo cáo và kiểm thử](#bao-cao) · [Cách chạy lại](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai)
+
+**Việc tiếp theo** · Hoàn thiện hồ sơ, đánh giá, nhật ký thật và gom bản thảo minh chứng. **Mốc phối hợp dự kiến** · 31/12 · bản thảo, 02/01 · thư.
+
+| Phần rà soát | Kết quả |
+| --- | --- |
+| Đã thực hiện và kiểm tra | AddressBook đã tạo và đọc địa chỉ từ Laravel, checkout chọn được địa chỉ để báo giá và tạo đơn. Khối hồ sơ trong Account đã được ẩn đúng ở trang đơn sau sửa build. |
+| Lỗi hoặc phần chưa đủ bằng chứng | Thông tin hồ sơ vẫn có dữ liệu mẫu. Đánh giá trên trang xe và các khối Ratings, MailLog trong quản trị chưa phản ánh dữ liệu thật. Chưa có bằng chứng đủ tám loại thư và bản PDF hoàn chỉnh. |
+| Phiên bản kiểm tra | FE [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) · BE [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac). Kiểm tra trên mã đã ghép từ trước, không có PR mới của thành viên ở repo này trong đợt 9 PR. |
+
+### Hướng dẫn sửa và kiểm tra lại
+
+[AddressBook.tsx](../../web/src/features/account/AddressBook.tsx) · [Account.tsx](../../web/src/features/account/Account.tsx) · [Product.tsx](../../web/src/features/catalog/Product.tsx) · [Operations.tsx](../../web/src/features/admin/Operations.tsx)
+
+1. Đặt địa chỉ thứ hai làm mặc định, tải lại rồi mở checkout. Gửi ID vừa tạo cho Công Huy. Thử xóa địa chỉ đang chọn khi checkout còn mở, yêu cầu chọn lại thay vì gửi ID cũ.
+2. Sau khi BE bàn giao, đọc hồ sơ từ /me, nối `PATCH /me` và `POST /me/avatar`. Hiển thị xem trước, lỗi tệp và lỗi từng trường. Tải lại để chứng minh thay đổi được lưu.
+3. Tại dòng đơn đã giao của chính khách, mở form 1–5 sao. Gửi thành công thì khóa nút gửi lại và cập nhật trung bình, bộ lọc sao cùng phân trang ở Product. Thay Ratings trong Operations bằng danh sách thật.
+4. Nối MailLog với danh sách và chi tiết của quản trị. Nhóm theo mã sự kiện, hiển thị số lần thử, đang chờ, đã dừng và thành công. Che địa chỉ nhận và bỏ thông tin nhạy cảm khỏi ảnh.
+5. Tập hợp bản thảo ngày 31/12. Với mỗi kịch bản ghi người làm, phiên bản, đầu vào, kết quả, ảnh và phần còn thiếu. Chèn bằng chứng hộp thư sau lượt thử 02/01 rồi xuất và mở thử PDF.
+
+**Điều kiện bàn giao** · Cung cấp ảnh sau khi tải lại hồ sơ, hai dòng đơn với quyền đánh giá khác nhau, hai lượt gửi cùng sự kiện và bản PDF mở được. Đánh dấu riêng từng loại thư còn chờ.
+
+**Kiểm tra chung ngày 29/12** · Lint không có cảnh báo, 139/139 test đạt và build thành công. Đường dẫn API nghiệp vụ dùng tiền tố `/api/v1`.
+
+**Phạm vi [nhật ký](#bao-cao)** · Các ca tích hợp tài khoản, đơn, thư và chat ghi theo lượt sau 9 PR (`aa4b193` và `bc2e99c`). Lượt sau hai bản sửa kiểm tra lại trang chủ, bộ lọc, ảnh và bộ test tự động. Các bước còn thiếu ở trên là hướng dẫn cho lần chạy tiếp theo.
+
+<a id="moc-2812"></a>
+
+<details>
+<summary>Lịch sử ngày 28/12 · dùng để so sánh với kết quả mới</summary>
+
+## Cập nhật ngày 28/12/2026
+
+[Việc được giao](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Báo cáo và kiểm thử](#bao-cao)
+
+**Đã kiểm chứng.** [AddressBook](../../web/src/features/account/AddressBook.tsx) và [addressApi](../../web/src/features/account/addressApi.ts) đọc danh sách, thêm, sửa, xóa, đặt mặc định. Màn địa chỉ gọi API thành công. Đã có bản xem trước tám loại thư và giao diện quản trị nhận xét, lịch sử thư.
+
+**Việc còn vướng.** Luồng đặt hàng thật ở `CartCheckout` chưa dùng địa chỉ vừa lưu. Hồ sơ và ảnh trên [Account](../../web/src/features/account/Account.tsx) còn lưu ở React. Nhận xét và lịch sử thư quản trị ở [Operations](../../web/src/features/admin/Operations.tsx) đang hiển thị mẫu. Chưa thể dùng các bản xem trước để xác nhận khách đã nhận email.
+
+### Thứ tự xử lý đề xuất
+
+1. **28–29/12 · FE-NC-1, 3.** Tách phần chọn địa chỉ dùng lại cho checkout. Sau khi lưu, trả `ma_dia_chi` từ API cho Công Huy, cập nhật danh sách và xin báo giá lại. T1 thử hai địa chỉ, đổi mặc định, tạo địa chỉ ngay khi mua, tải lại, xóa và mô phỏng mất mạng. Không tự lấy địa chỉ mẫu khi phiên hết hạn.
+2. **29–30/12 · FE-NC-2, 3.** Nối cập nhật hồ sơ và ảnh sau khi chốt API. Kiểm lại bằng tải lại trang. Với đánh giá, truyền ID dòng mua đã giao, cho chọn 1–5 sao, hiển thị kết quả lưu và lỗi trùng. T2 thử đơn có hai dòng và đơn chưa giao, đồng bộ phần nhận xét trang xe.
+3. **30/12–02/01 · FE-NC-4, 5, 6.** Nối lọc đánh giá và nhật ký theo mã sự kiện, loại thư, kết quả. T3–T4 mở một mã có lần đầu lỗi tạm thời và lần hai thành công, hiện đủ hai dòng đúng thứ tự và chỉ một kết quả cuối. Cùng Minh Huy đối chiếu tám mẫu với thư thử, che địa chỉ và liên kết riêng trước khi lưu minh chứng.
+
+**Bản làm việc đã kiểm.** FE `cdebafb` với bản sửa cục bộ ở `Manage.tsx` và `Product.tsx`, ghép BE `7fc40ba` có thêm bộ 3D. Trong `CNM/web`, `npm run lint` sạch, `npm test` đạt 127/127 và `npm run build` thành công. Phần cục bộ chưa có trong hai mã commit trên.
+
+</details>
+
+<details>
+<summary>Lịch sử kiểm tra ngày 27/12 sau 6 PR · giữ để đối chiếu</summary>
+
+<a id="sau-6-pr"></a>
+
+## Tiến độ sau 6 PR · 27/12/2026
+
+Bản `develop` ghép FE `c274890` với BE `d6ff801`. Lần kiểm tra chung đạt 84/84 ca FE, lint và build đều đạt. Kết quả dưới đây chỉ tính phần đã ghép. [Phạm vi gốc](#pham-vi) · [Ca tự kiểm T1–T4](#tu-kiem) · [Nhật ký bàn giao](#bao-cao)
+
+### Kết quả từng nhiệm vụ
+
+**Đã làm** ghi nhận phần đã có trên `develop`. **Mẫu** là màn hình đang dùng dữ liệu mô phỏng. Ô tự kiểm và chữ ký duyệt ở cuối phiếu do thành viên và người duyệt xác nhận.
+
+| Mã việc | Trạng thái | Kết quả và giới hạn |
+| --- | --- | --- |
+| `FE-NC-1` · Địa chỉ | **Một phần** | Đã nối danh sách, thêm, sửa, xóa và đổi địa chỉ mặc định. Còn bước tự chọn địa chỉ vừa lưu khi đặt hàng. |
+| `FE-NC-2` · Hồ sơ | **Một phần** | Có trang hồ sơ khách và quản trị, xem trước ảnh, đã gắn phần đổi mật khẩu. Thay đổi hồ sơ còn ở trình duyệt. |
+| `FE-NC-3` · Đánh giá trên trang xe | **Mẫu** | Có khu vực hiển thị nhận xét trên trang sản phẩm. Chưa lấy điểm và danh sách từ đơn đã giao. |
+| `FE-NC-4` · Quản trị | **Mẫu** | Có màn quản trị đánh giá và nhật ký thư. Chưa thao tác trên dữ liệu thật. |
+| `FE-NC-5` · Minh chứng thư | **Một phần** | Có 8 mẫu thư xem trước. Cần ảnh đối chiếu với thư đã nhận và cập nhật PDF. |
+| `FE-NC-6` · Lịch sử gửi | **Còn thiếu** | Cần nhóm lịch sử theo mã sự kiện và hiển thị từng lần gửi, trạng thái chờ, dừng hoặc cần xác minh. |
+
+### Lỗi và phần còn vướng
+
+**Cần kiểm tra khi mất mạng hoặc hết phiên.** [AddressBook](../../web/src/features/account/AddressBook.tsx#L89) có thể tạo ID tạm, hiện thông báo xem trước rồi trả kết quả qua `finish(localSaved)`. Chưa có bằng chứng mất dữ liệu trên máy chủ. Khi ghép đặt hàng, cần bảo đảm chỉ ID từ [API địa chỉ](../../web/src/features/account/addressApi.ts) được dùng trong báo giá.
+
+**Còn thiếu tích hợp.** [Hồ sơ khách](../../web/src/features/account/Account.tsx#L79) và [hồ sơ quản trị](../../web/src/features/admin/Dashboard.tsx#L11) chưa lưu thay đổi vào MySQL. [Các mẫu thư](../../web/src/features/support/mailData.ts) cho thấy nội dung dự kiến. Chưa có căn cứ xác nhận cả 8 thư đã tới hộp nhận.
+
+### Việc cần làm tiếp và cách kiểm tra
+
+1. `FE-NC-1` · Thử T1 với hai địa chỉ, đổi mặc định và thêm địa chỉ ngay tại bước đặt hàng. Chọn ID do Laravel trả về, tải lại phải giữ đúng lựa chọn. Ngắt mạng khi thêm, sửa, xóa và đặt mặc định. Ở chế độ API cần giữ bản nháp, báo chưa lưu và chặn chọn ID tạm.
+2. `FE-NC-2` · Nối `PATCH /me` và `POST /me/avatar` khi BE sẵn sàng. Cập nhật ảnh trên menu, trang khách và quản trị sau khi lưu. Thử ảnh lỗi, hết phiên và tải lại. Giữ riêng phần đổi mật khẩu, liên kết xã hội của Minh Huy.
+3. `FE-NC-3`, `FE-NC-4` · Cùng Công Huy thử T2 với đơn đã giao có hai dòng và đơn chưa giao. Mỗi dòng đã giao được chấm 1–5 sao một lần. Giao khối điểm trung bình và lọc sao cho Đức Huy. Kiểm tra tìm, lọc theo ngày, sản phẩm và sao ở Admin.
+4. `FE-NC-6`, `FE-NC-5` · Ghép `/admin/mail-logs`. T3, T4 lọc thư lỗi, mở một sự kiện có hai lượt, thấy đúng kết quả từng lượt và thông tin đã che. Đối chiếu 8 loại thư với Mailtrap, tách ảnh mẫu và ảnh đã nhận trong PDF. Cùng Khang kiểm tra bộ nộp B06.
+
+Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-cao) theo đúng mã việc và ca đã chạy. Đính kèm ảnh giao diện, yêu cầu API và kích thước màn hình. Ghi rõ phần còn chờ và che thông tin riêng.
+
+</details>
+
+<a id="sau-pr-18"></a>
+
+<details>
+<summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
+
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
+
+## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
+
+**FE-NC-4, 5, 6 · A14-01 đến A14-05.** [Mẫu email](../../web/src/features/support/Mail.tsx) giúp kiểm bố cục. Bằng chứng gửi là thư trong hộp thử và lịch sử phía BE.
+
+1. Tại `/admin/email`, thay dữ liệu mẫu ở [MailLog](../../web/src/features/admin/Operations.tsx) sau khi API quản trị sẵn sàng. Chốt với BE mã sự kiện, số lượt, loại thư, giờ, kết quả từng lượt và trạng thái chung. Chi tiết cần che địa chỉ và nguyên nhân lỗi nhạy cảm.
+2. Lọc theo loại và kết quả. Với một thư lỗi tạm rồi thành công, phải thấy hai lượt và một kết quả cuối thành công. Hiển thị riêng trường hợp cần đối soát. Không tự phát lại thư khi tải trang, đổi bộ lọc hoặc mở chi tiết.
+3. Kiểm admin, khách và phiên hết hạn. Ghi trạng thái trống, đang tải và lỗi API. Đính kèm ảnh quản trị và ảnh Mailtrap đã che dữ liệu với cùng mã thử. Nếu chỉ có mẫu, ghi rõ chờ API và chưa đánh dấu A14 đạt.
+
+[Phân công sau PR #18](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai) · [Lệnh kiểm tra và cách ghi bằng chứng](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai). Ghi kết quả mới vào nhật ký FE cuối phiếu. Các mốc cũ dùng để đối chiếu.
 
 ## Kết quả kiểm tra chung ngày 25/12/2026
 
@@ -34,6 +145,8 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 2. Với Công Huy, tạo hai địa chỉ, chọn địa chỉ thứ hai, tải lại trang rồi mở `/thanh-toan`. T1 phải trả đúng ID đã lưu. Kiểm tra lỗi 422 và trường hợp không có địa chỉ. Kiểm tra tài khoản khóa không thấy dữ liệu cũ.
 3. Làm hồ sơ, ảnh đại diện, đánh giá theo dòng đơn, quản trị đánh giá và nhật ký email (`FE-NC-2–6`). Thử T2–T4. Gom ảnh cho PDF, ghi rõ ảnh nào dùng dữ liệu mẫu, ảnh nào dùng API.
 
+</details>
+
 ## Kết quả chịu trách nhiệm tại CNM
 
 Hồ sơ, địa chỉ, đánh giá theo dòng mua và bộ lọc nhật ký mail, hiển thị kết quả từng lần gửi do MH điều phối.
@@ -49,24 +162,25 @@ Mỗi commit bắt đầu bằng đúng tên nhánh, theo sau là `: ` và nội
 Xem trước mẫu tại gốc repo bằng lệnh sau.
 
 ```powershell
-node tools/nhom-git.mjs mau ngocchau diachi "Chọn địa chỉ vừa thêm khi đặt hàng"
+node tools/nhom-git.mjs mau ngocchau lichsumail "Đối chiếu lịch sử email theo từng lượt gửi"
 ```
 
 ## Đầu vào và người cần phối hợp
 
 MH cung cấp /me cùng component liên kết, đổi mật khẩu. CH nhúng địa chỉ mới và nút đánh giá trong đơn đã giao. DH nhúng nhận xét tại chi tiết. Thu ảnh có chú thích của cả nhóm.
 
+<a id="pham-vi"></a>
+
 ## Việc phải giao tại FE
 
-Các mốc dưới đây là kế hoạch gốc. Trạng thái in đậm ghi nhận đến 25/12/2026. Chỉ đánh dấu khi đủ minh chứng cho toàn bộ đầu việc.
+Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 29/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
 
-- [ ] **FE-NC-1 · 21–23/12** — **Đã ghép, chờ thử phiên.** Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
-- [ ] **FE-NC-2 · 24–26/12** — **Giao diện mẫu.** Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
-- [ ] **FE-NC-3 · 27–28/12** — **Đã chọn địa chỉ, thiếu đánh giá thật.** Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
-- [ ] **FE-NC-4 · 29–30/12** — **Giao diện mẫu.** Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
-- [ ] **FE-NC-5 · 31/12–02/01** — **Có mẫu thư, chưa đối chiếu.** Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
-
-- [ ] **FE-NC-6 · 25–29/12** — **Chưa nối nhật ký.** Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
+- [ ] **FE-NC-1 · 21–23/12** — **Đã chọn địa chỉ thật ở checkout.** Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
+- [ ] **FE-NC-2 · 24–26/12** — **Hồ sơ và ảnh đại diện chưa nối đầy đủ.** Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
+- [ ] **FE-NC-3 · 27–28/12** — **Nhận xét sản phẩm còn thiếu, địa chỉ đã ghép.** Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
+- [ ] **FE-NC-4 · 29–30/12** — **Đánh giá và nhật ký quản trị còn mẫu.** Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
+- [ ] **FE-NC-5 · 31/12–02/01** — **Chờ bằng chứng tám thư và bản PDF.** Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
+- [ ] **FE-NC-6 · 25–29/12** — **Chưa hiển thị từng lần gửi thật.** Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -84,6 +198,8 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Ngọc Ch�
 | A14 · Quản lý email | Toàn bộ 5 dòng | 29/12 |
 | H01 · Gửi email qua Mailtrap | H01-01, H01-02, H01-03, H01-04, H01-05, H01-06, H01-07, H01-08, H01-09 | 02/01 |
 
+<a id="tu-kiem"></a>
+
 ## Tình huống phải tự kiểm
 
 - [ ] **FE-NC-T1** — Đặt mặc định địa chỉ thứ hai và mở lại checkout được đúng lựa chọn.
@@ -96,7 +212,11 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Ngọc Ch�
 
 **Phần đưa vào báo cáo chung** — Viết phần hồ sơ, đánh giá và email. Biên tập mục lục, thống nhất hình minh họa, kiểm ERD, phiên bản, liên kết và xuất PDF đã kiểm tra cùng TK. Tổng hợp bản đầu từ cả nhóm ngày 31/12, bổ sung kết quả thực trước 05/01. Phần viết chung giữa hai phiếu chỉ cần gửi một lần.
 
+<a id="bao-cao"></a>
+
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
+
+**Đọc báo cáo ngày 29/12.** Xem [kết quả và hướng dẫn hiện tại](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và PR sau khi hoàn thành.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -106,6 +226,9 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | --- | --- | --- | --- | --- | --- | --- |
 | 20/12/2026 | `FE-NC-1` · `K03-01..05`, `K08-03` | Triển khai tại `CNM-be/web/src` (`demo.ts`, `addressModel.ts`, `addressApi.ts`, `AddressBook.tsx`, `Account.tsx`, `Shopping.tsx`, `account.css`, `tests/addresses.test.mjs`): trang địa chỉ thêm/sửa/xóa/đặt mặc định, bỏ ô nhập quận/huyện trên UI theo bộ máy 2 cấp (gửi `quan_huyen: null`), hiển thị lỗi từng trường (validation + `422`), trạng thái chưa có địa chỉ ở cả trang địa chỉ và checkout, chọn địa chỉ mới ngay khi checkout, đồng bộ mặc định khi mở lại checkout (`FE-NC-T1`). | Chưa commit trên `CNM` (đang ở `CNM-be/web` nhánh `featurebe/ngocchau-diachi`) | `BE-NC-1` cục bộ (`http://localhost:8080`, fallback xem trước khi `401`) | `oxlint`: **0 cảnh báo, 0 lỗi**; `node --test`: **11/11 đạt**; `tsc -b && vite build`: **thành công**. | Chờ đồng bộ mã FE sang `CNM` nhánh `featurefe/ngocchau-diachi` và test E2E với đăng nhập MH thật. |
 | 25/12/2026 · **Kiểm tra chung** | FE-NC-1 · K03, K08-03 | Đồng bộ mã vào CNM qua `cf51ae5`, `9426a05` | `7954182` | `7dcdc53` | 4/4 bài đạt. Giao diện chuyển sang xem trước khi API trả 401 | Kiểm tra phiên và lưu địa chỉ sau tải lại |
+| 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-NC-1 đến FE-NC-6 · K02, K03, K08-03, K11, A12, A14 | [Đọc sổ địa chỉ và kiểm tra nguồn dữ liệu các màn](#sau-6-pr) | `c274890` | `d6ff801` | Có 5 thao tác địa chỉ. Xem trước khi mất mạng có thể trả ID tạm. | Thử T1 trước khi giao checkout, nối hồ sơ, đánh giá và lịch sử. |
+| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-NC-1, 3 · K03, K08-03 | Xác nhận phần sổ địa chỉ đã nằm trong CNM, cập nhật mốc sau báo cáo ở thư mục thử cũ. | [#7](https://github.com/ThoKhang/CNM/pull/7) · tích hợp `9426a05` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Gọi API](../../web/src/features/account/addressApi.ts) từ sổ địa chỉ. Màn chọn ở checkout thật còn thiếu. | 29/12 giao ID địa chỉ vừa lưu cho Công Huy. |
+| 29/12/2026 · **Kiểm tra chung** | FE-NC-1 đến FE-NC-6 · rà soát | [AddressBook.tsx](../../web/src/features/account/AddressBook.tsx) · Địa chỉ dùng được khi đặt hàng. Hồ sơ, đánh giá và lịch sử thư còn dữ liệu mẫu hoặc thiếu giao diện. | [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) | [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac) | [Kết quả kiểm tra](#hien-tai) · Lint không có cảnh báo, 139/139 test đạt và build thành công. | Hoàn thiện hồ sơ, đánh giá, nhật ký thật và gom bản thảo minh chứng. 31/12 · bản thảo, 02/01 · thư |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -118,6 +241,10 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-NC-T3 | — | — | — | Chưa chạy | — |
 | FE-NC-T4 | — | — | — | Chưa chạy | — |
 | FE-NC-T1 · một phần · 25/12/2026 | `node --test tests/addresses.test.mjs` từ `web/`, mở sổ khi chưa có phiên | Đúng địa chỉ mặc định và biết trạng thái lưu | Hàm chọn đúng ID, Chrome nhận 401 rồi xem trước | Đạt kiểm thử hàm, chờ phiên thật | [Bài kiểm tra](../../web/tests/addresses.test.mjs) |
+| FE-NC-1 · sau 6 PR · 27/12/2026 | Rà nhánh ngoại tuyến của biểu mẫu địa chỉ | Chỉ chuyển ID đã lưu cho checkout | Có nhánh lưu cục bộ và hiển thị xem trước | Cần chạy T1 trên trình duyệt | [Xử lý mất mạng](../../web/src/features/account/AddressBook.tsx#L89) |
+| FE-NC-T1 · một phần · 28/12/2026 | Tạo địa chỉ thử qua API, mở sổ địa chỉ ở 390 px | Đọc được danh sách và có thể chọn khi đặt | POST 201, GET 200. Checkout thật chưa có bước chọn | Đạt phần sổ địa chỉ | [Sổ địa chỉ](../../web/src/features/account/AddressBook.tsx) |
+| Địa chỉ · 29/12 | Tạo địa chỉ, đọc lại rồi chọn khi báo giá | Đúng ID vừa tạo | POST 201, GET 200, checkout dùng được | **Đạt** | [AddressBook.tsx](../../web/src/features/account/AddressBook.tsx) · [Mốc kiểm tra](#hien-tai) |
+| Đánh giá và thư · 29/12 | Đọc nguồn Ratings và MailLog | Có dữ liệu truy xuất từ máy chủ | Còn dữ liệu mẫu, chưa thể kiểm đủ qua UI | **Chưa nối** | [Operations.tsx](../../web/src/features/admin/Operations.tsx) · [Mốc kiểm tra](#hien-tai) |
 
 ### Chốt bàn giao
 

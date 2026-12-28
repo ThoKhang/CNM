@@ -31,13 +31,16 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Đổi giữa khung M còn hàng và khung L hết hàng | [Đi Học 01](http://localhost:5173/san-pham/di-hoc-01) |
 | Sửa giỏ, chọn sản phẩm và kiểm tra giá, tồn kho | [Giỏ hàng](http://localhost:5173/gio-hang) |
 | Thử luồng đăng ký và xem mẫu thư xác thực | [Tạo tài khoản](http://localhost:5173/dang-ky) và [Mẫu email](http://localhost:5173/email/xac-thuc) |
-| Xem hồ sơ, địa chỉ, đơn hàng và đánh giá | [Tài khoản](http://localhost:5173/tai-khoan) |
+| Chọn địa chỉ, xem báo giá và đặt đơn | [Giỏ hàng](http://localhost:5173/gio-hang) và [Đơn hàng của tôi](http://localhost:5173/don-hang) |
+| Xem hồ sơ, địa chỉ và đánh giá | [Tài khoản](http://localhost:5173/tai-khoan) |
 | Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
-Giỏ hàng mặc định gọi `/api/v1/cart` và dùng phiên khách hàng Sanctum. Trang đăng nhập mẫu hiện chưa tạo phiên. Để xem giỏ mẫu, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite. Chế độ này cũng bật giao diện mua ngay và đặt đơn mô phỏng. Khi chạy API, trang `/thanh-toan` hiển thị các dòng đã chọn sau bước kiểm tra giỏ. Tạo đơn thuộc luồng UC08.
+Giỏ hàng và đặt hàng mặc định dùng API Laravel với phiên khách hàng Sanctum. Chọn sản phẩm trong giỏ, chọn hoặc thêm địa chỉ ở `/thanh-toan`, xem báo giá rồi xác nhận đặt hàng. Sau khi tạo đơn, `/don-hang` hiển thị các đơn của khách hàng. Đặt `VITE_PAYMENT_MODE=api` để mở luồng Stripe thật từ chi tiết đơn.
 
-Đơn hàng và tin nhắn vẫn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
+Trang đăng nhập mẫu hiện chưa tạo phiên. Để thử API bằng token phát triển, cấp quyền `cart` và `orders` cho tài khoản khách hàng mẫu theo mục chạy Postman trong `CNM-be/docs/cart/CART_API_DOCUMENTATION.md`. Để xem giao diện mô phỏng, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite.
+
+Tin nhắn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
 
 ### Xem xe 3D
 
@@ -47,11 +50,11 @@ Có thể mở trực tiếp [Aero R1 Carbon](http://localhost:5173/xe-3d/aero-r
 - Dùng các nút **−**, **+**, **Tự xoay** và **Góc nhìn ban đầu**. Nút toàn màn hình xuất hiện khi trình duyệt hỗ trợ. Khi khung xe có tiêu điểm, có thể dùng các phím mũi tên, `+`, `-` và `Home`.
 - Năm mô hình minh họa được dựng từ ảnh tham khảo. Luôn xem thông số sản phẩm để chọn kích cỡ. Trình duyệt cần WebGL 2 để xoay xe. Nếu không khởi tạo được 3D, trang hiển thị ảnh và nút **Thử lại**.
 
-Trang chủ, bộ sưu tập và khu xem 3D dùng dữ liệu mẫu tại frontend. Trang chi tiết ưu tiên dữ liệu Laravel. Khi mất kết nối hoặc API chưa có sản phẩm mẫu, trang có bản xem trước và không cho đặt mua từ dữ liệu chưa xác nhận.
+Banner, danh mục, thương hiệu và các nhóm sản phẩm trang chủ dùng API Laravel, tương tự danh sách xe và trang chi tiết. Khu xem 3D dùng bộ mẫu tại frontend. Trang chi tiết có bản xem trước khi mất kết nối hoặc chưa nạp sản phẩm mẫu.
 
 ## 2. Thử kết nối backend
 
-Trang chủ hoạt động độc lập. Khi cần thử API, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`.
+Để hiển thị dữ liệu trang chủ, bộ lọc và màn quản trị danh mục/hãng, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`. Màn quản trị yêu cầu phiên Laravel của tài khoản admin đang hoạt động.
 
 - Nếu chưa cài backend, làm theo mục 1 và 2 của `CNM-be/README.md` để tạo `.env` riêng và dựng container development.
 - Nếu đã chạy thành công và vừa dừng bằng `docker compose stop`, dùng `docker compose start`. Nếu đã gỡ container bằng `docker compose down`, dùng `docker compose up -d`.
@@ -102,13 +105,15 @@ Mã nằm trong [src/features/payment](src/features/payment). Mở [http://local
 
 | Đường dẫn | Màn hình |
 | --- | --- |
-| `/thanh-toan/stripe` | Nhập mã đơn. Khi chạy mô phỏng có danh sách đơn mẫu và nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
+| `/thanh-toan/stripe` | Nhập mã đơn hoặc chọn đơn đang chờ thanh toán của tài khoản (`GET /orders`). Khi chạy mô phỏng có thêm nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
 | `/orders/:ma/payment` | Trạng thái đơn, hạn giữ hàng, nút mở Stripe Checkout, lịch sử từng lần trả và hoàn |
 | `/orders/:ma/payment-result` | `success_url` và `cancel_url` của Stripe. Chỉ đọc trạng thái từ BE, polling có giới hạn |
-| `/admin/payments`, `/admin/payments/:id` | Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
-| `/admin/webhooks` | Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
+| `/admin/payments`, `/admin/payments/:id` | Nằm trong khung quản trị, mục **Thanh toán**. Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
+| `/admin/webhooks` | Mục **Webhook Stripe**. Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
 
-`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `mock` (mặc định) mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. `api` gọi Laravel thật, cần đăng nhập bằng cookie Sanctum (phần của MH) và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
+Đường dẫn cũ `/admin/thanh-toan` chuyển sang `/admin/payments`, `/admin/thanh-toan/:ma` mở bảng giao dịch lọc theo mã, `/admin/thanh-toan/webhook` chuyển sang `/admin/webhooks`. Sau khi tạo đơn, chuyển người dùng tới `orderPaymentPath(ma)` trong [status.ts](src/features/payment/status.ts).
+
+`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `api` (mặc định) gọi Laravel thật, cần đăng nhập bằng cookie Sanctum, khóa Stripe Sandbox trong `.env` của BE và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. `mock` mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. Mọi trang thanh toán đều có nhãn **API Laravel** hoặc **Mô phỏng** để biết đang xem nguồn nào. Khởi động lại Vite sau khi đổi biến. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
 
 ## 4. Kiểm tra trước khi gửi mã
 

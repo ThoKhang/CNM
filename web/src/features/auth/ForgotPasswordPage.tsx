@@ -10,7 +10,7 @@ import { useRecoveryRequest } from './useRecoveryRequest'
 import './login.css'
 
 export function ForgotPasswordPage() {
-  const { status, sessionCheckFailed } = useAuth()
+  const { isCheckingSession, sessionCheckFailed } = useAuth()
   const [sent, setSent] = useState(false)
   const { busy, seconds, feedback, setFeedback, send } = useRecoveryRequest('forgot')
 
@@ -27,7 +27,7 @@ export function ForgotPasswordPage() {
     void send(signal => forgotPassword({ email }, signal), () => setSent(true))
   }
 
-  if (status === 'unknown' && !sessionCheckFailed) return <p role="status">Đang kiểm tra phiên…</p>
+  if (isCheckingSession && !sessionCheckFailed) return <p role="status">Đang kiểm tra phiên…</p>
   return (
     <AuthLayout>
       <form className="stack login-form recovery" method="post" noValidate onSubmit={submit}>

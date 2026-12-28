@@ -24,6 +24,7 @@ import { Cart, Checkout, Payment } from './features/orders/Shopping'
 import { isDemoCart } from './features/cart/api'
 import { ApiCart, CartCheckout } from './features/cart/Cart'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
+import { CustomerOrderDetail, CustomerOrders } from './features/orders/CustomerOrders'
 import { Chat, History } from './features/support/Chat'
 import { Mail } from './features/support/Mail'
 
@@ -34,9 +35,6 @@ const PaymentHub = lazy(() => import('./features/payment/PaymentHub').then(m => 
 const OrderPaymentPage = lazy(() => import('./features/payment/OrderPaymentPage').then(m => ({ default: m.OrderPaymentPage })))
 const PaymentResultPage = lazy(() => import('./features/payment/OrderPaymentPage').then(m => ({ default: m.PaymentResultPage })))
 const MockStripePage = lazy(() => import('./features/payment/MockStripePage').then(m => ({ default: m.MockStripePage })))
-const AdminPaymentsPage = lazy(() => import('./features/payment/AdminPaymentsPage').then(m => ({ default: m.AdminPaymentsPage })))
-const AdminPaymentDetailPage = lazy(() => import('./features/payment/AdminPaymentDetailPage').then(m => ({ default: m.AdminPaymentDetailPage })))
-const AdminWebhooksPage = lazy(() => import('./features/payment/AdminWebhooksPage').then(m => ({ default: m.AdminWebhooksPage })))
 
 const loading = (
   <main className="status-page">
@@ -93,9 +91,13 @@ function SessionRoutes() {
             <Route path="/tai-khoan/tu-van" element={<History />} />
             <Route path="/thanh-toan" element={isDemoCart ? <Checkout /> : <CartCheckout />} />
             <Route path="/ket-qua" element={<Payment />} />
-            <Route path="/don-hang" element={<Orders />} />
-            <Route path="/don-hang/:id" element={<OrderDetail />} />
+            <Route path="/don-hang" element={isDemoCart ? <Orders /> : <CustomerOrders />} />
+            <Route path="/don-hang/:id" element={isDemoCart ? <OrderDetail /> : <CustomerOrderDetail />} />
             <Route path="/danh-gia/:id" element={<Reviews />} />
+            {/* DQ · Thanh toán Stripe: dùng chung đầu trang và kiểu cửa hàng. */}
+            <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
+            <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
+            <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
           </Route>
 
           <Route
@@ -119,18 +121,10 @@ function SessionRoutes() {
         <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
         <Route path="/email/:slug?" element={<Mail />} />
 
-        {/* DQ · Thanh toán Stripe */}
-        <Route element={<RequireAuth />}>
-          <Route path="/thanh-toan/stripe" element={<PaymentHub />} />
-          <Route path="/orders/:ma/payment" element={<OrderPaymentPage />} />
-          <Route path="/orders/:ma/payment-result" element={<PaymentResultPage />} />
-        </Route>
+        {/* DQ · Trang giả Stripe Checkout khi chạy mô phỏng: đứng riêng như trang Stripe thật. */}
         <Route path="/mock-stripe/:session" element={<MockStripePage />} />
 
         <Route element={<RequireAdmin />}>
-          <Route path="/admin/payments" element={<AdminPaymentsPage />} />
-          <Route path="/admin/payments/:id" element={<AdminPaymentDetailPage />} />
-          <Route path="/admin/webhooks" element={<AdminWebhooksPage />} />
           <Route path="/admin/*" element={<Admin />} />
         </Route>
 

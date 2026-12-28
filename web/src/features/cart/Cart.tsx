@@ -4,7 +4,9 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, Quantity } from '../../components/UI'
 import { loginRedirect } from '../auth/loginRedirect'
+import { useAuth } from '../auth/useAuth'
 import { formatPrice } from '../catalog/sample'
+import { OrderCheckout } from '../orders/OrderCheckout'
 import { CartApiError, cartApi, type CartAmount, type CartLine, type CartResponse } from './api'
 import { useCart, useCartMutation } from './queries'
 import './cart.css'
@@ -30,14 +32,14 @@ function CartPhoto({ src }: { src: string | null }) {
   )
 }
 
-function LineDetails({ line }: { line: CartLine }) {
+function LineDetails({ line, unitPrice = line.gia_ban }: { line: CartLine; unitPrice?: number }) {
   const specs = [line.mau_sac, line.kich_thuoc_khung, line.kich_thuoc_banh]
     .filter((value) => value && value !== 'khong_ap_dung')
   return (
     <div className="cart-line-details">
       <h3>{line.ten_san_pham}</h3>
       <small>{[line.ma_sku, ...specs].join(' · ')}</small>
-      <small>{money(line.gia_ban)} / sản phẩm</small>
+      <small>{money(unitPrice)} / sản phẩm</small>
     </div>
   )
 }
@@ -78,13 +80,15 @@ function CartSummary({ cart, children }: { cart: CartResponse['data']; children:
 type Removal = { id: string; name: string } | 'all'
 
 export function ApiCart() {
+  const { isAuthenticated, isCheckingSession } = useAuth()
+  const location = useLocation()
   const query = useCart()
   const mutation = useCartMutation()
   const running = useRef(false)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const [notice, setNotice] = useState('')
   const navigate = useNavigate()
-  const cart = query.data?.data
+  const cart = isAuthenticated ? query.data?.data : undefined
   const busy = mutation.isPending
 
   function run(request: () => Promise<CartResponse>, onSuccess?: (response: CartResponse) => void) {
@@ -125,7 +129,12 @@ export function ApiCart() {
     <main className="container page cart-page">
       <Crumb>Giỏ hàng</Crumb>
       <h1 className="display">Giỏ hàng{cart && !query.isError ? ` (${cart.tong_hop.so_dong})` : ''}</h1>
-      {query.isError ? <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
+      {!isCheckingSession && !isAuthenticated ? (
+        <Empty>
+          <h2>Bạn cần đăng nhập để xem giỏ hàng</h2>
+          <Link className="primary" {...loginRedirect(location)}>Đăng nhập</Link>
+        </Empty>
+      ) : query.isError ? <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
         : !cart ? <p role="status" className="panel">Đang tải giỏ hàng…</p>
           : !cart.dong.length ? (
             <Empty>
@@ -211,7 +220,7 @@ export function ApiCart() {
                 </section>
                 <CartSummary cart={cart}>
                   <button className="primary" disabled={!selected || busy} onClick={checkout}>
-                    Tiếp tục thanh toán <ArrowRight size={18} />
+                    Tiến hành đặt hàng <ArrowRight size={18} />
                   </button>
                   {!selected && <small>Chọn sản phẩm bạn muốn mua để tiếp tục.</small>}
                 </CartSummary>
@@ -239,36 +248,39 @@ export function CartCheckout() {
   const ready = lines.length > 0 && lines.every((line) => !availability(line) && !needsPrice(line))
   return (
     <main className="container page cart-page">
-      <Crumb><Link to="/gio-hang">Giỏ hàng</Link><span>/</span>Kiểm tra đơn hàng</Crumb>
-      <h1 className="display">Kiểm tra đơn hàng</h1>
-      {query.isError ? <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
-        : !cart ? <p role="status" className="panel">Đang tải sản phẩm đã chọn…</p>
-          : !ready ? (
+      <Crumb><Link to="/gio-hang">Giỏ hàng</Link><span>/</span>Đặt hàng</Crumb>
+      <h1 className="display">Đặt hàng</h1>
+      <OrderCheckout lines={!query.isError && ready ? lines : []}>
+        {(quote) => {
+          if (query.isError) return <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
+          if (!cart) return <p role="status" className="panel">Đang tải sản phẩm đã chọn…</p>
+          if (!ready) return (
             <Empty>
               <p>Quay lại giỏ hàng để chọn sản phẩm và kiểm tra giá, tồn kho.</p>
               <Link className="primary" to="/gio-hang">Về giỏ hàng</Link>
             </Empty>
-          ) : (
-            <div className="shopping-grid">
-              <section className="panel cart-items" aria-label="Sản phẩm đã chọn">
-                <h2>Sản phẩm đã chọn</h2>
-                {lines.map((line) => (
+          )
+          const quotedLines = new Map(quote?.dong.map((line) => [line.ma_chi_tiet_gio_hang, line]))
+          return (
+            <section className="panel cart-items" aria-label="Sản phẩm đã chọn">
+              <h2>Sản phẩm đã chọn</h2>
+              {lines.map((line) => {
+                const priced = quotedLines.get(line.ma_chi_tiet_gio_hang)
+                return (
                   <article className="cart-line cart-review-line" key={line.ma_chi_tiet_gio_hang}>
                     <CartPhoto key={line.duong_dan_anh} src={line.duong_dan_anh} />
                     <div className="cart-line-main">
-                      <LineDetails line={line} />
+                      <LineDetails line={line} unitPrice={priced?.don_gia_luc_mua} />
                       <small>Số lượng: {line.so_luong}</small>
                     </div>
-                    <strong>{money(line.thanh_tien)}</strong>
+                    <strong>{money(priced?.thanh_tien ?? line.thanh_tien)}</strong>
                   </article>
-                ))}
-              </section>
-              <CartSummary cart={cart}>
-                <p className="muted">Tính năng đặt hàng đang được hoàn thiện. Giỏ hàng của bạn đã được lưu.</p>
-                <Link className="secondary" to="/gio-hang">Về giỏ hàng</Link>
-              </CartSummary>
-            </div>
-          )}
+                )
+              })}
+            </section>
+          )
+        }}
+      </OrderCheckout>
     </main>
   )
 }

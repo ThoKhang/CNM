@@ -24,7 +24,7 @@ export function OAuthCallback({ error, linking }: { error: string | null; linkin
 
   useEffect(() => {
     if (handled.current || (error === null && !checked)) return
-    if (status === 'unknown' && !sessionCheckFailed) return
+    if ((status === 'unknown' || status === 'checking') && !sessionCheckFailed) return
     handled.current = true
     const from = takeOAuthTarget()
     const provider = takeLinkProvider()

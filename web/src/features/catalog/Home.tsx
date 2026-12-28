@@ -1,45 +1,40 @@
+import { useQuery } from '@tanstack/react-query'
 import { useRef, useState, type CSSProperties, type Touch, type TouchEvent } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Box } from 'lucide-react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { scrollBehavior } from '../../components/storeMotion'
-import { ProductCard } from './ShopPanels'
-import { featuredBikes, categories } from './sample'
+import { http } from '../../lib/http'
+import { CatalogCard } from './CatalogCard'
+import type { ProductData } from './productSelection'
 import { Studio } from '../studio/Showroom'
 import { Guide, Story } from './About'
 import './home.css'
 
-const rides = [
-  {
-    title: ['Bứt phá', 'mọi giới hạn.'],
-    art: 'aero-dusk.webp',
-    bike: 'aero-r1',
-    line: 'Xe đạp đường trường',
-    text: 'Cùng Aero R1 Carbon chinh phục những con đèo và bứt tốc trên đường bằng.',
-    alt: 'Xe đua Aero R1 Carbon màu đỏ trên đỉnh đèo lúc hoàng hôn',
-  },
-  {
-    title: ['Làm chủ', 'đường mòn.'],
-    art: 'rider.jpg',
-    bike: 'ridge-x3',
-    line: 'Xe đạp địa hình',
-    text: 'Ridge X3 Trail với lốp gai rộng và giảm xóc trước sau cho những đoạn đường gồ ghề.',
-    alt: 'Tay đua xe địa hình vượt đường núi trong nắng cuối ngày',
-  },
-  {
-    title: ['Rời phố,', 'tìm tự do.'],
-    art: 'expedition.webp',
-    bike: 'terra-g2',
-    line: 'Xe đạp Gravel',
-    text: 'Từ đường nhựa đến lối mòn rải sỏi, đi xa hơn với khung titan của Terra G2 Gravel.',
-    alt: 'Đạp xe trên đường sỏi qua thảo nguyên',
-  },
-]
-const collections = [
-  { category: categories[0], caption: 'Tốc độ trên những cung đường dài' },
-  { category: categories[1], caption: 'Bám đường trên những lối mòn gồ ghề' },
-  { category: categories[2], caption: 'Thoải mái trên từng con phố' },
-  { category: categories[3], caption: 'Tự do từ đường nhựa đến đường sỏi' },
-]
+type Banner = { tieu_de: [string, string]; anh: string; danh_muc: string; mo_hinh: string; nhan: string; mo_ta_anh: string }
+type HomeCategory = { ma_danh_muc: string; ten_danh_muc: string; duong_dan_tinh: string }
+type HomeBrand = { ma_thuong_hieu: string; ten_thuong_hieu: string; duong_dan_tinh: string; logo_url: string | null }
+type HomeData = {
+  banner: Banner[]
+  danh_muc: HomeCategory[]
+  thuong_hieu: HomeBrand[]
+  moi: ProductData[]
+  noi_bat: ProductData[]
+  ban_chay: ProductData[]
+  theo_danh_muc: { danh_muc: HomeCategory; san_pham: ProductData[] }[]
+}
+type CollectionSlide = { category: { slug: string; name: string; cover: string }; caption: string }
+
+const bannerDescriptions: Record<string, string> = {
+  'aero-r1': 'Cùng Aero R1 Carbon chinh phục những con đèo và bứt tốc trên đường bằng.',
+  'ridge-x3': 'Ridge X3 Trail với lốp gai rộng và giảm xóc trước sau cho những đoạn đường gồ ghề.',
+  'terra-g2': 'Từ đường nhựa đến lối mòn rải sỏi, đi xa hơn với khung titan của Terra G2 Gravel.',
+}
+const collectionDetails: Record<string, { cover: string; caption: string }> = {
+  'duong-truong': { cover: 'race.jpg', caption: 'Tốc độ trên những cung đường dài' },
+  'dia-hinh': { cover: 'trail.jpg', caption: 'Bám đường trên những lối mòn gồ ghề' },
+  'do-thi': { cover: 'urban.jpg', caption: 'Thoải mái trên từng con phố' },
+  gravel: { cover: 'expedition.webp', caption: 'Tự do từ đường nhựa đến đường sỏi' },
+}
 
 const wrap = (index: number, length: number) => ((index % length) + length) % length
 const twoDigits = (n: number) => String(n).padStart(2, '0')
@@ -75,9 +70,10 @@ function Arrows({ label, move }: { label: string; move: (step: number) => void }
   )
 }
 
-function Cover() {
+function Cover({ rides }: { rides: Banner[] }) {
   const [current, setCurrent] = useState(0)
-  const ride = rides[current]
+  const active = wrap(current, rides.length)
+  const ride = rides[active]
   const move = (step: number) => setCurrent((i) => wrap(i + step, rides.length))
   const swipe = useSwipe(move)
   return (
@@ -90,21 +86,21 @@ function Cover() {
       <div className="cover-backdrop">
         {rides.map((item, i) => (
           <img
-            key={item.bike}
-            className={'cover-art' + (current === i ? ' is-current' : '')}
-            src={'/images/' + item.art}
-            alt={item.alt}
-            aria-hidden={current !== i}
+            key={item.mo_hinh}
+            className={'cover-art' + (active === i ? ' is-current' : '')}
+            src={item.anh}
+            alt={item.mo_ta_anh}
+            aria-hidden={active !== i}
             fetchPriority={i === 0 ? 'high' : 'low'}
           />
         ))}
       </div>
       <div className="container cover-inner">
         <div aria-live="polite" aria-atomic="true">
-          <div className="cover-text" key={ride.bike}>
-            <p className="kicker">{ride.line}</p>
+          <div className="cover-text" key={ride.mo_hinh}>
+            <p className="kicker">{ride.nhan}</p>
             <h1>
-              {ride.title.map((line, i) => (
+              {ride.tieu_de.map((line, i) => (
                 <span key={line}>
                   <span>
                     {i ? ' ' : ''}
@@ -113,12 +109,12 @@ function Cover() {
                 </span>
               ))}
             </h1>
-            <p className="cover-description">{ride.text}</p>
+            <p className="cover-description">{bannerDescriptions[ride.mo_hinh]}</p>
             <div className="cover-links">
-              <Link className="cta" to={'/san-pham/' + ride.bike}>
-                Khám phá xe <ArrowUpRight size={19} />
+              <Link className="cta" to={'/xe-dap?' + new URLSearchParams({ danh_muc: ride.danh_muc })}>
+                Xem dòng xe <ArrowUpRight size={19} />
               </Link>
-              <Link className="text-link" to={'/xe-3d/' + ride.bike}>
+              <Link className="text-link" to={'/xe-3d/' + ride.mo_hinh}>
                 <Box size={19} /> Xem xe 3D
               </Link>
             </div>
@@ -126,17 +122,17 @@ function Cover() {
         </div>
         <div className="cover-foot">
           <div className="slides">
-            <span>{twoDigits(current + 1)}</span>
+            <span>{twoDigits(active + 1)}</span>
             <div className="slide-track">
               {rides.map((item, i) => (
                 <button
-                  key={item.bike}
-                  aria-pressed={current === i}
-                  aria-label={'Xem ' + item.line}
+                  key={item.mo_hinh}
+                  aria-pressed={active === i}
+                  aria-label={'Xem ' + item.nhan}
                   onClick={() => setCurrent(i)}
                 />
               ))}
-              <i style={{ transform: 'translateX(' + current * 100 + '%)' }} />
+              <i style={{ transform: 'translateX(' + active * 100 + '%)' }} />
             </div>
             <span>{twoDigits(rides.length)}</span>
             <Arrows label="Ảnh" move={move} />
@@ -157,7 +153,7 @@ function Cover() {
   )
 }
 
-function Collections() {
+function Collections({ collections }: { collections: CollectionSlide[] }) {
   // Keep adjacent frames mounted as they cross either end of the collection.
   const [position, setPosition] = useState(0)
   const move = (step: number) => setPosition((index) => index + step)
@@ -230,8 +226,13 @@ function Collections() {
   )
 }
 
-function Highlights() {
+type BikeGroup = { label: string; title: string; products: ProductData[]; href: string }
+
+function ProductRail({ groups }: { groups: BikeGroup[] }) {
   const rail = useRef<HTMLDivElement>(null)
+  const [choice, setChoice] = useState('')
+  const group = groups.find((item) => item.label === choice) ?? groups[0]
+  const { title, products, href } = group
   function slide(direction: number) {
     const row = rail.current!
     if (row.children.length < 2) return
@@ -246,19 +247,28 @@ function Highlights() {
     row.scrollTo({ left: next, behavior: scrollBehavior() })
   }
   return (
-    <section className="collection highlights">
+    <section className="collection highlights" aria-label="Danh sách xe đạp">
       <div className="section-top" data-reveal>
-        <h2>Xe đạp nổi bật</h2>
-        <Arrows label="Xe" move={slide} />
+        <h2 aria-live="polite">{title}</h2>
+        {products.length > 1 && <Arrows label="Xe" move={slide} />}
       </div>
-      <div className="highlight-rail" ref={rail}>
-        {featuredBikes.map((bike) => (
-          <ProductCard key={bike.id} bike={bike} />
+      {groups.length > 1 && (
+        <div className="bike-groups" role="group" aria-label="Chọn nhóm sản phẩm">
+          {groups.map(({ label }) => (
+            <button key={label} aria-pressed={label === group.label} onClick={() => setChoice(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="highlight-rail" key={group.label} ref={rail}>
+        {products.map((product) => (
+          <CatalogCard key={product.ma_san_pham} product={product} />
         ))}
       </div>
       <div className="all-bikes">
-        <Link className="text-link" to="/xe-dap">
-          Tất cả xe đạp <ArrowUpRight size={17} />
+        <Link className="text-link" to={href}>
+          {href.includes('danh_muc=') ? 'Xem thêm xe ' + group.label : 'Xem tất cả xe đạp'} <ArrowUpRight size={17} />
         </Link>
       </div>
     </section>
@@ -266,15 +276,64 @@ function Highlights() {
 }
 export function Storefront() {
   const [params] = useSearchParams()
+  const query = useQuery({
+    queryKey: ['store-home'],
+    queryFn: async ({ signal }) => (await http.get<{ data: HomeData }>('/api/v1/home', { signal })).data.data,
+    enabled: !params.has('danh_muc'),
+    retry: false,
+  })
   if (params.has('danh_muc')) return <Navigate replace to={'/xe-dap?' + params} />
   return (
     <main className="home">
-      <Cover />
-      <Collections />
-      <Highlights />
+      {query.isPending && <p className="container" role="status">Đang tải trang chủ…</p>}
+      {query.isError && <div className="container actions" role="alert">
+        Không tải được dữ liệu trang chủ. <button className="secondary" onClick={() => query.refetch()}>Thử lại</button>
+      </div>}
+      {query.data && <HomeCatalog home={query.data} />}
       <Studio />
       <Guide />
       <Story />
     </main>
+  )
+}
+
+function HomeCatalog({ home }: { home: HomeData }) {
+  const bySlug = new Map(home.danh_muc.map((category) => [category.duong_dan_tinh, category]))
+  const collections = Object.entries(collectionDetails).flatMap(([slug, { cover, caption }]) => {
+    const category = bySlug.get(slug)
+    if (!category) return []
+    return [{ category: { slug, name: category.ten_danh_muc, cover }, caption }]
+  })
+  const groups = [
+    { label: 'Nổi bật', title: 'Xe đạp nổi bật', products: home.noi_bat, href: '/xe-dap' },
+    { label: 'Mới nhất', title: 'Xe đạp mới nhất', products: home.moi, href: '/xe-dap?sort=moi_nhat' },
+    { label: 'Bán chạy', title: 'Xe đạp bán chạy', products: home.ban_chay, href: '/xe-dap' },
+    ...collections.map(({ category: { name, slug } }) => ({
+      label: name,
+      title: 'Xe đạp ' + name.toLocaleLowerCase('vi'),
+      products: home.theo_danh_muc.find(({ danh_muc }) => danh_muc.duong_dan_tinh === slug)?.san_pham ?? [],
+      href: '/xe-dap?danh_muc=' + slug,
+    })),
+  ].filter(({ products }) => products.length > 0)
+
+  return (
+    <>
+      {home.banner.length > 0 && <Cover rides={home.banner} />}
+      {collections.length > 0 && <Collections collections={collections} />}
+      {groups.length > 0 && <ProductRail groups={groups} />}
+      {home.thuong_hieu.length > 0 && (
+        <nav className="bike-brands" aria-label="Thương hiệu xe đạp">
+          <strong>Thương hiệu</strong>
+          <div>
+            {home.thuong_hieu.map((brand) => (
+              <Link key={brand.ma_thuong_hieu} to={'/xe-dap?thuong_hieu=' + brand.duong_dan_tinh}>
+                {brand.logo_url && <img src={brand.logo_url.startsWith('/api/') ? (http.defaults.baseURL ?? '') + brand.logo_url : brand.logo_url} alt="" width={28} height={28} />}
+                {brand.ten_thuong_hieu}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
+    </>
   )
 }

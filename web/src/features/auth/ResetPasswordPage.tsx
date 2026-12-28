@@ -36,7 +36,7 @@ function ResetForm() {
     void send(signal => resetPassword(payload, signal), () => {
       // SessionRoutes được dựng lại khi xóa phiên. Chỉ giữ cờ thành công qua lần chuyển này.
       void navigate(pathname, { replace: true, state: { passwordReset: true } })
-      if (isAuthenticated) clearSessionLocally('guest', true)
+      if (isAuthenticated) clearSessionLocally('expired', true)
     })
   }
 
@@ -67,7 +67,7 @@ function ResetForm() {
 }
 
 export function ResetPasswordPage() {
-  const { status, sessionCheckFailed } = useAuth()
+  const { isCheckingSession, sessionCheckFailed } = useAuth()
   const { search, hash, state } = useLocation()
   const hasLink = !!(search || hash)
   const [entry, setEntry] = useState({ hasLink, version: 0 })
@@ -76,7 +76,7 @@ export function ResetPasswordPage() {
   if (hasLink !== entry.hasLink) {
     setEntry({ hasLink, version: hasLink ? entry.version + 1 : entry.version })
   }
-  if (status === 'unknown' && !sessionCheckFailed) return <p role="status">Đang kiểm tra phiên…</p>
+  if (isCheckingSession && !sessionCheckFailed) return <p role="status">Đang kiểm tra phiên…</p>
   return (
     <AuthLayout>
       {state?.passwordReset === true ? (

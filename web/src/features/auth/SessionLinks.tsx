@@ -5,9 +5,9 @@ import { LogoutButton } from './LogoutButton'
 import { useAuth } from './useAuth'
 
 export function SessionLinks() {
-  const { user, status, isAdmin } = useAuth()
+  const { user, isCheckingSession, isAdmin } = useAuth()
   const location = useLocation()
-  if (status === 'unknown') return null
+  if (isCheckingSession) return null
   if (!user) {
     return <Link {...shopLoginLink(location)} className="login-link"><UserRound size={18} /> Đăng nhập</Link>
   }

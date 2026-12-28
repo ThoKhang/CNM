@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { Lock } from 'lucide-react'
+import { ArrowLeft, Lock } from 'lucide-react'
 import { mockServer } from './api.ts'
 import { formatMoney, formatTime } from './status.ts'
 import { Notice } from './ui.tsx'
+import { LinePhoto } from './OrderItems.tsx'
 
 /**
  * Thay trang Stripe Checkout khi chạy mô phỏng. Không có ô nhập thẻ: chỉ chọn kết quả.
@@ -31,29 +32,61 @@ export function MockStripePage() {
 
   return (
     <main className="mock-stripe">
-      <div className="mock-card">
-        <p className="mock-brand"><Lock size={16} /> Stripe Checkout · môi trường thử (mô phỏng)</p>
-        {!info && <Notice tone="danger" title="Không tìm thấy phiên thanh toán." />}
-        {info && (
-          <>
-            <h1>Đơn hàng {info.orderCode}</h1>
-            <p className="mock-amount">{formatMoney(info.amount)}</p>
-            <p className="muted small">Phiên đóng lúc {formatTime(info.expiresAt)}</p>
-            {info.status !== 'open'
-              ? <Notice tone="warning" title="Phiên này đã đóng.">Quay lại cửa hàng để xem trạng thái đơn.</Notice>
-              : (
-                <div className="mock-actions">
-                  <button className="primary" disabled={sent} onClick={() => finish('paid')}>Thanh toán thành công</button>
-                  <button className="secondary" disabled={sent} onClick={() => finish('async_success')}>Thanh toán chậm, sau đó thành công</button>
-                  <button className="secondary" disabled={sent} onClick={() => finish('async_fail')}>Thanh toán chậm, sau đó thất bại</button>
-                </div>
+      <div className="mock-sheet">
+        <section className="mock-summary" aria-label="Tóm tắt đơn">
+          <div className="mock-top">
+            <button type="button" className="mock-back" disabled={sent} aria-label="Quay lại cửa hàng" onClick={() => window.location.assign(back('cancelled=1'))}>
+              <ArrowLeft size={18} />
+            </button>
+            <span className="mock-shop"><img src="/favicon.svg" alt="" /> VELO7</span>
+            <span className="mock-test">Chế độ thử</span>
+          </div>
+          {!info && <Notice tone="danger" title="Không tìm thấy phiên thanh toán." />}
+          {info && (
+            <>
+              <p className="mock-name">{info.name}</p>
+              <p className="mock-amount">{formatMoney(info.amount)}</p>
+              {info.description && <p className="mock-desc">{info.description}</p>}
+              {info.lines.length > 0 && (
+                <ul className="mock-lines">
+                  {info.lines.map(l => (
+                    <li key={l.ma_chi_tiet_don_hang}>
+                      <LinePhoto line={l} size="sm" />
+                      <span><b>{l.ten_san_pham_luc_mua}</b><small>{l.thong_tin_bien_the_luc_mua} · SL {l.so_luong}</small></span>
+                      <strong>{formatMoney(l.thanh_tien)}</strong>
+                    </li>
+                  ))}
+                </ul>
               )}
-          </>
-        )}
-        <button className="link-button" disabled={sent} onClick={() => window.location.assign(back('cancelled=1'))}>
-          ← Quay lại cửa hàng (hủy)
-        </button>
-        <p className="muted small">Không nhập dữ liệu thẻ thật ở bất kỳ đâu trong bản mô phỏng.</p>
+            </>
+          )}
+        </section>
+
+        <section className="mock-pay" aria-label="Thanh toán">
+          {info && (
+            <>
+              <label className="mock-field">
+                <span>Email</span>
+                <input value={info.email} readOnly />
+              </label>
+              <p className="mock-note"><Lock size={15} /> Bản mô phỏng không có ô nhập thẻ. Chọn kết quả để thử luồng của cửa hàng.</p>
+              {info.status !== 'open'
+                ? <Notice tone="warning" title="Phiên này đã đóng.">Quay lại cửa hàng để xem trạng thái đơn.</Notice>
+                : (
+                  <div className="mock-actions">
+                    <p className="mock-message">{info.message}</p>
+                    <button className="primary" disabled={sent} onClick={() => finish('paid')}>Trả {formatMoney(info.amount)}</button>
+                    <button className="secondary" disabled={sent} onClick={() => finish('async_success')}>Thanh toán chậm, sau đó thành công</button>
+                    <button className="secondary" disabled={sent} onClick={() => finish('async_fail')}>Thanh toán chậm, sau đó thất bại</button>
+                  </div>
+                )}
+              <p className="mock-foot">Phiên đóng lúc {formatTime(info.expiresAt)} · Mô phỏng Stripe Checkout, không có giao dịch thật</p>
+            </>
+          )}
+          <button className="link-button" disabled={sent} onClick={() => window.location.assign(back('cancelled=1'))}>
+            Hủy và quay lại cửa hàng
+          </button>
+        </section>
       </div>
     </main>
   )
