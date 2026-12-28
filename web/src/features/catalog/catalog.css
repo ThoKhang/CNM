@@ -106,6 +106,8 @@
 }
 .filters fieldset {
   display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 24px;
@@ -124,9 +126,49 @@
 .filters .actions {
   gap: 9px;
 }
-.filters .chip {
-  flex: 1;
-  padding: 6px 10px;
+.filters .price-filter label {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+}
+.price-filter input {
+  width: 100%;
+  min-width: 0;
+}
+.filter-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 48px), 1fr));
+  gap: 8px;
+}
+.filter-mau .filter-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+}
+.filter-banh .filter-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 54px), 1fr));
+}
+.filter-choices .chip {
+  min-height: 39px;
+  padding: 7px 4px;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.filter-mau .chip {
+  justify-content: flex-start;
+  gap: 7px;
+  padding-inline: 8px;
+  white-space: normal;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.color-dot {
+  flex: 0 0 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0002, 0 0 0 1px #fff8;
+}
+dialog .filter-choices .chip {
+  min-height: 44px;
 }
 .color {
   height: 30px;
@@ -396,6 +438,17 @@ dialog:has(.zoom) {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.card-bottom .spec,
+.spotlight .spec {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.stock-label {
+  white-space: nowrap;
+}
+.stock-label::before {
+  content: '· ';
+}
 .quick-open {
   min-height: 32px;
   font-size: 12px;
@@ -424,6 +477,11 @@ dialog:has(.zoom) {
   .card-bottom .spec {
     max-width: calc(100% - 38px);
     font-size: 11px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .card-bottom .stock-label::before {
+    content: none;
   }
 }
 .active-filters {
@@ -646,12 +704,20 @@ dialog:has(.spotlight) #modal-title {
 }
 .detail .thumb {
   margin: 16px 0 0;
+  gap: 10px;
 }
 .detail .thumb button {
   border-radius: 3px;
 }
+.detail .thumb button:not(.view-button) {
+  width: clamp(48px, (100% - 40px) / 5, 104px);
+  aspect-ratio: 4 / 3;
+  min-height: 44px;
+}
 .detail .thumb button img {
-  max-height: 65px;
+  height: 100%;
+  display: block;
+  object-fit: contain;
 }
 .explore-links {
   display: grid;

@@ -12,6 +12,8 @@ import { CartApiError, cartApi, isDemoCart } from '../cart/api'
 import { useCartMutation } from '../cart/queries'
 import { Favorite } from './ShopPanels'
 import { Explore } from './Explore'
+import { ColorDot } from './ColorDot'
+import { wheelLabel } from './catalogApi'
 import { Viewer } from '../studio/Viewer'
 import { formatPrice, setQuantity, variants, previewBike, type Bike } from './sample'
 import {
@@ -223,7 +225,8 @@ export function Product() {
                               setParams({ ma_bien_the: row.ma_bien_the }, { replace: true })
                           }}
                         >
-                          {value}
+                          {field === 'mau_sac' && <ColorDot name={value} />}
+                          {field === 'kich_thuoc_banh' ? wheelLabel(value) : value}
                         </button>
                       ))}
                     </div>

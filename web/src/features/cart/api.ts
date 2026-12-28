@@ -1,5 +1,5 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
-import { http, withCsrf } from '../../lib/http'
+import { http } from '../../lib/http'
 
 export const isDemoCart = import.meta.env.VITE_CART_MODE === 'mock'
 

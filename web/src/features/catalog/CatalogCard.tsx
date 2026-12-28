@@ -15,7 +15,7 @@ export function CatalogCard({ product, single = false }: { product: ProductData;
   const preview = previewBike(product.duong_dan_tinh)
   const path = '/san-pham/' + product.duong_dan_tinh + '?' + details
   const image = photo && <img className="bike-image" src={photo.duong_dan_anh} alt={product.ten_san_pham} />
-  const available = sku.ma_sku + ' · ' + (sku.so_luong_ton > 0 ? 'Còn hàng' : 'Hết hàng')
+  const available = <>{sku.ma_sku} <span className="stock-label">{sku.so_luong_ton > 0 ? 'Còn hàng' : 'Hết hàng'}</span></>
   const spotlight = (
     <article className="spotlight">
       <div className="spotlight-art">

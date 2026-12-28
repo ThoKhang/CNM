@@ -226,8 +226,13 @@ function Collections({ collections }: { collections: CollectionSlide[] }) {
   )
 }
 
-function ProductRail({ title, products, href }: { title: string; products: ProductData[]; href?: string }) {
+type BikeGroup = { label: string; title: string; products: ProductData[]; href: string }
+
+function ProductRail({ groups }: { groups: BikeGroup[] }) {
   const rail = useRef<HTMLDivElement>(null)
+  const [choice, setChoice] = useState('')
+  const group = groups.find((item) => item.label === choice) ?? groups[0]
+  const { title, products, href } = group
   function slide(direction: number) {
     const row = rail.current!
     if (row.children.length < 2) return
@@ -241,21 +246,29 @@ function ProductRail({ title, products, href }: { title: string; products: Produ
           : row.scrollLeft + direction * step
     row.scrollTo({ left: next, behavior: scrollBehavior() })
   }
-  if (!products.length) return null
   return (
-    <section className="collection highlights">
+    <section className="collection highlights" aria-label="Danh sách xe đạp">
       <div className="section-top" data-reveal>
-        <h2>{title}</h2>
-        <Arrows label="Xe" move={slide} />
+        <h2 aria-live="polite">{title}</h2>
+        {products.length > 1 && <Arrows label="Xe" move={slide} />}
       </div>
-      <div className="highlight-rail" ref={rail}>
+      {groups.length > 1 && (
+        <div className="bike-groups" role="group" aria-label="Chọn nhóm sản phẩm">
+          {groups.map(({ label }) => (
+            <button key={label} aria-pressed={label === group.label} onClick={() => setChoice(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="highlight-rail" key={group.label} ref={rail}>
         {products.map((product) => (
           <CatalogCard key={product.ma_san_pham} product={product} />
         ))}
       </div>
       <div className="all-bikes">
-        <Link className="text-link" to={href ?? '/xe-dap'}>
-          Xem danh sách <ArrowUpRight size={17} />
+        <Link className="text-link" to={href}>
+          {href.includes('danh_muc=') ? 'Xem thêm xe ' + group.label : 'Xem tất cả xe đạp'} <ArrowUpRight size={17} />
         </Link>
       </div>
     </section>
@@ -286,38 +299,41 @@ export function Storefront() {
 
 function HomeCatalog({ home }: { home: HomeData }) {
   const bySlug = new Map(home.danh_muc.map((category) => [category.duong_dan_tinh, category]))
-  const slugs = new Set([...Object.keys(collectionDetails), ...bySlug.keys()])
-  const collections = [...slugs].flatMap((slug) => {
+  const collections = Object.entries(collectionDetails).flatMap(([slug, { cover, caption }]) => {
     const category = bySlug.get(slug)
     if (!category) return []
-    const details = collectionDetails[slug]
-    return [{ category: { slug, name: category.ten_danh_muc, cover: details?.cover ?? 'urban.jpg' }, caption: details?.caption ?? '' }]
+    return [{ category: { slug, name: category.ten_danh_muc, cover }, caption }]
   })
+  const groups = [
+    { label: 'Nổi bật', title: 'Xe đạp nổi bật', products: home.noi_bat, href: '/xe-dap' },
+    { label: 'Mới nhất', title: 'Xe đạp mới nhất', products: home.moi, href: '/xe-dap?sort=moi_nhat' },
+    { label: 'Bán chạy', title: 'Xe đạp bán chạy', products: home.ban_chay, href: '/xe-dap' },
+    ...collections.map(({ category: { name, slug } }) => ({
+      label: name,
+      title: 'Xe đạp ' + name.toLocaleLowerCase('vi'),
+      products: home.theo_danh_muc.find(({ danh_muc }) => danh_muc.duong_dan_tinh === slug)?.san_pham ?? [],
+      href: '/xe-dap?danh_muc=' + slug,
+    })),
+  ].filter(({ products }) => products.length > 0)
 
   return (
     <>
       {home.banner.length > 0 && <Cover rides={home.banner} />}
       {collections.length > 0 && <Collections collections={collections} />}
+      {groups.length > 0 && <ProductRail groups={groups} />}
       {home.thuong_hieu.length > 0 && (
-        <section className="container collection">
-          <div className="section-top"><h2>Thương hiệu</h2></div>
-          <div className="actions">
+        <nav className="bike-brands" aria-label="Thương hiệu xe đạp">
+          <strong>Thương hiệu</strong>
+          <div>
             {home.thuong_hieu.map((brand) => (
-              <Link className="secondary" key={brand.ma_thuong_hieu} to={'/xe-dap?thuong_hieu=' + brand.duong_dan_tinh}>
+              <Link key={brand.ma_thuong_hieu} to={'/xe-dap?thuong_hieu=' + brand.duong_dan_tinh}>
                 {brand.logo_url && <img src={brand.logo_url.startsWith('/api/') ? (http.defaults.baseURL ?? '') + brand.logo_url : brand.logo_url} alt="" width={28} height={28} />}
                 {brand.ten_thuong_hieu}
               </Link>
             ))}
           </div>
-        </section>
+        </nav>
       )}
-      <ProductRail title="Xe đạp nổi bật" products={home.noi_bat} />
-      <ProductRail title="Sản phẩm mới" products={home.moi} href="/xe-dap?sort=moi_nhat" />
-      <ProductRail title="Sản phẩm bán chạy" products={home.ban_chay} />
-      {home.theo_danh_muc.map(({ danh_muc, san_pham }) => (
-        <ProductRail key={danh_muc.ma_danh_muc} title={danh_muc.ten_danh_muc} products={san_pham}
-          href={'/xe-dap?danh_muc=' + danh_muc.duong_dan_tinh} />
-      ))}
     </>
   )
 }

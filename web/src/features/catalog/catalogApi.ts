@@ -19,11 +19,11 @@ export type ProductList = {
     page: number
     total: number
     last_page: number
-    bo_loc: Record<'mau' | 'khung' | 'banh', string[]>
+    bo_loc: Record<'mau' | 'khung' | 'banh', string[]> & { ma_thuong_hieu?: string[] }
   }
 }
 
-export function catalogRequest(params: URLSearchParams, accessories: boolean) {
+export function catalogRequest(params: URLSearchParams, accessories: boolean, childSlugs?: string[]) {
   const query = new URLSearchParams()
   for (const key of ['q', 'con_hang', 'page', 'gia_tu', 'gia_den']) {
     const value = params.get(key)?.trim()
@@ -34,7 +34,12 @@ export function catalogRequest(params: URLSearchParams, accessories: boolean) {
 
   for (const key of ['danh_muc', 'thuong_hieu', 'mau', 'khung', 'banh']) {
     let values = params.getAll(key)
-    if (key === 'danh_muc' && accessories) values = ['phu-kien']
+    if (key === 'danh_muc') {
+      const root = accessories ? 'phu-kien' : 'xe-dap'
+      if (childSlugs) values = values.filter((slug) => childSlugs.includes(slug))
+      else if (accessories || values.includes('phu-kien')) values = []
+      if (!values.length) values = [root]
+    }
     if (key === 'thuong_hieu' && !values.length) {
       values = params.getAll('hang').map((brand) => brand.toLowerCase())
     }
@@ -45,4 +50,14 @@ export function catalogRequest(params: URLSearchParams, accessories: boolean) {
   const sort = params.get('sort') || (legacySort === 'tang' ? 'gia_tang' : legacySort === 'giam' ? 'gia_giam' : '')
   if (sort) query.set('sort', sort)
   return query.toString()
+}
+
+const sizes = ['XXS', 'XS', 'S', 'M', 'M/L', 'ML', 'L', 'XL', 'XXL']
+export function compareSizes(a: string, b: string) {
+  const rank = (v: string) => sizes.includes(v) ? sizes.indexOf(v) : sizes.length
+  return rank(a) - rank(b) || a.localeCompare(b, 'vi', { numeric: true })
+}
+
+export function wheelLabel(value: string) {
+  return /^\d+(\.\d+)?$/.test(value) ? value.replace('.', ',') + '″' : value
 }

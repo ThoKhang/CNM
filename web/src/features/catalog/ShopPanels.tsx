@@ -171,10 +171,13 @@ export function Header() {
   }, [home])
   const favorites = panel === 'Xe yêu thích'
   const list = favorites ? filterBikes(new URLSearchParams()).filter(({ bike }) => saved.includes(bike.id)) : []
-  const searching = panel === 'Tìm xe đạp'
+  const searchSection = pathname === '/phu-kien' ? 'phu-kien' : 'xe-dap'
+  const searchTitle = searchSection === 'phu-kien' ? 'Tìm phụ kiện' : 'Tìm xe đạp'
+  const searching = panel === searchTitle
+  const searchPath = '/' + searchSection + '?q=' + encodeURIComponent(q)
   const term = searching ? q.trim() : ''
   const settled = useSettledSearch(term)
-  const request = new URLSearchParams({ q: term, per_page: '5' }).toString()
+  const request = new URLSearchParams({ q: term, per_page: '5', danh_muc: searchSection }).toString()
   const matches = useProductListing(request, Boolean(term) && settled)
   const navigation = (
     <>
@@ -210,7 +213,7 @@ export function Header() {
         <nav aria-label="Điều hướng chính">{navigation}</nav>
         <div className="actions">
           <ThemeToggle />
-          <button className="icon-button" aria-label="Tìm kiếm" onClick={() => open('Tìm xe đạp')}>
+          <button className="icon-button" aria-label="Tìm kiếm" onClick={() => open(searchTitle)}>
             <Search />
           </button>
           <Link
@@ -247,25 +250,25 @@ export function Header() {
             </div>
           ) : (
             <>
-              {panel === 'Tìm xe đạp' && (
+              {searching && (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
-                    navigate('/xe-dap?q=' + encodeURIComponent(q))
+                    navigate(searchPath)
                     open('')
                   }}
                 >
-                  <SearchBox value={q} onChange={setQ} placeholder="Tên xe, loại xe hoặc SKU" />
+                  <SearchBox value={q} onChange={setQ} placeholder="Tên sản phẩm, danh mục hoặc SKU" />
                 </form>
               )}
               {favorites && !list.length && <Empty>Bấm vào trái tim trên thẻ xe để lưu mẫu yêu thích.</Empty>}
               {searching && term && (
-                !settled || matches.isPending || matches.isPlaceholderData ? <p role="status">Đang tìm xe…</p>
+                !settled || matches.isPending || matches.isPlaceholderData ? <p role="status">Đang tìm sản phẩm…</p>
                   : matches.isError ? (
                     <div role="alert">
                       Không tải được kết quả. <button className="link" onClick={() => matches.refetch()}>Thử lại</button>
                     </div>
-                  ) : !matches.data?.data.length ? <Empty>Không tìm thấy xe phù hợp.</Empty>
+                  ) : !matches.data?.data.length ? <Empty>Không tìm thấy sản phẩm phù hợp.</Empty>
                     : matches.data.data.map((product) => {
                       const sku = product.bien_the[0]
                       const photo = gallery(product, sku)[0]
@@ -297,13 +300,13 @@ export function Header() {
               <div className="row">
                 <button
                   className="link"
-                  onClick={() => open(panel === 'Tìm xe đạp' ? 'Xe yêu thích' : 'Tìm xe đạp')}
+                  onClick={() => open(searching ? 'Xe yêu thích' : searchTitle)}
                 >
-                  {panel === 'Tìm xe đạp' ? 'Xe yêu thích (' + saved.length + ')' : 'Tìm xe đạp'}
+                  {searching ? 'Xe yêu thích (' + saved.length + ')' : searchTitle}
                 </button>
                 <Link
                   className="link"
-                  to={favorites ? '/xe-dap' : '/xe-dap?q=' + encodeURIComponent(q)}
+                  to={favorites ? '/xe-dap' : searchPath}
                   onClick={() => open('')}
                 >
                   {favorites ? 'Khám phá xe' : 'Xem danh sách'} <ArrowRight size={16} />

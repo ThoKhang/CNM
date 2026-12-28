@@ -47,14 +47,18 @@ export function Account({
       <Crumb>Tài khoản　/　{title}</Crumb>
       <div className="account-grid">
         <aside className="panel">
-          <div className="actions">
-            <Initials name={profile.name} />
-            <div>
-              <strong>{profile.name}</strong>
-              <p className="muted">@{profile.username}</p>
-            </div>
-          </div>
-          <hr />
+          {showProfile && (
+            <>
+              <div className="actions">
+                <Initials name={profile.name} />
+                <div>
+                  <strong>{profile.name}</strong>
+                  <p className="muted">@{profile.username}</p>
+                </div>
+              </div>
+              <hr />
+            </>
+          )}
           <nav>
             {links.map(([s, url, Icon]) => (
               <NavLink to={url} key={url} end={url === '/tai-khoan'}>

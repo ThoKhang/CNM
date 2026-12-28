@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { catalogRequest } from '../src/features/catalog/catalogApi.ts'
+import { catalogRequest, compareSizes, wheelLabel } from '../src/features/catalog/catalogApi.ts'
+
+test('Hai trang cửa hàng mặc định giới hạn theo danh mục gốc và lọc được từng nhóm con', () => {
+  const categories = (value, accessories, children) =>
+    new URLSearchParams(catalogRequest(new URLSearchParams(value), accessories, children)).getAll('danh_muc[]')
+  assert.deepEqual(categories('', false), ['xe-dap'])
+  assert.deepEqual(categories('', true), ['phu-kien'])
+  assert.deepEqual(categories('danh_muc=binh-nuoc', true, ['binh-nuoc', 'bom-xe']), ['binh-nuoc'])
+  assert.deepEqual(categories('danh_muc=binh-nuoc', false, ['gravel']), ['xe-dap'])
+})
+
+test('Cỡ xe theo thứ tự và đơn vị hiển thị không làm thay đổi giá trị lọc SKU', () => {
+  assert.deepEqual(['XL', 'L', 'M/L', 'S', 'M', '54', '49'].sort(compareSizes), ['S', 'M', 'M/L', 'L', 'XL', '49', '54'])
+  assert.equal(wheelLabel('27.5'), '27,5″')
+  assert.equal(wheelLabel('700C'), '700C')
+  const params = new URLSearchParams({ mau: 'Xanh dương', khung: 'M/L', banh: '27.5' })
+  const sent = new URLSearchParams(catalogRequest(params, false))
+  assert.equal(sent.get('banh[]'), '27.5')
+  assert.equal(sent.get('khung[]'), 'M/L')
+  assert.equal(sent.get('mau[]'), 'Xanh dương')
+})
 
 test('Catalog gửi bộ lọc lặp, giá, thứ tự và trang theo hợp đồng API', () => {
   const url = new URLSearchParams('danh_muc=gravel&danh_muc=dia-hinh&khung=M&khung=L&gia_tu=500000&gia_den=900000&sort=gia_tang&page=3')
