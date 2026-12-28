@@ -14,14 +14,16 @@ import {
   Warehouse,
   Package,
   CreditCard,
+  Webhook,
   Star,
   MessagesSquare,
   Mail,
-  LogOut,
   ExternalLink,
 } from 'lucide-react'
-import { Logo, SearchBox, Select } from '../../components/UI'
+import { Initials, Logo, SearchBox, Select } from '../../components/UI'
 import { normalize } from '../catalog/sample'
+import { useAuth } from '../auth/useAuth'
+import { LogoutButton } from '../auth/LogoutButton'
 import './admin.css'
 
 const nav = [
@@ -34,12 +36,15 @@ const nav = [
   ['Hình ảnh', '/hinh-anh', Image],
   ['Kho hàng', '/kho', Warehouse],
   ['Đơn hàng', '/don-hang', Package],
-  ['Thanh toán', '/thanh-toan', CreditCard],
+  ['Thanh toán', '/payments', CreditCard],
+  ['Webhook Stripe', '/webhooks', Webhook],
   ['Đánh giá', '/danh-gia', Star],
   ['Trò chuyện', '/tro-chuyen', MessagesSquare],
   ['Email', '/email', Mail],
 ] as const
 export function AdminLayout() {
+  const { user } = useAuth()
+  const name = user?.ho_ten || user?.ten_dang_nhap || 'Quản trị viên'
   const [menu, setMenu] = useState(false)
   const { pathname } = useLocation()
   const title =
@@ -67,16 +72,13 @@ export function AdminLayout() {
         <div className="rail-bottom">
           <hr />
           <Link onClick={() => setMenu(false)} className="actions" to="/admin/ho-so">
-            <div className="avatar">QA</div>
+            <Initials name={name} />
             <div>
-              <strong>Quỳnh Anh</strong>
+              <strong>{name}</strong>
               <p>Quản trị viên</p>
             </div>
           </Link>
-          <Link className="actions" to="/admin/dang-nhap">
-            <LogOut size={18} />
-            Đăng xuất
-          </Link>
+          <LogoutButton className="actions" />
         </div>
       </aside>
       <div className="admin-main">

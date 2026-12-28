@@ -1,16 +1,19 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { Expand, ShoppingBag, Zap } from 'lucide-react'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Box, Expand, Headset, Info, ShoppingBag, Zap } from 'lucide-react'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Quantity, Stars, Status } from '../../components/UI'
 import { useDemo } from '../../demo'
 import { http } from '../../lib/http'
+import { loginRedirect } from '../auth/loginRedirect'
 import { CartApiError, cartApi, isDemoCart } from '../cart/api'
 import { useCartMutation } from '../cart/queries'
 import { Favorite } from './ShopPanels'
-import { formatPrice, setQuantity, variants } from './sample'
+import { Explore } from './Explore'
+import { Viewer } from '../studio/Viewer'
+import { formatPrice, setQuantity, variants, previewBike, type Bike } from './sample'
 import {
   choices,
   dimensions,
@@ -26,9 +29,12 @@ function useProductApi<T>(slug: string, suffix = '') {
   return useQuery({
     queryKey: ['products', slug, suffix],
     queryFn: async ({ signal }) => {
-      const response = await http.get<{ data: T }>('/api/v1/products/' + encodeURIComponent(slug) + suffix, {
-        signal,
-      })
+      const response = await http.get<{ data: T }>(
+        '/api/v1/products/' + encodeURIComponent(slug) + suffix,
+        {
+          signal,
+        },
+      )
       return response.data.data
     },
     retry: false,
@@ -48,13 +54,6 @@ function Retry({ retry }: { retry: () => void }) {
 
 export function Product() {
   const { slug = '' } = useParams()
-  const [params] = useSearchParams()
-  // Preserve links from the original catalog and chatbot.
-  if (slug === 'di-hoc-01') return <Navigate replace to={'/san-pham/xe-mau-di-hoc-01?' + params} />
-  return <ProductPage slug={slug} />
-}
-
-function ProductPage({ slug }: { slug: string }) {
   const query = useProductApi<ProductData>(slug)
   const [params, setParams] = useSearchParams()
   if (query.isPending)
@@ -63,6 +62,94 @@ function ProductPage({ slug }: { slug: string }) {
         Đang tải sản phẩm…
       </main>
     )
+  const model = previewBike(slug)
+  if (
+    query.isError &&
+    model &&
+    isAxiosError(query.error) &&
+    (!query.error.response || query.error.response.status === 404)
+  ) {
+    // Chỉ chuyển sang slug của ProductDemoSeeder khi thiếu xe phòng 3D.
+    if (slug === 'di-hoc-01' && query.error.response?.status === 404) {
+      return <Navigate replace to={{ pathname: '/san-pham/xe-mau-di-hoc-01', search: params.toString() }} />
+    }
+    // A static model is safe to explore even if price and inventory cannot be confirmed.
+    return (
+      <main className="container page product-preview">
+        <Crumb>
+          <Link to={model.wheel ? '/xe-dap?danh_muc=' + model.category.slug : '/phu-kien'}>
+            {model.category.name}
+          </Link>{' '}
+          / {model.name}
+        </Crumb>
+        <div className="detail">
+          <Gallery
+            photos={[
+              {
+                ma_hinh_anh: model.id,
+                ma_bien_the: null,
+                duong_dan_anh: '/images/' + model.image + '.jpg',
+                la_anh_chinh: true,
+                thu_tu_hien_thi: 0,
+              },
+            ]}
+            zoom={params.has('zoom')}
+            name={model.name}
+            model={model.wheel ? model : undefined}
+          />
+          <div className="config">
+            <div className="row">
+              <h4>
+                {model.brand} / {model.category.name}
+              </h4>
+              <Favorite bike={model} />
+            </div>
+            <h1 className="display">{model.name}</h1>
+            <p>{model.description}</p>
+            <dl className="preview-specs">
+              <div>
+                <dt>{model.wheel ? 'Khung xe' : 'Chất liệu'}</dt>
+                <dd>{model.material}</dd>
+              </div>
+              {model.wheel && (
+                <div>
+                  <dt>Bánh xe</dt>
+                  <dd>{model.wheel}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Màu sắc</dt>
+                <dd>
+                  <i className="color-dot" style={{ background: model.swatch }} />
+                  {model.color}
+                </dd>
+              </div>
+            </dl>
+            <div className="preview-status">
+              <Info size={18} />
+              <p className="preview-caption" role="status">
+                Bản xem trước · Chưa lấy được giá và tồn kho từ cửa hàng.{' '}
+                <button className="link" disabled={query.isFetching} onClick={() => query.refetch()}>
+                  {query.isFetching ? 'Đang tải…' : 'Thử lại'}
+                </button>
+              </p>
+            </div>
+            <div className="preview-actions">
+              {model.wheel && (
+                <Link className="primary" to={'/xe-3d/' + model.id}>
+                  <Box size={18} /> Phòng xe 3D
+                </Link>
+              )}
+              <Link className={model.wheel ? 'secondary' : 'primary'} to="/tu-van?phien=moi">
+                <Headset size={18} /> Tư vấn sản phẩm
+              </Link>
+            </div>
+          </div>
+        </div>
+        <Explore />
+      </main>
+    )
+  }
   if (query.isError)
     return (
       <main className="container page">
@@ -95,6 +182,11 @@ function ProductPage({ slug }: { slug: string }) {
       <div className="detail">
         <Gallery
           key={active?.ma_bien_the}
+          model={
+            model?.wheel && active && model.variants.some((v) => v.sku === active.ma_sku)
+              ? model
+              : undefined
+          }
           photos={active ? gallery(product, active) : product.hinh_anh}
           name={product.ten_san_pham}
           zoom={params.has('zoom')}
@@ -174,29 +266,58 @@ function ProductPage({ slug }: { slug: string }) {
   )
 }
 
-function Gallery({ photos, name, zoom }: { photos: Photo[]; name: string; zoom: boolean }) {
+function Gallery({
+  photos,
+  name,
+  zoom,
+  model,
+}: {
+  photos: Photo[]
+  name: string
+  zoom: boolean
+  model?: Bike
+}) {
+  const [is3D, show3D] = useState(false)
   const [selected, select] = useState('')
   const [open, setOpen] = useState(zoom)
   const photo = photos.find((item) => item.ma_hinh_anh === selected) ?? photos[0]
+  if (!photo && model) return <Viewer bike={model} />
   if (!photo) return <p className="muted">Chưa có ảnh sản phẩm.</p>
   return (
     <div>
-      <button className="photo main-image" aria-label="Phóng to ảnh" onClick={() => setOpen(true)}>
-        <img className="bike-image" src={photo.duong_dan_anh} alt={name} />
-        <Expand size={22} />
-      </button>
-      <div className="actions thumb">
-        {photos.map((item, index) => (
-          <button
-            key={item.ma_hinh_anh}
-            aria-label={'Xem ảnh ' + (index + 1)}
-            aria-pressed={photo === item}
-            onClick={() => select(item.ma_hinh_anh)}
-          >
-            <img className="bike-image" src={item.duong_dan_anh} alt="" />
-          </button>
-        ))}
-      </div>
+      {is3D && model ? (
+        <Viewer bike={model} />
+      ) : (
+        <button className="photo main-image" aria-label="Phóng to ảnh" onClick={() => setOpen(true)}>
+          <img key={photo.ma_hinh_anh} className="bike-image" src={photo.duong_dan_anh} alt={name} />
+          <Expand size={22} />
+        </button>
+      )}
+      {(model || photos.length > 1) && (
+        <div className="actions thumb">
+          {model && (
+            <button className="view-button" aria-pressed={is3D} onClick={() => show3D(!is3D)}>
+              <Box size={19} /> {is3D ? 'Xem ảnh' : 'Xem 3D'}
+            </button>
+          )}
+          {photos.map((item, index) => (
+            <button
+              key={item.ma_hinh_anh}
+              aria-label={'Xem ảnh ' + (index + 1)}
+              aria-pressed={!is3D && photo === item}
+              onClick={() => {
+                show3D(false)
+                select(item.ma_hinh_anh)
+              }}
+            >
+              <img className="bike-image" src={item.duong_dan_anh} alt="" />
+            </button>
+          ))}
+        </div>
+      )}
+      {is3D && (
+        <p className="preview-caption">Mô hình minh họa · Kéo để xoay, nhấn + hoặc − để thu phóng.</p>
+      )}
       {open && (
         <Modal title={name} onClose={() => setOpen(false)}>
           <div className="zoom">
@@ -209,6 +330,7 @@ function Gallery({ photos, name, zoom }: { photos: Photo[]; name: string; zoom: 
 }
 
 function Purchase({ product, active }: { product: ProductData; active: Sku }) {
+  const location = useLocation()
   const navigate = useNavigate()
   const mutation = useCartMutation()
   const running = useRef(false)
@@ -243,7 +365,7 @@ function Purchase({ product, active }: { product: ProductData; active: Sku }) {
         <p role="alert" className="danger">
           {mutation.error.message}
           {mutation.error instanceof CartApiError && mutation.error.status === 401 && (
-            <> <Link className="link" to="/dang-nhap">Đăng nhập</Link></>
+            <> <Link className="link" {...loginRedirect(location)}>Đăng nhập</Link></>
           )}
         </p>
       )}

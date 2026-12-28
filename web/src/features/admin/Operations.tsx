@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, Check, History, Mail, RefreshCw } from 'lucide-react'
+import { Check, Mail, RefreshCw } from 'lucide-react'
 import { states, addressLine, orderTotal, useDemo } from '../../demo'
 import { Status, Field, Stars } from '../../components/UI'
 import { Modal } from '../../components/Modal'
@@ -11,7 +11,8 @@ import { Progress } from '../orders/Orders'
 import { BikeImage } from '../catalog/ShopPanels'
 import { emails } from '../support/mailData'
 
-const payments = '/admin/thanh-toan'
+// Giao dịch Stripe thật nằm ở /admin/payments (DQ). Đơn mẫu mở bảng giao dịch đã lọc theo mã đơn.
+const paymentsOf = (orderId: string) => '/admin/payments?q=' + encodeURIComponent(orderId)
 const adminOrders = '/admin/don-hang'
 const paymentCode = (id: string) => 'pi_demo_' + id.slice(-7, -5) + id.slice(-2)
 export function Sales() {
@@ -49,7 +50,7 @@ export function Sales() {
   const paid = order.payment === 'Đã thu'
   function change(step: number) {
     if (!order) return
-    if (step === 4 && paid) nav(payments + '/' + order.id + '?tt=huy')
+    if (step === 4 && paid) nav(paymentsOf(order.id))
     else set({}, { replace: true })
     setOrders(
       orders.map((o) =>
@@ -95,7 +96,7 @@ export function Sales() {
         <SummaryCard
           title="Thanh toán"
           action={
-            <Link className="link" to={payments + '/' + order.id}>
+            <Link className="link" to={paymentsOf(order.id)}>
               Chi tiết
             </Link>
           }
@@ -157,235 +158,6 @@ export function Sales() {
           </form>
         </Modal>
       )}
-    </>
-  )
-}
-export function Transactions() {
-  const { orders, setOrders, notify } = useDemo()
-  const { id } = useParams()
-  const [params, set] = useSearchParams()
-  const order = orders.find((o) => o.id === id)
-  if (!order)
-    return (
-      <>
-        <Heading
-          action={
-            <Link className="primary" to={payments + '/webhook'}>
-              <History size={18} />
-              Lịch sử webhook
-            </Link>
-          }
-        >
-          Giao dịch Stripe
-        </Heading>
-        <Table
-          placeholder="Tìm mã giao dịch Stripe hoặc mã đơn"
-          filters={['Trạng thái giao dịch', 'Mọi kết quả đối soát']}
-          columns={['Giao dịch', 'Đơn hàng', 'Giá trị', 'Trạng thái', 'Đối soát', 'Thời điểm']}
-          rows={[
-            ...orders.map((o) => ({
-              cells: [
-                paymentCode(o.id),
-                o.id,
-                formatPrice(orderTotal(o)),
-                <Status key="payment">{o.payment}</Status>,
-                'Khớp',
-                o.date,
-              ],
-              tags: [o.payment, 'Khớp'],
-              url: payments + '/' + o.id,
-            })),
-            {
-              cells: [
-                'pi_demo_2602',
-                'XD-20261226-0002',
-                '6.520.000 ₫',
-                <Status key="status">Chờ thu</Status>,
-                <Status key="check">Bất thường</Status>,
-                '26/12/2026',
-              ],
-              tags: ['Chờ thu', 'Bất thường'],
-              url: payments + '/' + orders[0].id + '?tt=lech',
-            },
-          ]}
-        />
-      </>
-    )
-  const mode =
-    params.get('tt') || (order.payment === 'Đã hoàn' ? 'xong' : order.payment === 'Đang hoàn' ? 'dang' : '')
-  const anomaly = mode === 'lech'
-  const code = anomaly ? 'pi_demo_2602' : paymentCode(order.id)
-  const total = anomaly ? '6.520.000 ₫' : formatPrice(orderTotal(order))
-  const status = anomaly
-    ? 'Chờ thu'
-    : mode === 'xong'
-      ? 'Đã hoàn'
-      : mode === 'dang'
-        ? 'Đang hoàn'
-        : order.payment
-  const number = anomaly ? 'XD-20261226-0002' : order.id
-  function step() {
-    if (!order) return
-    const end = mode === 'dang'
-    setOrders(
-      orders.map((o) => (o === order ? { ...o, status: 4, payment: end ? 'Đã hoàn' : 'Đang hoàn' } : o)),
-    )
-    set({ tt: end ? 'xong' : 'dang' })
-  }
-  return (
-    <>
-      <Heading
-        action={
-          <button
-            className="primary"
-            onClick={() =>
-              notify(anomaly ? 'Phát hiện chênh lệch trạng thái.' : 'Kết quả đối soát mẫu khớp.')
-            }
-          >
-            <RefreshCw size={16} />
-            Đối soát với Stripe
-          </button>
-        }
-      >
-        {anomaly ? 'Giao dịch bất thường' : mode ? 'Hoàn tiền / ' + number : 'Chi tiết giao dịch'}
-      </Heading>
-      <div className="pair">
-        <SummaryCard
-          title="Giao dịch"
-          action={
-            <Link to={payments} className="link">
-              Danh sách
-            </Link>
-          }
-          lines={[
-            ['Mã Stripe', code],
-            ['Đơn hàng', number],
-            ['Giá trị', total],
-            ['Trạng thái', status],
-          ]}
-        />
-        <SummaryCard
-          title="Đối soát"
-          action={
-            <Link to={payments + '/webhook'} className="link">
-              Webhook
-            </Link>
-          }
-          lines={[
-            ['Stripe', total],
-            ['Hệ thống', anomaly ? 'Chưa ghi nhận' : total],
-            ['Kết quả', anomaly ? 'Chênh lệch trạng thái' : 'Khớp'],
-            ['Phương thức', 'Stripe Checkout'],
-          ]}
-        />
-      </div>
-      <Table
-        title="Lịch sử thanh toán"
-        columns={['Lần thử', 'Mã giao dịch', 'Thời điểm', 'Số tiền', 'Trạng thái']}
-        rows={[
-          {
-            cells: [
-              '01',
-              code,
-              order.date,
-              total,
-              <Status key="status">{anomaly ? 'Chờ thu' : 'Đã thu'}</Status>,
-            ],
-          },
-        ]}
-      />
-      <p className="notice">
-        {anomaly
-          ? 'Hệ thống chưa ghi nhận thanh toán. Kiểm tra webhook.'
-          : mode === 'huy'
-            ? 'Đã hủy đơn. Có thể hoàn toàn bộ khoản đã thu.'
-            : mode === 'dang'
-              ? 'Đang chờ kết quả hoàn tiền từ Stripe.'
-              : mode === 'xong'
-                ? 'Đã hoàn toàn bộ giao dịch.'
-                : 'Kiểm tra trạng thái đơn trước khi hoàn tiền.'}
-      </p>
-      <div className="row">
-        <Link to={payments} className="secondary">
-          Quay lại
-        </Link>
-        {mode === 'huy' || mode === 'dang' ? (
-          <button className="primary" onClick={step}>
-            {mode === 'huy' ? 'Hoàn toàn phần' : 'Kiểm tra kết quả'}
-          </button>
-        ) : (
-          <Link
-            className="primary"
-            to={
-              anomaly
-                ? payments + '/webhook'
-                : mode === 'xong'
-                  ? '/email/hoan-tien'
-                  : adminOrders + '/' + order.id
-            }
-          >
-            {anomaly ? 'Kiểm tra webhook' : mode === 'xong' ? 'Xem biên nhận' : 'Xem đơn hàng'}
-          </Link>
-        )}
-      </div>
-    </>
-  )
-}
-export function Webhooks() {
-  const [i, select] = useState(0)
-  const [retried, retry] = useState(false)
-  const data = [
-    'checkout.session.completed',
-    'payment_intent.succeeded',
-    'payment_intent.payment_failed',
-  ].map((name, j) => ({ name, id: 'evt_demo_0' + (2 - j), status: j || retried ? 'Đã xử lý' : 'Thất bại' }))
-  const current = data[i]
-  return (
-    <>
-      <Heading
-        action={
-          <Link className="primary" to={payments}>
-            <ArrowLeft size={18} />
-            Giao dịch
-          </Link>
-        }
-      >
-        Webhook Stripe
-      </Heading>
-      <Table
-        columns={['Mã sự kiện', 'Sự kiện', 'Nhận lúc', 'Số lần', 'Trạng thái']}
-        placeholder="Tìm theo mã sự kiện"
-        filters={['Tất cả sự kiện', 'Trạng thái']}
-        onSelect={select}
-        selected={i}
-        rows={data.map((v, j) => ({
-          cells: [
-            v.id,
-            v.name,
-            '26/12　10:' + ['34', '03', '02'][j],
-            j ? 1 : retried ? 3 : 2,
-            <Status key="status">{v.status}</Status>,
-          ],
-          tags: [v.name, v.status],
-        }))}
-      />
-      <div className="panel">
-        <h3>Chi tiết　/　{current.id}</h3>
-        <p>{current.name}</p>
-        {current.status === 'Thất bại' ? (
-          <>
-            <p className="notice warn">
-              Ghi nhận thanh toán quá thời gian chờ. Kiểm tra giao dịch trước khi thử lại.
-            </p>
-            <button className="secondary end" onClick={() => retry(true)}>
-              <RefreshCw size={18} />
-              Xử lý lại
-            </button>
-          </>
-        ) : (
-          <p className="notice good">Đã xử lý</p>
-        )}
-      </div>
     </>
   )
 }

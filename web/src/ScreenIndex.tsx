@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from './features/auth/useAuth'
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { Logo, SearchBox, Empty } from './components/UI'
@@ -14,10 +15,12 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K05', 'Danh sách & lọc xe', '/xe-dap'],
       ['K06', 'Chi tiết · Chọn cấu hình', '/san-pham/di-hoc-01'],
       ['K01b', 'Tạo tài khoản', '/dang-ky'],
+      ['3D', 'Trải nghiệm xe 3D', '/xe-3d'],
+      ['V07', 'Về VELO7', '/gioi-thieu'],
       ['K01', 'Đăng nhập', '/dang-nhap'],
-      ['K01c', 'Xác thực email', '/xac-thuc'],
-      ['K01d', 'Quên mật khẩu', '/quen-mat-khau'],
-      ['K01e', 'Đặt lại mật khẩu', '/dat-lai-mat-khau'],
+      ['K01c', 'Xác minh email', '/xac-minh-email'],
+      ['K01-08', 'Quên mật khẩu', '/quen-mat-khau'],
+      ['K01-09', 'Đặt lại mật khẩu', '/dat-lai-mat-khau'],
       ['K01f', 'Đổi mật khẩu', '/doi-mat-khau'],
       ['K02', 'Hồ sơ cá nhân', '/tai-khoan'],
       ['K03', 'Địa chỉ giao hàng', '/tai-khoan/dia-chi'],
@@ -25,6 +28,7 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['K07', 'Giỏ hàng', '/gio-hang'],
       ['K08', isDemoCart ? 'Xác nhận đơn hàng' : 'Kiểm tra đơn hàng', '/thanh-toan'],
       ['K09', 'Thanh toán thành công', '/ket-qua'],
+      ['K09s', 'Thanh toán đơn qua Stripe', '/thanh-toan/stripe'],
       ['K10', 'Đơn hàng của tôi', '/don-hang'],
       ...(isDemoCart ? ([['K10b', 'Chi tiết đơn hàng', '/don-hang/XD-20261226-0001']] satisfies Screen[]) : []),
       ['K11c', 'Viết đánh giá', '/danh-gia/XD-20261212-0008'],
@@ -45,16 +49,16 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['A04', 'Danh mục sản phẩm', '/admin/danh-muc'],
       ['A05', 'Thương hiệu', '/admin/thuong-hieu'],
       ['A06', 'Sản phẩm', '/admin/san-pham'],
-      ['A06b', 'Chỉnh sửa sản phẩm', '/admin/san-pham/di-hoc-01'],
-      ['A07', 'Đi Học 01 / Biến thể', '/admin/bien-the'],
+      ['A06b', 'Chọn sản phẩm để chỉnh sửa', '/admin/san-pham'],
+      ['A07', 'Biến thể sản phẩm', '/admin/bien-the'],
       ['A08', 'Đi Học 01 / Thư viện ảnh', '/admin/hinh-anh'],
       ['A09', 'Kho hàng', '/admin/kho'],
       ['A09b', 'Lịch sử biến động kho', '/admin/kho/lich-su'],
       ['A10', 'Đơn hàng', '/admin/don-hang'],
       ['A10b', 'Chi tiết đơn hàng', '/admin/don-hang/XD-20261226-0001'],
-      ['A11', 'Giao dịch Stripe', '/admin/thanh-toan'],
-      ['A11b', 'Chi tiết giao dịch', '/admin/thanh-toan/XD-20261226-0001'],
-      ['A11c', 'Webhook Stripe', '/admin/thanh-toan/webhook'],
+      ['A11', 'Giao dịch Stripe', '/admin/payments'],
+      ['A11b', 'Giao dịch của một đơn', '/admin/payments?q=XD-20261226-0001'],
+      ['A11c', 'Webhook Stripe', '/admin/webhooks'],
       ['A12', 'Đánh giá sản phẩm', '/admin/danh-gia'],
       ['A13', 'Trò chuyện với khách', '/admin/tro-chuyen'],
       ['A14', 'Lịch sử gửi email', '/admin/email'],
@@ -102,15 +106,17 @@ const sections: { name: string; screens: Screen[] }[] = [
       ['A10d', 'Đã xác nhận', '/admin/don-hang/XD-20261226-0001?buoc=1'],
       ['A10e', 'Đang giao hàng', '/admin/don-hang/XD-20261226-0001?buoc=2'],
       ['A10f', 'Đã giao hàng', '/admin/don-hang/XD-20261226-0001?buoc=3'],
-      ['A11d', 'Yêu cầu hoàn tiền', '/admin/thanh-toan/XD-20261226-0001?tt=huy'],
-      ['A11e', 'Đang hoàn tiền', '/admin/thanh-toan/XD-20261226-0001?tt=dang'],
-      ['A11f', 'Đã hoàn tiền', '/admin/thanh-toan/XD-20261203-0002?tt=xong'],
-      ['A11x', 'Giao dịch bất thường', '/admin/thanh-toan/XD-20261226-0001?tt=lech'],
+      ['A11d', 'Giao dịch có thể hoàn', '/admin/payments?trang_thai_thanh_toan=da_thanh_toan'],
+      ['A11e', 'Đối soát chưa rõ', '/admin/payments?trang_thai_doi_soat=chua_ro'],
+      ['A11f', 'Đã hoàn tiền', '/admin/payments?trang_thai_thanh_toan=hoan_tien'],
+      ['A11x', 'Giao dịch bất thường', '/admin/payments?bat_thuong=1'],
+      ['A11w', 'Webhook xử lý lỗi', '/admin/webhooks?trang_thai_xu_ly=that_bai'],
       ['A13b', 'Hỗ trợ trực tiếp', '/admin/tro-chuyen?nhan-vien=1'],
     ],
   },
 ]
 export function ScreenIndex() {
+  const { isAdmin } = useAuth()
   const [q, search] = useState('')
   const found = sections
     .map((section) => ({
@@ -125,9 +131,9 @@ export function ScreenIndex() {
       <div className="container page stack">
         <nav className="row">
           <Logo />
-          <Link className="link" to="/admin">
+          {isAdmin && <Link className="link" to="/admin">
             Quản trị <ArrowUpRight size={17} />
-          </Link>
+          </Link>}
         </nav>
         <div className="row">
           <h1 className="display">Thư viện giao diện</h1>

@@ -1,0 +1,64 @@
+GET /api/v1/admin/products?page=1&per_page=50&q=giant-contend-3&sort=moi_nhat → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+POST /api/v1/admin/products/12/variants → 422 {"ma_sku":"GCT3-A-M","mau_sac":"Cam","kich_thuoc_khung":"M","kich_thuoc_banh":"700C","gia_ban":15100000,"trang_thai_ban":true}
+POST /api/v1/admin/products/12/variants → 422 {"ma_sku":"DH-TEST-167506","mau_sac":"Đen","kich_thuoc_khung":"M","kich_thuoc_banh":"700C","gia_ban":15100000,"trang_thai_ban":true}
+POST /api/v1/admin/products/12/variants → 201 {"ma_sku":"DH-TEST-167506","mau_sac":"Cam","kich_thuoc_khung":"M","kich_thuoc_banh":"700C","gia_ban":15100000,"trang_thai_ban":true}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+PATCH /api/v1/admin/products/12/variants/231 → 422 {"mau_sac":"Đen"}
+PATCH /api/v1/admin/products/12/variants/231 → 200 {"mau_sac":"Xanh lá","kich_thuoc_khung":"XL","gia_ban":16400000}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12/variants/231 → 200
+PATCH /api/v1/admin/products/12/variants/231 → 200 {"trang_thai_ban":false}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+PATCH /api/v1/admin/products/12/variants/231 → 200 {"trang_thai_ban":true}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+DELETE /api/v1/admin/products/12/variants/231 → 204
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+DELETE /api/v1/admin/products/12/variants/104 → 409
+GET /api/v1/admin/products/12/variants/104 → 200
+PATCH /api/v1/admin/products/12/variants/104 → 200 {"trang_thai_ban":false}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+PATCH /api/v1/admin/products/12/variants/104 → 200 {"trang_thai_ban":true}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12/variants/104 → 200
+
+GET /api/v1/admin/products?page=1&per_page=50&q=giant-contend-3&sort=moi_nhat → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+POST /api/v1/admin/products/12/variants → 201 {"ma_sku":"DH-TEST-208824","mau_sac":"Lam","kich_thuoc_khung":"khong_ap_dung","kich_thuoc_banh":"khong_ap_dung","gia_ban":0,"trang_thai_ban":true}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+PATCH /api/v1/admin/products/12/variants/232 → 200 {"ma_sku":"DH-TEST-208824-B","kich_thuoc_banh":"29"}
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+DELETE /api/v1/admin/products/12/variants/232 → 204
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200
+GET /api/v1/admin/products/12 → 200
+GET /api/v1/admin/products/12/variants?page=1&per_page=12 → 200

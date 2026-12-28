@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
-import { AlertTriangle, CheckCircle2, Copy, Info, XCircle } from 'lucide-react'
+import { Crumb } from '../../components/UI'
+import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, XCircle } from 'lucide-react'
 import { ApiError, type Payment } from './types.ts'
 import { errorHint } from './errors.ts'
-import { formatMoney, formatTime, paymentStatusLabel, refundStatusLabel, shortId, type Tone } from './status.ts'
+import { formatMoney, formatTime, paymentStatusLabel, refundStatusLabel, shortId, type CustomerState, type Tone } from './status.ts'
 import { paymentMode } from './api.ts'
 import './payment.css'
 
@@ -82,10 +82,12 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
   return (
     <ol className="timeline">
       {payments.map(p => (
-        <li key={p.ma_thanh_toan} className={p.la_giao_dich_chot ? 'is-settled' : undefined}>
+        <li key={p.ma_thanh_toan} className={`tone-${paymentStatusLabel[p.trang_thai_thanh_toan]?.tone ?? 'neutral'}${p.la_giao_dich_chot ? ' is-settled' : ''}`}>
           <div className="row">
             <strong>Lần thử #{p.ma_thanh_toan}</strong>
-            <PaymentBadge status={p.trang_thai_thanh_toan} />
+            <StatusPill tone={paymentStatusLabel[p.trang_thai_thanh_toan]?.tone}>
+              {paymentStatusLabel[p.trang_thai_thanh_toan]?.label ?? p.trang_thai_thanh_toan}
+            </StatusPill>
           </div>
           <dl className="facts">
             <div><dt>Số tiền</dt><dd>{formatMoney(p.so_tien, p.don_vi_tien_te)}</dd></div>
@@ -99,7 +101,7 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
             <ul className="refund-list">
               {p.hoan_tien!.map(r => (
                 <li key={r.ma_yeu_cau_hoan}>
-                  <Badge tone={refundStatusLabel[r.trang_thai_hoan].tone}>{refundStatusLabel[r.trang_thai_hoan].label}</Badge>
+                  <StatusPill tone={refundStatusLabel[r.trang_thai_hoan].tone}>{refundStatusLabel[r.trang_thai_hoan].label}</StatusPill>
                   <span>Hoàn {formatMoney(r.so_tien, r.don_vi_tien_te)} · yêu cầu {formatTime(r.ngay_tao)}
                     {r.ngay_hoan_tat && ` · kết thúc ${formatTime(r.ngay_hoan_tat)}`}</span>
                 </li>
@@ -112,35 +114,105 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
   )
 }
 
-export function PaymentLayout({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
+/** Giờ và ngày trên hai dòng để bảng quản trị không tràn ngang. */
+export function TimeCell({ iso }: { iso: string | null | undefined }) {
+  if (!iso) return <span className="muted">—</span>
+  const [time, ...date] = formatTime(iso).split(/,?\s+/)
+  return <span className="cell-time">{time}<small>{date.join(' ')}</small></span>
+}
+
+/** Nhãn trạng thái dùng kiểu `.status` của khung quản trị. */
+const statusTone: Record<Tone, string> = { neutral: 'muted-tone', info: 'info', success: 'good', warning: 'warn', danger: 'danger' }
+export function StatusPill({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={`status ${statusTone[tone]}`}>{children}</span>
+}
+
+export function ModeBadge() {
+  return paymentMode === 'mock'
+    ? <Badge tone="warning">Mô phỏng · dữ liệu trong trình duyệt</Badge>
+    : <Badge tone="success">API Laravel</Badge>
+}
+
+/**
+ * Khung cho A11 khi nằm trong AdminLayout (FE-DQ-4, FE-DQ-5): một lối vào duy nhất `/admin/payments`
+ * và `/admin/webhooks`, luôn hiện nguồn dữ liệu để người thử không nhầm mô phỏng với Laravel.
+ */
+export function AdminPaymentShell({ children }: { children: ReactNode }) {
   return (
-    <div className="pay-shell">
-      <header className="pay-header">
-        <div className="pay-container row">
-          <Link className="wordmark small" to="/" aria-label="VELO7 trang chủ">VELO<span>7</span></Link>
-          <nav aria-label="Thanh toán">
-            <NavLink to="/thanh-toan/stripe" end>Thanh toán đơn</NavLink>
-            <NavLink to="/admin/payments">Giao dịch</NavLink>
-            <NavLink to="/admin/webhooks">Webhook</NavLink>
-          </nav>
-          {paymentMode === 'mock'
-            ? <Badge tone="warning">Mô phỏng</Badge>
-            : <Badge tone="success">API Laravel</Badge>}
-        </div>
-      </header>
-      <main className={`pay-container pay-main${admin ? ' is-admin' : ''}`}>{children}</main>
+    <div className="pay-shell in-admin">
+      <div className="pay-main">
+        {paymentMode === 'mock' && (
+          <Notice tone="warning">
+            Đang xem dữ liệu mô phỏng, không phải giao dịch Stripe thật. Đặt <code>VITE_PAYMENT_MODE=api</code> (mặc định) để đọc Laravel.
+          </Notice>
+        )}
+        {children}
+      </div>
     </div>
   )
 }
 
-export function Pagination({ page, lastPage, total, onPage }: { page: number; lastPage: number; total: number; onPage: (p: number) => void }) {
+/**
+ * Khung trang thanh toán của khách. Nằm trong ShopLayout nên dùng chung đầu trang, đường dẫn
+ * và kiểu panel với Giỏ hàng, Đơn hàng. Chỉ hiện nhãn nguồn dữ liệu khi chạy mô phỏng.
+ */
+export function PaymentLayout({ crumbs, children }: { crumbs: ReactNode; children: ReactNode }) {
   return (
-    <div className="pagination row">
-      <span className="muted">{total} kết quả · trang {page}/{lastPage}</span>
-      <div className="row">
-        <button className="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Trước</button>
-        <button className="secondary" disabled={page >= lastPage} onClick={() => onPage(page + 1)}>Sau</button>
+    <main className="container page pay-page">
+      <div className="pay-crumb-row">
+        <Crumb>{crumbs}</Crumb>
+        {paymentMode === 'mock' && <ModeBadge />}
       </div>
+      {children}
+    </main>
+  )
+}
+
+/** Ba bước của một lần thanh toán, đọc từ trạng thái BE (không từ URL quay về). */
+export function PaymentSteps({ state }: { state: CustomerState }) {
+  const paid = ['paid', 'refunding', 'refunded'].includes(state)
+  const paying = ['open', 'creating', 'processing'].includes(state)
+  const stopped = ['failed', 'expired', 'order_expired', 'cancelled'].includes(state)
+  const steps = [
+    { label: 'Đặt hàng', done: true },
+    { label: 'Thanh toán qua Stripe', done: paid, current: !paid },
+    { label: 'Cửa hàng ghi nhận', done: paid },
+  ]
+  return (
+    <ol className={'pay-steps' + (stopped ? ' is-stopped' : paying ? ' is-paying' : '')} aria-label="Tiến trình thanh toán">
+      {steps.map((s, i) => (
+        <li key={s.label} className={s.done ? 'done' : s.current ? 'current' : undefined} aria-current={s.current ? 'step' : undefined}>
+          <b>{s.done ? <Check size={15} /> : i + 1}</b>
+          <span>{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Phân trang giống trang Sản phẩm: tổng số dòng, nút trước/sau và số trang dạng chip. */
+export function AdminPager({ meta, unit, onPage }: {
+  meta: { page: number; last_page: number; total: number }
+  unit: string
+  onPage: (page: number) => void
+}) {
+  const { page, last_page: last, total } = meta
+  const pages = [...new Set([1, page - 1, page, page + 1, last])].filter(n => n >= 1 && n <= last)
+  return (
+    <div className="row pagination">
+      <small>{total.toLocaleString('vi-VN')} {unit}</small>
+      {last > 1 && (
+        <div className="actions">
+          <button className="chip" aria-label="Trang trước" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft size={16} /></button>
+          {pages.map((n, i) => (
+            <span key={n}>
+              {n - pages[i - 1] > 1 && '… '}
+              <button className="chip" aria-pressed={n === page} aria-label={'Trang ' + n} onClick={() => onPage(n)}>{n}</button>
+            </span>
+          ))}
+          <button className="chip" aria-label="Trang sau" disabled={page >= last} onClick={() => onPage(page + 1)}><ChevronRight size={16} /></button>
+        </div>
+      )}
     </div>
   )
 }

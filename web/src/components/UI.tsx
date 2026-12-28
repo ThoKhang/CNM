@@ -6,10 +6,15 @@ export function Logo() {
   return (
     <Link to="/" className="logo" aria-label="VELO7 - Trang chủ">
       <img src="/favicon.svg" alt="" />
-      VELO7
+      <span>VELO7</span>
     </Link>
   )
 }
+export function Initials({ name }: { name: string }) {
+  const initials = name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase()
+  return <div className="avatar" aria-hidden="true">{initials}</div>
+}
+
 export function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
     <label className="field">

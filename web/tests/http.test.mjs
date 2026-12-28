@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { AxiosError, isAxiosError, isCancel } from 'axios'
+import { runnerImport } from 'vite'
+
+const { module: { http, ApiError, setUnauthorizedHandler } } =
+  await runnerImport('./src/lib/http.ts', { configFile: false })
+
+const cookie = '/sanctum/csrf-cookie'
+function simulate(t, respond) {
+  const previous = http.defaults.adapter
+  const calls = []
+  http.defaults.adapter = async config => {
+    calls.push(config.url)
+    const { status, data = {}, headers = {} } = respond(config)
+    const response = { config, status, data, headers }
+    if (status >= 400) throw new AxiosError('HTTP error', undefined, config, null, response)
+    return response
+  }
+  t.after(() => { http.defaults.adapter = previous })
+  return calls
+}
+
+test('419 chỉ thử lại một lần khi bật cờ, mỗi lượt lấy cookie mới', async t => {
+  const calls = simulate(t, ({ url }) => ({ status: url === cookie ? 204 : 419 }))
+  const path = '/api/v1/me/password'
+  await assert.rejects(http.patch(path, {}, { retryOnCsrfMismatch: true }), { status: 419 })
+  assert.deepEqual(calls, [cookie, path, cookie, path])
+  calls.length = 0
+  await assert.rejects(http.post('/api/v1/orders'), { status: 419 })
+  await assert.rejects(http.delete(path), { status: 419 })
+  await assert.rejects(http.get(path, { retryOnCsrfMismatch: true }), { status: 419 })
+  assert.deepEqual(calls, [cookie, '/api/v1/orders', cookie, path, path])
+})
+
+test('Hủy lúc lấy cookie ngăn POST và giữ dấu hiệu hủy của Axios', async t => {
+  const controller = new AbortController()
+  const calls = simulate(t, () => {
+    controller.abort()
+    return { status: 204 }
+  })
+  await assert.rejects(http.post('/orders', {}, { signal: controller.signal }), error =>
+    error instanceof ApiError && isCancel(error) && error.isCanceled && error.status === 0)
+  assert.deepEqual(calls, [cookie])
+})
+
+test('Callback chỉ nhận lỗi phiên, không báo hai lần khi GET cookie lỗi', async t => {
+  const events = []
+  const clear = setUnauthorizedHandler(error => events.push(error.status))
+  t.after(clear)
+  simulate(t, ({ url }) => ({
+    status: url === cookie ? 401 : 403,
+    data: { code: url === '/locked' ? 'TAI_KHOAN_BI_KHOA' : 'KHONG_CO_QUYEN' },
+  }))
+  await assert.rejects(http.post('/orders'), { status: 401 })
+  await assert.rejects(http.get('/api/v1/admin/payments'), { status: 403 })
+  await assert.rejects(http.get('/locked'), { status: 403 })
+  await assert.rejects(http.get('/api/v1/me'), { status: 403 })
+  clear()
+  await assert.rejects(http.get('/locked'), { status: 403 })
+  assert.deepEqual(events, [401, 403, 403])
+})
+
+test('Lỗi HTTP giữ thông tin hỗ trợ và tương thích với isAxiosError', async t => {
+  const data = { code: 'VALIDATION', message: 'Email sai.', errors: { email: ['Sai định dạng'] }, request_id: 'body' }
+  simulate(t, ({ url }) => ({
+    status: Number(url), data: url === '422' ? data : {},
+    headers: { 'X-Request-Id': 'header', 'Retry-After': '45' },
+  }))
+  await assert.rejects(http.get('422'), error => {
+    assert.ok(error instanceof ApiError && isAxiosError(error))
+    assert.equal(error.response.status, 422)
+    assert.equal(error.message, data.message)
+    assert.equal(error.code, data.code)
+    assert.deepEqual(error.errors, data.errors)
+    assert.equal(error.requestId, 'body')
+    assert.equal(error.retryAfterSeconds, null)
+    return true
+  })
+  await assert.rejects(http.get('429'), { status: 429, requestId: 'header', retryAfterSeconds: 45, code: null })
+  const offline = new ApiError(new AxiosError('Network Error', 'ERR_NETWORK'))
+  assert.equal(offline.status, 0)
+  assert.equal(offline.isCanceled, false)
+  assert.equal(offline.requestId, null)
+})

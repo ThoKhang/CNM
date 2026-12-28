@@ -56,6 +56,15 @@ export type OrderSummary = {
 
 export type OrderPayments = { data: Payment[]; don_hang: OrderSummary }
 
+/** Đơn của chính tài khoản, rút gọn từ `GET /orders` (OrderQueries::summary) để mở lại trang trả tiền. */
+export type OrderLink = {
+  code: string
+  status: OrderStatus
+  total: number
+  due: string | null
+  paymentStatus: PaymentStatus | null
+}
+
 export type CheckoutResult = {
   http: 200 | 201 | 202
   data: Payment & { trang_thai_phien?: 'dang_tao' | 'dang_xu_ly' }
@@ -169,6 +178,8 @@ export interface PaymentApi {
   readonly mode: 'api' | 'mock'
   createCheckoutSession(orderCode: string, requestKey: string): Promise<CheckoutResult>
   listOrderPayments(orderCode: string): Promise<OrderPayments>
+  /** Đơn đang chờ thanh toán của tài khoản hiện tại. */
+  listMyOrders(): Promise<OrderLink[]>
   listPayments(filters: PaymentFilters): Promise<Page<AdminPayment>>
   getPayment(id: string): Promise<AdminPaymentDetail>
   reconcile(id: string): Promise<ReconcileResult>

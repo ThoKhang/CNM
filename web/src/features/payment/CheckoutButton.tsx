@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { CreditCard, Loader2, RotateCcw } from 'lucide-react'
+import { CreditCard, Loader2, RotateCcw, ShieldCheck } from 'lucide-react'
 import { paymentApi } from './api.ts'
 import { deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, payButtonLabel, type CustomerView } from './status.ts'
 import { ApiError, type OrderPayments } from './types.ts'
@@ -117,8 +117,9 @@ export function CheckoutButton({ orderCode, view, refresh, onPending }: Props) {
           : mutation.isPending ? 'Đang tạo phiên…'
             : retrying ? 'Gửi lại yêu cầu thanh toán' : payButtonLabel(view.state)}
       </button>
-      <p className="muted small">
-        Bạn nhập thông tin thẻ trên trang bảo mật của Stripe. VELO7 không nhận hay lưu dữ liệu thẻ.
+      <p className="pay-secure">
+        <ShieldCheck size={18} />
+        <span>Bạn nhập thông tin thẻ trên trang bảo mật của Stripe. VELO7 không nhận hay lưu dữ liệu thẻ.</span>
       </p>
       {retrying && (
         <p className="muted small">Lần trước chưa nhận được phản hồi. Bấm lại sẽ gửi đúng yêu cầu cũ, không tạo phiên thứ hai.</p>

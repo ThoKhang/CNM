@@ -1,8 +1,10 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
 import { MockPaymentServer } from './mockServer.ts'
+import { bikes, previewBike } from '../catalog/sample.ts'
+import { pickLinePhoto, productSlug, type OrderDetail, type ProductForPhoto } from './orderItems.ts'
 import {
-  ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderPayments, type Page,
+  ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
   type PaymentApi, type PaymentFilters, type ReconcileResult, type RefundResult, type WebhookEvent, type WebhookFilters,
 } from './types.ts'
 
@@ -35,13 +37,6 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError(0, 'KHONG_XAC_DINH', 'Đã xảy ra lỗi không xác định.')
 }
 
-let csrfReady: Promise<unknown> | null = null
-/** Sanctum SPA: lấy cookie XSRF-TOKEN một lần trước thao tác ghi. Axios tự gửi lại header X-XSRF-TOKEN. */
-function ensureCsrf() {
-  csrfReady ??= http.get('/sanctum/csrf-cookie').catch(error => { csrfReady = null; throw error })
-  return csrfReady
-}
-
 async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosResponse<T>> {
   try {
     return await request()
@@ -51,21 +46,7 @@ async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosR
 }
 
 async function write<T>(request: () => Promise<AxiosResponse<T>>): Promise<AxiosResponse<T>> {
-  try {
-    await ensureCsrf()
-  } catch (error) {
-    throw toApiError(error)
-  }
-  try {
-    return await request()
-  } catch (error) {
-    const apiError = toApiError(error)
-    if (apiError.status !== 419) throw apiError
-    // Token CSRF hết hạn: làm mới rồi gửi lại đúng yêu cầu (cùng khóa chống lặp nên an toàn).
-    csrfReady = null
-    await ensureCsrf()
-    return call(request)
-  }
+  return call(request)
 }
 
 const clean = (params: object) =>
@@ -86,6 +67,27 @@ export class LaravelPaymentApi implements PaymentApi {
 
   async listOrderPayments(orderCode: string): Promise<OrderPayments> {
     return (await call(() => http.get<OrderPayments>(`${base}/orders/${encodeURIComponent(orderCode)}/payments`))).data
+  }
+
+  async listMyOrders(): Promise<OrderLink[]> {
+    type Row = {
+      ma_hien_thi_don_hang: string
+      trang_thai_don_hang: OrderLink['status']
+      trang_thai_thanh_toan?: OrderLink['paymentStatus']
+      tong_tien: number | string
+      han_thanh_toan: string | null
+    }
+    // Phân trang kiểu Laravel ({ data, current_page, ... }). Chỉ lấy đơn còn chờ trả, BE tự lọc theo chủ.
+    const res = await call(() => http.get<{ data: Row[] }>(`${base}/orders`, {
+      params: { trang_thai_don_hang: 'cho_thanh_toan', per_page: 20 },
+    }))
+    return res.data.data.map(o => ({
+      code: o.ma_hien_thi_don_hang,
+      status: o.trang_thai_don_hang,
+      total: Number(o.tong_tien),
+      due: o.han_thanh_toan,
+      paymentStatus: o.trang_thai_thanh_toan ?? null,
+    }))
   }
 
   async listPayments(filters: PaymentFilters): Promise<Page<AdminPayment>> {
@@ -120,7 +122,6 @@ export class LaravelPaymentApi implements PaymentApi {
   async retryWebhook(id: string): Promise<{ http: number; data: WebhookEvent }> {
     // BE trả 422 kèm dữ liệu sự kiện khi lần xử lý lại vẫn lỗi: hiển thị kết quả đó thay vì lỗi chung.
     try {
-      await ensureCsrf()
       const res = await http.post<{ data: WebhookEvent }>(`${base}/admin/webhooks/${encodeURIComponent(id)}/retry`)
       return { http: res.status, data: res.data.data }
     } catch (error) {
@@ -132,11 +133,41 @@ export class LaravelPaymentApi implements PaymentApi {
   }
 }
 
-/** VITE_PAYMENT_MODE=api dùng Laravel thật. Mặc định mock cho tới khi có đăng nhập (MH) và đơn thật (CH). */
-export const paymentMode: 'api' | 'mock' = import.meta.env.VITE_PAYMENT_MODE === 'api' ? 'api' : 'mock'
+/**
+ * Mặc định gọi Laravel thật (Sanctum, Stripe Sandbox ở BE). Chỉ dùng mô phỏng khi đặt rõ
+ * VITE_PAYMENT_MODE=mock, giống quy ước VITE_CART_MODE, để người thử không vô tình xem dữ liệu mẫu.
+ */
+export const paymentMode: 'api' | 'mock' = import.meta.env.VITE_PAYMENT_MODE === 'mock' ? 'mock' : 'api'
 
 export const mockServer = paymentMode === 'mock'
   ? new MockPaymentServer({ storage: window.localStorage, origin: window.location.origin })
   : null
 
 export const paymentApi: PaymentApi = mockServer ?? new LaravelPaymentApi()
+
+/**
+ * Chi tiết đơn (dòng sản phẩm, người nhận) cho trang thanh toán khách. Mô phỏng đọc dòng sản phẩm
+ * của đơn mẫu, cùng dạng với Laravel.
+ */
+export async function fetchOrderDetail(code: string): Promise<OrderDetail | null> {
+  if (mockServer) return mockServer.getOrderDetail(code)
+  return (await call(() => http.get<{ data: OrderDetail }>(`${base}/orders/${encodeURIComponent(code)}`))).data.data
+}
+
+/**
+ * Ảnh của một dòng đơn. Đơn chỉ lưu tên và mã biến thể lúc mua, nên tìm sản phẩm theo đường dẫn
+ * tĩnh suy từ tên rồi xác nhận biến thể khớp. Không có ảnh trong DB thì dùng ảnh mẫu của xe mẫu (nếu có).
+ */
+export async function fetchLinePhoto(name: string, variantId: string): Promise<string | null> {
+  const slug = productSlug(name)
+  if (!slug) return null
+  const sample = previewBike(slug) ?? bikes.find(b => productSlug(b.name) === slug)
+  const fallback = sample ? `/images/${sample.image}.jpg` : null
+  if (mockServer) return fallback
+  try {
+    const res = await http.get<{ data: ProductForPhoto }>(`${base}/products/${slug}`)
+    return pickLinePhoto(res.data.data, variantId) ?? fallback
+  } catch {
+    return fallback
+  }
+}

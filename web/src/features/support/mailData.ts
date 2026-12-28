@@ -5,7 +5,7 @@ export const emails = [
     title: 'Xác thực tài khoản',
     body: 'Xác nhận địa chỉ email để hoàn tất đăng ký và bắt đầu sử dụng tài khoản VELO7.',
     cta: 'Xác thực email',
-    to: '/dang-nhap',
+    to: '/xac-minh-email',
     status: 'Nếu bạn không tạo tài khoản, hãy bỏ qua email này.',
   },
   {

@@ -84,7 +84,7 @@ function cartError(error: unknown): CartApiError {
 const base = '/api/v1/cart'
 const itemUrl = (id: string) => `${base}/items/${encodeURIComponent(id)}`
 
-async function read<T>(request: Promise<AxiosResponse<T>>): Promise<T> {
+async function unwrap<T>(request: Promise<AxiosResponse<T>>): Promise<T> {
   try {
     return (await request).data
   } catch (error) {
@@ -92,22 +92,22 @@ async function read<T>(request: Promise<AxiosResponse<T>>): Promise<T> {
   }
 }
 
-async function write(request: () => Promise<AxiosResponse<CartResponse>>) {
-  return read(withCsrf(request))
+function write(method: 'post' | 'patch' | 'delete', url: string, data?: object) {
+  return unwrap(http.request<CartResponse>({ method, url, data, retryOnCsrfMismatch: true }))
 }
 
 export const cartApi = {
-  get: (signal?: AbortSignal) => read(http.get<CartResponse>(base, { signal })),
-  summary: (signal?: AbortSignal) => read(http.get<{ data: CartSummary }>(`${base}/summary`, { signal })),
+  get: (signal?: AbortSignal) => unwrap(http.get<CartResponse>(base, { signal })),
+  summary: (signal?: AbortSignal) => unwrap(http.get<{ data: CartSummary }>(`${base}/summary`, { signal })),
   add: (line: { ma_bien_the: string; so_luong: number }) =>
-    write(() => http.post<CartResponse>(`${base}/items`, line)),
+    write('post', `${base}/items`, line),
   quantity: (id: string, quantity: number) =>
-    write(() => http.patch<CartResponse>(itemUrl(id), { so_luong: quantity })),
+    write('patch', itemUrl(id), { so_luong: quantity }),
   select: (id: string, selected: boolean, price?: number) =>
-    write(() => http.patch<CartResponse>(`${itemUrl(id)}/selection`, { da_chon: selected, gia_da_xem: price })),
+    write('patch', `${itemUrl(id)}/selection`, { da_chon: selected, gia_da_xem: price }),
   selectAll: (selected: boolean) =>
-    write(() => http.patch<CartResponse>(`${base}/selection`, { da_chon: selected })),
-  remove: (id: string) => write(() => http.delete<CartResponse>(itemUrl(id))),
-  clear: () => write(() => http.delete<CartResponse>(`${base}/items`)),
-  validate: () => write(() => http.post<CartResponse>(`${base}/validate`)),
+    write('patch', `${base}/selection`, { da_chon: selected }),
+  remove: (id: string) => write('delete', itemUrl(id)),
+  clear: () => write('delete', `${base}/items`),
+  validate: () => write('post', `${base}/validate`),
 }

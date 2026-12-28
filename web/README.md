@@ -21,10 +21,12 @@ Mở [http://localhost:5173](http://localhost:5173/). Lưu tệp trong `src` đ�
 
 ### Xem giao diện VELO7
 
-Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 21 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Trang chi tiết và sản phẩm liên quan đọc dữ liệu từ Laravel. Xem mục 2 để nạp xe mẫu.
+Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên hoặc mã trên Figma. Thư viện có 23 màn hình khách hàng, 22 màn hình quản trị, 8 mẫu email và 31 trạng thái bổ sung. Trang chi tiết và sản phẩm liên quan đọc dữ liệu từ Laravel. Xem mục 2 để nạp xe mẫu.
 
 | Muốn thử | Bắt đầu tại |
 | --- | --- |
+| Chuyển mẫu, xoay xe và thu phóng | [Trải nghiệm 3D](http://localhost:5173/xe-3d) |
+| Tìm hiểu VELO7 và các cách chọn xe | [Về VELO7](http://localhost:5173/gioi-thieu) |
 | Chọn xe, tìm kiếm, lọc và lưu yêu thích | [Trang chủ](http://localhost:5173/) hoặc [Danh sách xe](http://localhost:5173/xe-dap) |
 | Đổi giữa khung M còn hàng và khung L hết hàng | [Đi Học 01](http://localhost:5173/san-pham/di-hoc-01) |
 | Sửa giỏ, chọn sản phẩm và kiểm tra giá, tồn kho | [Giỏ hàng](http://localhost:5173/gio-hang) |
@@ -40,9 +42,19 @@ Trang đăng nhập mẫu hiện chưa tạo phiên. Để thử API bằng toke
 
 Tin nhắn dùng dữ liệu mẫu trong bộ nhớ React. Sổ địa chỉ gọi `/api/v1/me/addresses` và cho xem trước khi thiếu phiên hoặc mất kết nối. Địa chỉ thêm trong chế độ xem trước chỉ tồn tại trong tab cho đến khi tải lại trang. Mô-đun Stripe có [chế độ thử riêng](http://localhost:5173/thanh-toan/stripe).
 
+### Xem xe 3D
+
+Có thể mở trực tiếp [Aero R1 Carbon](http://localhost:5173/xe-3d/aero-r1), chọn mẫu khác ở dải ảnh dưới khung xe hoặc bấm **3D** trên thẻ xe. Trên trang chi tiết, dùng **Xem 3D** để đổi giữa ảnh và mô hình.
+
+- Kéo để xoay ngang hoặc dọc. Bấm vào khung xe rồi lăn chuột để thu phóng, kéo chuột phải để dịch chuyển. Trên điện thoại, dùng hai ngón tay để thu phóng.
+- Dùng các nút **−**, **+**, **Tự xoay** và **Góc nhìn ban đầu**. Nút toàn màn hình xuất hiện khi trình duyệt hỗ trợ. Khi khung xe có tiêu điểm, có thể dùng các phím mũi tên, `+`, `-` và `Home`.
+- Năm mô hình minh họa được dựng từ ảnh tham khảo. Luôn xem thông số sản phẩm để chọn kích cỡ. Trình duyệt cần WebGL 2 để xoay xe. Nếu không khởi tạo được 3D, trang hiển thị ảnh và nút **Thử lại**.
+
+Banner, danh mục, thương hiệu và các nhóm sản phẩm trang chủ dùng API Laravel, tương tự danh sách xe và trang chi tiết. Khu xem 3D dùng bộ mẫu tại frontend. Trang chi tiết có bản xem trước khi mất kết nối hoặc chưa nạp sản phẩm mẫu.
+
 ## 2. Thử kết nối backend
 
-Trang chủ hoạt động độc lập. Khi cần thử API, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`.
+Để hiển thị dữ liệu trang chủ, bộ lọc và màn quản trị danh mục/hãng, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`. Màn quản trị yêu cầu phiên Laravel của tài khoản admin đang hoạt động.
 
 - Nếu chưa cài backend, làm theo mục 1 và 2 của `CNM-be/README.md` để tạo `.env` riêng và dựng container development.
 - Nếu đã chạy thành công và vừa dừng bằng `docker compose stop`, dùng `docker compose start`. Nếu đã gỡ container bằng `docker compose down`, dùng `docker compose up -d`.
@@ -69,7 +81,9 @@ Chỉ nạp trên DB phát triển dành cho dữ liệu mẫu. Nếu seeder bá
 | --- | --- |
 | Khởi tạo React, Router, TanStack Query | [src/main.tsx](src/main.tsx) |
 | Thêm đường dẫn trang | [src/App.tsx](src/App.tsx) |
-| Sửa trang chủ và bộ lọc | [Storefront.tsx](src/features/catalog/Storefront.tsx) và [catalog.css](src/features/catalog/catalog.css) |
+| Sửa trang chủ và trang giới thiệu | [Home.tsx](src/features/catalog/Home.tsx), [About.tsx](src/features/catalog/About.tsx) và [home.css](src/features/catalog/home.css) |
+| Sửa mô hình, camera và điều khiển | [bicycle.ts](src/features/studio/bicycle.ts), [scene.ts](src/features/studio/scene.ts) và [Viewer.tsx](src/features/studio/Viewer.tsx) |
+| Sửa danh sách sản phẩm và bộ lọc | [Storefront.tsx](src/features/catalog/Storefront.tsx) và [catalog.css](src/features/catalog/catalog.css) |
 | Sửa trang chi tiết xe và cách chọn SKU | [Product.tsx](src/features/catalog/Product.tsx) và [productSelection.ts](src/features/catalog/productSelection.ts) |
 | Sửa đầu trang, tìm kiếm, thẻ sản phẩm và chân trang | [ShopPanels.tsx](src/features/catalog/ShopPanels.tsx) |
 | Đối chiếu mã Figma với đường dẫn | [ScreenIndex.tsx](src/ScreenIndex.tsx) |
@@ -91,13 +105,15 @@ Mã nằm trong [src/features/payment](src/features/payment). Mở [http://local
 
 | Đường dẫn | Màn hình |
 | --- | --- |
-| `/thanh-toan/stripe` | Nhập mã đơn. Khi chạy mô phỏng có danh sách đơn mẫu và nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
+| `/thanh-toan/stripe` | Nhập mã đơn hoặc chọn đơn đang chờ thanh toán của tài khoản (`GET /orders`). Khi chạy mô phỏng có thêm nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
 | `/orders/:ma/payment` | Trạng thái đơn, hạn giữ hàng, nút mở Stripe Checkout, lịch sử từng lần trả và hoàn |
 | `/orders/:ma/payment-result` | `success_url` và `cancel_url` của Stripe. Chỉ đọc trạng thái từ BE, polling có giới hạn |
-| `/admin/payments`, `/admin/payments/:id` | Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
-| `/admin/webhooks` | Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
+| `/admin/payments`, `/admin/payments/:id` | Nằm trong khung quản trị, mục **Thanh toán**. Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |
+| `/admin/webhooks` | Mục **Webhook Stripe**. Bảng sự kiện, chi tiết đã lọc trường nhạy cảm, xử lý lại sự kiện chưa xong |
 
-`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `mock` (mặc định) mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. `api` gọi Laravel thật, cần đăng nhập bằng cookie Sanctum (phần của MH) và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
+Đường dẫn cũ `/admin/thanh-toan` chuyển sang `/admin/payments`, `/admin/thanh-toan/:ma` mở bảng giao dịch lọc theo mã, `/admin/thanh-toan/webhook` chuyển sang `/admin/webhooks`. Sau khi tạo đơn, chuyển người dùng tới `orderPaymentPath(ma)` trong [status.ts](src/features/payment/status.ts).
+
+`VITE_PAYMENT_MODE` trong `.env.local` chọn nguồn dữ liệu. `api` (mặc định) gọi Laravel thật, cần đăng nhập bằng cookie Sanctum, khóa Stripe Sandbox trong `.env` của BE và `FRONTEND_URL` của BE trỏ về `http://localhost:5173`. `mock` mô phỏng Laravel và Stripe trong trình duyệt theo đúng luật của `CNM-be`, lưu ở `localStorage` nên dùng chung giữa các tab. Trang Stripe mô phỏng không có ô nhập thẻ. Mọi trang thanh toán đều có nhãn **API Laravel** hoặc **Mô phỏng** để biết đang xem nguồn nào. Khởi động lại Vite sau khi đổi biến. Các test trong `tests/payment.test.mjs` chạy kịch bản FE-DQ-T1 đến T4 trên bản mô phỏng.
 
 ## 4. Kiểm tra trước khi gửi mã
 
