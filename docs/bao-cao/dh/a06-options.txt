@@ -1,0 +1,7 @@
+GET /api/v1/admin/products?page=1&per_page=50&sort=moi_nhat → 200
+Direct ma_danh_muc: 8 unique IDs for 36 products, before input
+Direct ma_thuong_hieu: 7 unique IDs for 36 products, before input
+GET /api/v1/admin/products?page=1&per_page=12&sort=moi_nhat → 200
+GET /api/v1/admin/products?page=1&per_page=50&sort=moi_nhat → 200
+From list ma_danh_muc: 8 unique IDs for 36 products, before input
+From list ma_thuong_hieu: 7 unique IDs for 36 products, before input

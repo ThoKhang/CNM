@@ -7,14 +7,36 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Giỏ hàng đã nối 9 API. Màn kiểm tra đơn chưa tạo đơn, danh sách và quản trị đơn còn dùng mẫu. Cần nối 10 API đặt và quản lý đơn. |
+| Trạng thái | Giỏ hàng hoạt động. Khách đang dừng ở bước kiểm tra giỏ, chưa đặt được đơn từ giao diện. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
 | Commit và tiêu đề PR mẫu | `featurefe/conghuy-dathang: Khôi phục đơn khi mất kết nối` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 47–61 giờ |
-| Phối hợp trong buổi tới | Nhận địa chỉ từ Châu và SKU từ Đức Huy. Giao mã đơn từ Laravel cho Quốc. Cùng Minh Huy kiểm tra hai tab khi hết phiên. |
+| Phối hợp trong buổi tới | Nhận ID địa chỉ từ Châu, SKU từ Đức Huy. Giao mã đơn thật cho Quốc ngay khi tạo hoặc khôi phục được đơn. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="hien-tai"></a>
+
+## Cập nhật ngày 28/12/2026
+
+[Việc được giao](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Báo cáo và kiểm thử](#bao-cao)
+
+**Đã kiểm chứng.** [Giỏ hàng](../../web/src/features/cart/Cart.tsx) có đủ 9 thao tác API. Thêm Giant Contend 3 qua API trả 201. Trên Chrome, chọn dòng và kiểm tra giỏ đều trả 200. Bộ xử lý đơn bên BE đã tạo, tra và hủy được đơn thử.
+
+**Chặn mua hàng.** Chọn một dòng còn hàng rồi bấm **Tiếp tục thanh toán**. Tại `/thanh-toan`, [CartCheckout](../../web/src/features/cart/Cart.tsx#L235) chỉ cho quay về giỏ. [Đơn khách](../../web/src/features/orders/Orders.tsx) và [đơn quản trị](../../web/src/features/admin/Operations.tsx) vẫn đọc `useDemo`. Cùng tài khoản, trang Stripe thấy một đơn 15.020.000 đ nhưng trang đơn khách hiện ba đơn Đi Học 01 mẫu.
+
+### Thứ tự xử lý đề xuất
+
+1. **28–29/12 · FE-CH-1, 2.** Từ [địa chỉ](../../web/src/features/account/addressApi.ts), lấy `ma_dia_chi` mặc định hoặc vừa lưu. Gửi `POST /api/v1/checkout/quote` với `nguon=gio_hang` và `dong` gồm đúng `ma_chi_tiet_gio_hang`, `so_luong` đã chọn. Hiện tiền hàng, phí, tổng, hạn và cho sửa ghi chú. Đổi địa chỉ hay số lượng thì xin báo giá mới.
+2. **29/12 · FE-CH-6.** Thêm `ma_bao_gia` khi gọi `POST /api/v1/orders`. Tạo một `Idempotency-Key` cho một lần xác nhận, lưu theo tài khoản, khóa nút khi gửi. Mất phản hồi thì gọi `POST /api/v1/orders/lookup` với `khoa_yeu_cau_dat_hang`. Chỉ bỏ khóa khi đã rõ kết quả hoặc khách chủ động đổi ý định. Chuyển đến `/orders/{ma_hien_thi_don_hang}/payment`.
+3. **29–30/12 · FE-CH-3.** Cùng Đức Huy ghép mua ngay ở [Product](../../web/src/features/catalog/Product.tsx), dùng `nguon=mua_ngay` và `ma_bien_the`. Giữ nguyên giỏ. Đổi giá, hết hạn hoặc thiếu tồn thì dừng, hiện giá mới và xin xác nhận lại.
+4. **30/12 · FE-CH-4, 5.** Nối danh sách, chi tiết, hủy có lý do, mua lại và chuyển bước quản trị. Khi đổi tab hoặc gặp xung đột, lấy lại đơn từ API. T1–T4 cần cho thấy chọn 1/2 dòng, gửi lặp chỉ tạo 1 đơn, giữ dòng kia, không hủy đơn đã giao và khôi phục đúng mã sau mất mạng.
+
+**Bản làm việc đã kiểm.** FE `cdebafb` với bản sửa cục bộ ở `Manage.tsx` và `Product.tsx`, ghép BE `7fc40ba` có thêm bộ 3D. Trong `CNM/web`, `npm run lint` sạch, `npm test` đạt 127/127 và `npm run build` thành công. Phần cục bộ chưa có trong hai mã commit trên.
+
+<details>
+<summary>Lịch sử kiểm tra ngày 27/12 sau 6 PR · giữ để đối chiếu</summary>
 
 <a id="sau-6-pr"></a>
 
@@ -50,12 +72,14 @@ Bản `develop` ghép FE `c274890` với BE `d6ff801`. Lần kiểm tra chung đ
 
 Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-cao) theo đúng mã việc và ca đã chạy. Đính kèm ảnh giao diện, yêu cầu API và kích thước màn hình. Ghi rõ phần còn chờ và che thông tin riêng.
 
+</details>
+
 <a id="sau-pr-18"></a>
 
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [tiến độ sau 6 PR](#sau-6-pr) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 28/12/2026](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -116,7 +140,7 @@ DH gửi SKU được chọn. NC giao form địa chỉ 23/12. DQ nhận mã đ�
 
 ## Việc phải giao tại FE
 
-Ngày bên cạnh mã việc là mốc kế hoạch gốc. Phần in đậm cập nhật theo [bản ghép ngày 27/12/2026](#sau-6-pr). Giữ dấu tự kiểm của thành viên, chỉ đánh dấu thêm khi đủ minh chứng cho toàn bộ đầu việc.
+Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 28/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
 
 - [ ] **FE-CH-1 · 21–24/12** — **Đã nối giỏ, mua ngay chưa tạo đơn.** Tạo nút thêm và mua ngay dùng chung với DH. Giỏ có chỉnh lượng, xóa một dòng, chọn một số hoặc tất cả, bỏ toàn bộ có xác nhận. Hiển thị tổng phần chọn, giá thay đổi và hết hàng.
 - [ ] **FE-CH-2 · 25–26/12** — **Đọc giỏ thật, chưa gọi báo giá và tạo đơn.** Checkout hiển thị sản phẩm, địa chỉ mặc định, thêm mới tại chỗ, ghi chú, phí và tổng từ quote. Vô hiệu nút đang gửi, giữ khóa khi mất kết nối. Chuyển mã đơn cho DQ.
@@ -156,6 +180,8 @@ Các mã dưới đây là trách nhiệm tổng thể của Trần Công Huy qu
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
+**Đọc báo cáo ngày 28/12.** Đã bổ sung các dòng công việc còn thiếu trong bảng dưới, kèm mã phiên bản có thể đối chiếu. Các kết quả tích hợp do người rà soát tổng hợp. Giữ riêng phần tự kiểm và chữ ký duyệt. Các dòng “Chưa chạy” cũ chỉ phản ánh thời điểm ghi nhận, xem [kết quả mới](#hien-tai) và các dòng có ngày để đối chiếu.
+
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
 Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dòng Word tương ứng. Mỗi lần giao thêm một dòng mới, giữ lại lịch sử cũ. Nếu bị chặn, ghi việc đang chờ, người hỗ trợ và thời điểm kiểm tra lại. Không đưa khóa dịch vụ, dữ liệu riêng hay thông tin thẻ vào minh chứng.
@@ -164,6 +190,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | --- | --- | --- | --- | --- | --- | --- |
 | 25/12/2026 · **Kiểm tra chung** | FE-CH-1, 2, 5 · K07, K08 | Kiểm tra luồng mua mẫu và giới hạn của `Shopping.tsx` | `7954182` | `7dcdc53` | K07 mẫu đạt. Đơn vẫn mang mã XD-DEMO | Nối API giỏ, sau đó báo giá và đặt đơn |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-CH-1 đến FE-CH-6 · K06-14, K06-15, K07, K08, K10, A10 | [Rà giỏ, checkout và hai màn hình đơn hàng](#sau-6-pr) | `c274890` | `d6ff801` | Giỏ có 9 API, checkout mới đọc giỏ. Chưa giao mã đơn cho Quốc. | Ghép 3 API đặt và tra đơn trước, tiếp theo 7 API quản lý đơn. |
+| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#hien-tai) | FE-CH-1 · K06, K07 | Nối thêm xe từ chi tiết, đổi số lượng, chọn, bỏ, xóa, đọc tóm tắt và kiểm giỏ. | [#18](https://github.com/ThoKhang/CNM/pull/18) · `10bb108`, tích hợp `0509d6d` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Bộ gọi giỏ](../../web/src/features/cart/api.ts) và kiểm tra Chrome với tài khoản khách. | 29/12 ghép mua ngay và địa chỉ. |
+| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#hien-tai) | FE-CH-2, 4, 6 · K08, K10, A10 | Đã hiển thị sản phẩm đã chọn và tạm tính ở màn kiểm tra đơn. Đối chiếu lịch sử với trang Stripe. | `cdebafb` | BE `7fc40ba` + dữ liệu 3D cục bộ | Đọc được giỏ. [Bước tạo đơn](#hien-tai) và lịch sử thật chưa hoàn thành. | 29–30/12 bàn giao đơn và ca mất kết nối cho Quốc. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -177,6 +205,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-CH-T4 | — | — | — | Chưa chạy | — |
 | FE-CH-1 · K07 · 25/12/2026 | `node --test tests/shopping.test.mjs` từ `web/` | Không gộp sai SKU hoặc vượt tồn | Bài K07 đạt trên dữ liệu mẫu | Chưa kiểm lưu giỏ thật | [Bài thử K07](../../web/tests/shopping.test.mjs) |
 | FE-CH-2 · sau 6 PR · 27/12/2026 | Đối chiếu CartCheckout và các thao tác sau khi chọn dòng | Có báo giá và xác nhận tạo đơn | Chỉ thấy phần xem lại và thông báo đang hoàn thiện | Chưa tích hợp | [CartCheckout](../../web/src/features/cart/Cart.tsx#L235) |
+| FE-CH-T1 · một phần · 28/12/2026 | Chọn một Giant Contend 3 rồi tiếp tục thanh toán | Xem báo giá, xác nhận, nhận mã đơn | Giỏ báo 14.990.000 đ, kiểm tra 200, chưa gọi báo giá hay tạo đơn | Bị chặn tại FE | [CartCheckout](../../web/src/features/cart/Cart.tsx#L267) |
 
 ### Chốt bàn giao
 

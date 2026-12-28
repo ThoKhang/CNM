@@ -1,11 +1,24 @@
-import { Routes, Route, Navigate } from 'react-router'
+import { Routes, Route, Navigate, useParams } from 'react-router'
 import { AdminLayout, Heading } from './Layout'
-import { Dashboard, AdminProfile } from './Dashboard'
-import { Users, Taxonomy, DemoProductPage, Stock } from './Manage'
+import { Dashboard } from './AdminDashboard'
+import { AdminProfile } from './Dashboard'
+import { Users, DemoProductImages, Stock } from './Manage'
+import { Taxonomy } from './Taxonomy'
 import { ProductEditor } from './products/ProductEditor'
 import { Products } from './products/Products'
-import { Sales, Transactions, Webhooks, Ratings, MailLog } from './Operations'
+import { Variants } from './products/Variants'
+import { Sales, Ratings, MailLog } from './Operations'
 import { Chat } from '../support/Chat'
+import { AdminPaymentsPage } from '../payment/AdminPaymentsPage'
+import { AdminPaymentDetailPage } from '../payment/AdminPaymentDetailPage'
+import { AdminWebhooksPage } from '../payment/AdminWebhooksPage'
+import { legacyAdminPaymentPath } from '../payment/status'
+
+/** Lối vào cũ /admin/thanh-toan/:ma (dữ liệu mẫu) chuyển sang bảng giao dịch thật đã lọc theo mã. */
+function LegacyPayment() {
+  const { id } = useParams()
+  return <Navigate replace to={legacyAdminPaymentPath(id)} />
+}
 
 export default function Admin() {
   return (
@@ -17,18 +30,22 @@ export default function Admin() {
         <Route path="nguoi-dung/them" element={<Users edit />} />
         <Route path="nguoi-dung/:id" element={<Users />} />
         <Route path="nguoi-dung/:id/sua" element={<Users edit />} />
-        <Route path="danh-muc" element={<Taxonomy />} />
-        <Route path="thuong-hieu" element={<Taxonomy brand />} />
+        <Route path="danh-muc" element={<Taxonomy key="categories" />} />
+        <Route path="thuong-hieu" element={<Taxonomy key="brands" brand />} />
         <Route path="san-pham" element={<Products />} />
         <Route path="san-pham/them" element={<ProductEditor />} />
         <Route path="san-pham/:id" element={<ProductEditor />} />
-        <Route path="bien-the" element={<DemoProductPage mode="variants" />} />
-        <Route path="hinh-anh" element={<DemoProductPage mode="images" />} />
+        <Route path="bien-the" element={<Variants />} />
+        <Route path="hinh-anh" element={<DemoProductImages />} />
         <Route path="kho" element={<Stock />} />
         <Route path="kho/lich-su" element={<Stock history />} />
         <Route path="don-hang/:id?" element={<Sales />} />
-        <Route path="thanh-toan/:id?" element={<Transactions />} />
-        <Route path="thanh-toan/webhook" element={<Webhooks />} />
+        {/* DQ · A11: một nguồn dữ liệu duy nhất cho giao dịch và webhook Stripe. */}
+        <Route path="payments" element={<AdminPaymentsPage />} />
+        <Route path="payments/:id" element={<AdminPaymentDetailPage />} />
+        <Route path="webhooks" element={<AdminWebhooksPage />} />
+        <Route path="thanh-toan/webhook" element={<Navigate replace to="/admin/webhooks" />} />
+        <Route path="thanh-toan/:id?" element={<LegacyPayment />} />
         <Route path="danh-gia" element={<Ratings />} />
         <Route
           path="tro-chuyen"

@@ -54,13 +54,6 @@ function Retry({ retry }: { retry: () => void }) {
 
 export function Product() {
   const { slug = '' } = useParams()
-  const [params] = useSearchParams()
-  // Preserve links from the original catalog and chatbot.
-  if (slug === 'di-hoc-01') return <Navigate replace to={'/san-pham/xe-mau-di-hoc-01?' + params} />
-  return <ProductPage slug={slug} />
-}
-
-function ProductPage({ slug }: { slug: string }) {
   const query = useProductApi<ProductData>(slug)
   const [params, setParams] = useSearchParams()
   if (query.isPending)
@@ -76,6 +69,10 @@ function ProductPage({ slug }: { slug: string }) {
     isAxiosError(query.error) &&
     (!query.error.response || query.error.response.status === 404)
   ) {
+    // Chỉ chuyển sang slug của ProductDemoSeeder khi thiếu xe phòng 3D.
+    if (slug === 'di-hoc-01' && query.error.response?.status === 404) {
+      return <Navigate replace to={{ pathname: '/san-pham/xe-mau-di-hoc-01', search: params.toString() }} />
+    }
     // A static model is safe to explore even if price and inventory cannot be confirmed.
     return (
       <main className="container page product-preview">
