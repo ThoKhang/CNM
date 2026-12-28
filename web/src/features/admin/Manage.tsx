@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Plus, Upload, Check, History, ArrowLeft, Trash2 } from 'lucide-react'
+import { Upload, Check, History, ArrowLeft, Trash2 } from 'lucide-react'
 import { Heading, Table } from './Layout'
 import { Field, Status } from '../../components/UI'
 import { useDemo } from '../../demo'
-import { bikes, variants, formatPrice } from '../catalog/sample'
+import { bikes, variants } from '../catalog/sample'
 import { AdminUsersSection } from '../admin-users/AdminUsersSection'
 
-const visibility = ['Hiển thị', 'Đang ẩn']
 function Input({ title, value = '', options }: { title: string; value?: string; options?: string[] }) {
   return (
     <Field title={title}>
