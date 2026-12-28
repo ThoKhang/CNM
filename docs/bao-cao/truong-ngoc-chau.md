@@ -139,7 +139,7 @@ MH cung cấp /me cùng component liên kết, đổi mật khẩu. CH nhúng đ
 Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 28/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
 
 - [ ] **FE-NC-1 · 21–23/12** — **Đã nối 5 thao tác, cần thử mất mạng và chọn địa chỉ khi đặt.** Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
-- [ ] **FE-NC-2 · 24–26/12** — **Hồ sơ và ảnh mới cập nhật cục bộ.** Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
+- [ ] **FE-NC-2 · 24–26/12** — **Đã nối API hồ sơ và ảnh đại diện trên `Account.tsx` (`featurefe/ngocchau-hoso`), chờ ảnh minh chứng và duyệt PR.** Trang hồ sơ khách và admin, đổi ảnh có xem trước và xử lý lỗi. Nhúng liên kết mạng xã hội, đổi mật khẩu của MH. Lưu xong cập nhật avatar trong menu và checkout.
 - [ ] **FE-NC-3 · 27–28/12** — **Cần đánh giá thật và chọn địa chỉ đã lưu khi đặt.** Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
 - [ ] **FE-NC-4 · 29–30/12** — **Màn quản trị vẫn dùng mẫu.** Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
 - [ ] **FE-NC-5 · 31/12–02/01** — **Có 8 bản xem trước, thiếu đối chiếu hộp thư.** Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
@@ -191,6 +191,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 25/12/2026 · **Kiểm tra chung** | FE-NC-1 · K03, K08-03 | Đồng bộ mã vào CNM qua `cf51ae5`, `9426a05` | `7954182` | `7dcdc53` | 4/4 bài đạt. Giao diện chuyển sang xem trước khi API trả 401 | Kiểm tra phiên và lưu địa chỉ sau tải lại |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-NC-1 đến FE-NC-6 · K02, K03, K08-03, K11, A12, A14 | [Đọc sổ địa chỉ và kiểm tra nguồn dữ liệu các màn](#sau-6-pr) | `c274890` | `d6ff801` | Có 5 thao tác địa chỉ. Xem trước khi mất mạng có thể trả ID tạm. | Thử T1 trước khi giao checkout, nối hồ sơ, đánh giá và lịch sử. |
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#hien-tai) | FE-NC-1, 3 · K03, K08-03 | Xác nhận phần sổ địa chỉ đã nằm trong CNM, cập nhật mốc sau báo cáo ở thư mục thử cũ. | [#7](https://github.com/ThoKhang/CNM/pull/7) · tích hợp `9426a05` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Gọi API](../../web/src/features/account/addressApi.ts) từ sổ địa chỉ. Màn chọn ở checkout thật còn thiếu. | 29/12 giao ID địa chỉ vừa lưu cho Công Huy. |
+| 29/12/2026 | `FE-NC-2` · `K02-01..03`, `A01-04` | Nhánh `featurefe/ngocchau-hoso`: nối [Account.tsx](../../web/src/features/account/Account.tsx) với `PATCH /api/v1/me` và `POST /api/v1/me/avatar`, đồng bộ `useAuth().refreshMe(true)`, hiển thị avatar trên sidebar và form, xử lý lỗi `422` theo từng trường. | Nhánh `featurefe/ngocchau-hoso` | `BE-NC-2` (`featurebe/ngocchau-hoso`, `8455186`) | `oxlint`: **0 cảnh báo, 0 lỗi** (145 tệp); `Account.tsx` không lỗi TS. | Chờ ảnh minh chứng sau test tay trên trình duyệt và duyệt PR. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -205,6 +206,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-NC-T1 · một phần · 25/12/2026 | `node --test tests/addresses.test.mjs` từ `web/`, mở sổ khi chưa có phiên | Đúng địa chỉ mặc định và biết trạng thái lưu | Hàm chọn đúng ID, Chrome nhận 401 rồi xem trước | Đạt kiểm thử hàm, chờ phiên thật | [Bài kiểm tra](../../web/tests/addresses.test.mjs) |
 | FE-NC-1 · sau 6 PR · 27/12/2026 | Rà nhánh ngoại tuyến của biểu mẫu địa chỉ | Chỉ chuyển ID đã lưu cho checkout | Có nhánh lưu cục bộ và hiển thị xem trước | Cần chạy T1 trên trình duyệt | [Xử lý mất mạng](../../web/src/features/account/AddressBook.tsx#L89) |
 | FE-NC-T1 · một phần · 28/12/2026 | Tạo địa chỉ thử qua API, mở sổ địa chỉ ở 390 px | Đọc được danh sách và có thể chọn khi đặt | POST 201, GET 200. Checkout thật chưa có bước chọn | Đạt phần sổ địa chỉ | [Sổ địa chỉ](../../web/src/features/account/AddressBook.tsx) |
+| FE-NC-2 · 29/12/2026 | Chạy `npm run lint` (`oxlint`) trong `node:24-alpine` và kiểm tra TS cho [Account.tsx](../../web/src/features/account/Account.tsx) | Không lỗi lint, không lỗi TS ở luồng hồ sơ/ảnh | `oxlint` 0 cảnh báo, 0 lỗi (145 tệp); Vite dev server mở tại `http://localhost:5173` nối `http://127.0.0.1:8080` | Đạt lint; chờ ảnh chụp test tay trên trình duyệt | [Account.tsx](../../web/src/features/account/Account.tsx) |
 
 ### Chốt bàn giao
 
