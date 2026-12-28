@@ -2,10 +2,11 @@ import { Routes, Route, Navigate, useParams } from 'react-router'
 import { AdminLayout, Heading } from './Layout'
 import { Dashboard } from './AdminDashboard'
 import { AdminProfile } from './Dashboard'
-import { Users, DemoProductPage, Stock } from './Manage'
+import { Users, DemoProductImages, Stock } from './Manage'
 import { Taxonomy } from './Taxonomy'
 import { ProductEditor } from './products/ProductEditor'
 import { Products } from './products/Products'
+import { Variants } from './products/Variants'
 import { Sales, Ratings, MailLog } from './Operations'
 import { Chat } from '../support/Chat'
 import { AdminPaymentsPage } from '../payment/AdminPaymentsPage'
@@ -34,8 +35,8 @@ export default function Admin() {
         <Route path="san-pham" element={<Products />} />
         <Route path="san-pham/them" element={<ProductEditor />} />
         <Route path="san-pham/:id" element={<ProductEditor />} />
-        <Route path="bien-the" element={<DemoProductPage mode="variants" />} />
-        <Route path="hinh-anh" element={<DemoProductPage mode="images" />} />
+        <Route path="bien-the" element={<Variants />} />
+        <Route path="hinh-anh" element={<DemoProductImages />} />
         <Route path="kho" element={<Stock />} />
         <Route path="kho/lich-su" element={<Stock history />} />
         <Route path="don-hang/:id?" element={<Sales />} />

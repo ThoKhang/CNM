@@ -3,20 +3,20 @@ import { ApiError } from '../../../lib/http'
 import { productKeys } from './queries'
 import type { Product, ProductList } from './types'
 
-export function productOptions(client: QueryClient, current?: Product) {
+export function productOptions(client: QueryClient, choices?: ProductList, current?: Product) {
   const categories = new Map<string, string>()
   const brands = new Map<string, string>()
-  // Chưa có API phân loại. Tận dụng các trang A06 đã tải, không quét thêm trang.
+  function add(item: Product) {
+    categories.set(item.ma_danh_muc, item.danh_muc.ten_danh_muc)
+    brands.set(item.ma_thuong_hieu, item.thuong_hieu.ten_thuong_hieu)
+  }
+
+  // Cache chỉ bổ sung gợi ý. Ưu tiên dữ liệu query đang theo dõi và sản phẩm đang sửa.
   for (const [, result] of client.getQueriesData<ProductList>({ queryKey: productKeys.lists })) {
-    for (const item of result?.data ?? []) {
-      categories.set(item.ma_danh_muc, item.danh_muc.ten_danh_muc)
-      brands.set(item.ma_thuong_hieu, item.thuong_hieu.ten_thuong_hieu)
-    }
+    if (result && result !== choices) result.data.forEach(add)
   }
-  if (current) {
-    categories.set(current.ma_danh_muc, current.danh_muc.ten_danh_muc)
-    brands.set(current.ma_thuong_hieu, current.thuong_hieu.ten_thuong_hieu)
-  }
+  choices?.data.forEach(add)
+  if (current) add(current)
   return { categories, brands }
 }
 

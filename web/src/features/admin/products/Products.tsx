@@ -57,7 +57,10 @@ function ProductRow({ item, search, remove }: { item: Product; search: string; r
       <td data-label="Danh mục">{item.danh_muc.ten_danh_muc}</td>
       <td data-label="Thương hiệu">{item.thuong_hieu.ten_thuong_hieu}</td>
       <td data-label="Giá cơ bản">{formatPrice(item.gia_co_ban)}</td>
-      <td data-label="Biến thể">{item.so_bien_the}</td>
+      <td data-label="Biến thể">
+        <Link className="link" to={'/admin/bien-the?xe=' + item.ma_san_pham}
+          aria-label={'Xem biến thể của ' + item.ten_san_pham}>{item.so_bien_the}</Link>
+      </td>
       <td data-label="Nổi bật">
         <Star size={17} fill={item.noi_bat ? 'currentColor' : 'none'} className={item.noi_bat ? 'featured' : 'muted'}
           role="img" aria-label={item.noi_bat ? 'Nổi bật' : 'Không nổi bật'} />

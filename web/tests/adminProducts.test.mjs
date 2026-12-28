@@ -20,6 +20,24 @@ const { module: api } = await load('api')
 const { module: { productKeys, productQueries, productMutations } } = await load('queries')
 axios.defaults.adapter = original
 
+test('A06 gộp gợi ý từ trang đã tải, kết quả mới và sản phẩm hiện tại theo từng mã', async () => {
+  const { module: { productOptions } } = await load('productSupport')
+  const client = new QueryClient()
+  const item = (category, brand, name) => ({
+    ma_danh_muc: category, danh_muc: { ten_danh_muc: name },
+    ma_thuong_hieu: brand, thuong_hieu: { ten_thuong_hieu: name },
+  })
+  assert.equal(productOptions(client).categories.size, 0)
+  client.setQueryData(productQueries.list({ page: 2 }).queryKey, { data: [
+    item('1', '2', 'Cũ'), item('3', '4', 'Đã tải'),
+  ] })
+  const choices = { data: [item('1', '5', 'Mới'), item('6', '5', 'Mới')] }
+  const { categories, brands } = productOptions(client, choices, item('7', '8', 'Đang sửa'))
+  assert.deepEqual([...categories], [['1', 'Mới'], ['3', 'Đã tải'], ['6', 'Mới'], ['7', 'Đang sửa']])
+  assert.deepEqual([...brands], [['2', 'Cũ'], ['4', 'Đã tải'], ['5', 'Mới'], ['8', 'Đang sửa']])
+  client.clear()
+})
+
 function simulate(status, data) {
   const calls = []
   respond = async config => {
@@ -51,6 +69,29 @@ test('Danh sách giữ meta, lọc 0/1 và không gửi tham số ngoài hợp �
     await assert.rejects(api.listProducts(invalid), RangeError)
   }
   assert.equal(calls.length, 3)
+})
+
+test('A07 giữ riêng cache danh sách theo trang, sản phẩm cha và chi tiết theo mã biến thể', async () => {
+  const client = new QueryClient()
+  try {
+    const first = productQueries.variants(id, { page: 1, per_page: 12 })
+    const next = productQueries.variants(id, { page: 2, per_page: 12 })
+    const other = productQueries.variants('2', { page: 1, per_page: 12 })
+    const result = { data: [variant], meta: { page: 1, per_page: 12, last_page: 2, total: 13 } }
+    const calls = simulate(200, result)
+    assert.deepEqual(await client.fetchQuery(first), result)
+    assert.equal(client.getQueryData(next.queryKey), undefined)
+    assert.equal(client.getQueryData(other.queryKey), undefined)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].path, root + '/' + id + '/variants')
+    const detail = simulate(200, { data: variant })
+    assert.deepEqual(await client.fetchQuery(productQueries.variant(id, sku)), variant)
+    assert.equal(detail[0].path, root + '/' + id + '/variants/' + sku)
+    assert.equal(client.getQueryData(productQueries.variant('2', sku).queryKey), undefined)
+    assert.equal(client.getQueryData(productQueries.variant(id, '3').queryKey), undefined)
+  } finally {
+    client.clear()
+  }
 })
 
 test('Chi tiết giữ ID BIGINT dạng chuỗi và đúng sản phẩm cha', async () => {
