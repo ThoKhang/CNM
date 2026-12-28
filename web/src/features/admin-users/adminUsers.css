@@ -1,0 +1,316 @@
+.admin .user-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.admin .user-metrics .panel {
+  gap: 8px;
+}
+.user-metrics .row {
+  font-size: 13px;
+}
+.admin-users .search input::-webkit-search-cancel-button {
+  display: none;
+}
+.admin-users .search svg {
+  flex-shrink: 0;
+}
+.admin .admin-users :is(th, td) {
+  padding-inline: 10px;
+}
+.admin .admin-users td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.admin .admin-users tbody tr {
+  cursor: auto;
+}
+.admin-users td small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.admin-users .status {
+  padding-inline: 9px;
+}
+.admin-users .user-customer {
+  background: #f1f3f7;
+  color: var(--muted);
+}
+.admin-users td .actions {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.user-row-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.user-guard {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+}
+.user-action-hint {
+  position: relative;
+  display: inline-flex;
+  cursor: not-allowed;
+  border-radius: 50%;
+}
+.user-action-hint .icon-button:disabled {
+  pointer-events: none;
+  color: var(--muted);
+  opacity: 0.55;
+}
+.user-action-hint:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.user-action-hint [role='tooltip'] {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: min(235px, 100vw - 110px);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: white;
+  box-shadow: 0 4px 12px #102b5026;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  pointer-events: none;
+}
+.user-action-hint [role='tooltip']::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 14px;
+  border: 6px solid transparent;
+  border-top-color: var(--navy);
+}
+.user-action-hint:is(:hover, :focus-visible) [role='tooltip'] {
+  display: block;
+}
+.admin dialog:has(.user-detail) {
+  width: min(94%, 740px);
+}
+.user-detail,
+.user-confirm {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.user-detail dl,
+.user-detail dd,
+.recent-orders ul {
+  margin: 0;
+}
+.user-profile,
+.user-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.user-detail dt,
+.user-detail small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  display: block;
+}
+.user-detail dd {
+  margin-top: 2px;
+  font-weight: 500;
+}
+.user-totals {
+  grid-template-columns: 1fr 1fr 2fr;
+  background: var(--ice);
+  padding: 14px 18px;
+  border-radius: 10px;
+}
+.user-totals dd {
+  font-size: 16px;
+  font-weight: 600;
+}
+.user-totals .link {
+  display: block;
+}
+.recent-orders ul {
+  padding: 0;
+  list-style: none;
+}
+.recent-orders li {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  align-items: center;
+  gap: 10px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.recent-orders li > strong {
+  text-align: right;
+}
+.user-detail .actions,
+.user-confirm .actions {
+  justify-content: flex-end;
+}
+.user-confirm .primary[data-danger='true'] {
+  background: var(--danger);
+}
+.user-confirm textarea {
+  resize: vertical;
+}
+.admin dialog:has(.user-detail, .user-confirm) .modal-body > .row {
+  flex-wrap: nowrap;
+}
+@media (max-width: 600px) {
+  .user-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .user-totals,
+  .recent-orders li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .user-totals > :last-child {
+    grid-column: span 2;
+  }
+  .recent-orders li > strong {
+    grid-area: 1 / 2;
+  }
+  .recent-orders li > div:nth-child(2) {
+    grid-column: span 2;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+  }
+  .user-detail .actions button,
+  .user-confirm .actions button {
+    width: 100%;
+  }
+}
+.admin-users .empty {
+  border: 0;
+}
+.admin-users .pagination {
+  gap: 12px;
+}
+.admin-user-form .actions {
+  justify-content: flex-end;
+}
+.admin .admin-user-form .pair {
+  align-items: start;
+  gap: 16px;
+}
+.admin-user-form .pair:not(:has([name='trang_thai_hoat_dong'])) .field:has([name='vai_tro']) {
+  grid-column: 1 / -1;
+}
+.admin-user-form .field small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.admin-user-form [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.admin-user-form select:disabled {
+  background: var(--wash);
+  cursor: not-allowed;
+}
+.admin dialog:has(.admin-user-form) {
+  width: min(94%, 660px);
+}
+@media (max-width: 900px) {
+  .admin .admin-users :is(table, tbody, tr) {
+    display: block;
+  }
+  .admin-users thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .admin-users tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .admin .admin-users td {
+    display: flex;
+    height: auto;
+    border: 0;
+    padding: 5px 0;
+    gap: 12px;
+    justify-content: space-between;
+    text-align: right;
+  }
+  .admin-users td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .admin .admin-users td:last-child {
+    padding: 0;
+    justify-content: flex-end;
+  }
+  .admin-users .pagination {
+    padding: 16px;
+  }
+}
+@media (max-width: 820px) {
+  .admin .user-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin .user-metrics .panel:first-child {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .user-metrics .row {
+    font-size: 12px;
+  }
+  .admin-users .table-controls .search {
+    flex-basis: 100%;
+  }
+  .admin-users .select select {
+    padding-inline: 10px 26px;
+    font-size: 13px;
+  }
+  .admin-users .pagination .actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .admin-users .pagination .chip {
+    padding-inline: 10px;
+  }
+  .admin-user-form {
+    gap: 12px;
+  }
+  .admin .admin-user-form .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .admin-user-form .field {
+    gap: 5px;
+  }
+  .admin-user-form .field:has(input) {
+    grid-column: 1 / -1;
+  }
+  .admin-user-form select {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .admin-user-form .actions {
+    gap: 8px;
+    position: sticky;
+    bottom: 0;
+    background: white;
+    padding-block: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .admin-user-form input {
+    scroll-margin-block: 24px 100px;
+  }
+}

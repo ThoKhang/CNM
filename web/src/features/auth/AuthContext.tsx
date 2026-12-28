@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
-import { abortSessionRequests, ApiError, setUnauthorizedHandler } from '../../lib/http'
+import { abortSessionRequests, ApiError, http, setUnauthorizedHandler } from '../../lib/http'
 import { getMe, logoutSession } from './api'
 import { loginRedirect } from './loginRedirect'
 import { oauthResult } from './oauth'
@@ -77,14 +77,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (broadcast) active.sync?.send('SESSION_UPDATED')
   }, [clear, discardPrivateData])
 
-  const refreshMe = useCallback(async (broadcast = false) => {
+  const refreshMe = useCallback(async (broadcast = false, forbidden?: ApiError) => {
     const active = runtime.current
     active.me?.abort()
     const request = new AbortController()
     active.me = request
     try {
       const user = await getMe(request.signal)
-      if (!request.signal.aborted) authenticate(user, broadcast)
+      if (request.signal.aborted) return
+      if (forbidden && (user.vai_tro !== 'admin' || user.ma_nguoi_dung !== active.user?.ma_nguoi_dung ||
+          !user.trang_thai_hoat_dong)) {
+        clear(user.trang_thai_hoat_dong ? 'expired' : 'locked', true, true, forbidden.requestId)
+        return
+      }
+      authenticate(user, broadcast)
     } catch (error) {
       // Nếu interceptor đã kết thúc phiên, giữ nguyên trạng thái expired hoặc locked.
       if (request.signal.aborted) return
@@ -115,6 +121,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsubscribe = setUnauthorizedHandler(error => {
       if (active.user) clear(error.status === 401 ? 'expired' : 'locked', true, true, error.requestId)
     })
+    // 403 của B02 có thể chỉ từ chối thao tác. Kiểm tra lại /me trước khi kết thúc phiên.
+    const checkAdmin = http.interceptors.response.use(undefined, (error: unknown) => {
+      if (error instanceof ApiError && error.status === 403 && active.user?.vai_tro === 'admin' &&
+          /^\/admin\/nguoi-dung(\/|$)/.test(locationRef.current.location.pathname) &&
+          /^\/api\/v1\/admin\/(users|orders)(\/|$)/.test(error.response?.config.url ?? '')) {
+        void refreshMe(false, error)
+      }
+      throw error
+    })
     // StrictMode có thể dọn effect đầu tiên ngay khi mount. Chỉ gửi GET cho lần còn hiệu lực.
     queueMicrotask(() => {
       if (active.sync !== sync) return
@@ -125,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active.me?.abort()
       active.logout?.abort()
       unsubscribe()
+      http.interceptors.response.eject(checkAdmin)
       sync.close()
       active.sync = undefined
     }

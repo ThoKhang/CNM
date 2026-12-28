@@ -6,13 +6,28 @@ import { paymentApi } from './api.ts'
 import { paymentKeys, useBoundedPolling, useCrossTabSync } from './hooks.ts'
 import {
   ACTIVE_REFUND, alertLabel, amountMismatch, bucketLabel, canRefund, formatMoney, formatTime, newRequestKey,
-  orderStatusLabel, paymentStatusLabel, reconcileBucket, reconcileLabel, refundStatusLabel, webhookStatusLabel,
+  orderStatusLabel, paymentStatusLabel, reconcileBucket, reconcileLabel, refundStatusLabel, savedReconcileState,
+  webhookStatusLabel, type SavedReconcile,
 } from './status.ts'
-import { ApiError, type AdminPaymentDetail, type ReconcileResult, type ReconcileSnapshot } from './types.ts'
+import { ApiError, type AdminPaymentDetail, type ReconcileSnapshot } from './types.ts'
 import { Modal } from '../../components/Modal'
-import { Badge, ErrorNotice, Notice, PaymentBadge, PaymentLayout, StripeId, UpdatedAt } from './ui.tsx'
+import { Badge, ErrorNotice, Notice, PaymentBadge, AdminPaymentShell, StripeId, UpdatedAt } from './ui.tsx'
 
 const REASON_MIN = 5
+
+/** sessionStorage: giữ qua tải lại trong cùng tab, mỗi tab có bản riêng. */
+const reconcileStorageKey = (id: string) => `cnm.doi-soat.${id}`
+function readSavedReconcile(id: string): SavedReconcile | null {
+  try {
+    const raw = sessionStorage.getItem(reconcileStorageKey(id))
+    return raw ? JSON.parse(raw) as SavedReconcile : null
+  } catch {
+    return null
+  }
+}
+function writeSavedReconcile(id: string, value: SavedReconcile) {
+  try { sessionStorage.setItem(reconcileStorageKey(id), JSON.stringify(value)) } catch { /* bộ nhớ bị chặn */ }
+}
 
 export function AdminPaymentDetailPage() {
   const { id = '' } = useParams()
@@ -28,7 +43,7 @@ function PaymentDetail({ id }: { id: string }) {
     retry: false,
     refetchOnWindowFocus: 'always',
   })
-  const [lastReconcile, setLastReconcile] = useState<ReconcileResult | null>(null)
+  const [saved, setSaved] = useState<SavedReconcile | null>(() => readSavedReconcile(id))
   const [refundOpen, setRefundOpen] = useState(false)
   const [refundNotice, setRefundNotice] = useState<{ tone: 'info' | 'warning' | 'success'; text: string } | null>(null)
   const [checking, setChecking] = useState(false)
@@ -36,8 +51,12 @@ function PaymentDetail({ id }: { id: string }) {
   const reconcile = useMutation({
     mutationFn: () => paymentApi.reconcile(id),
     onSuccess: async result => {
-      setLastReconcile(result)
       await client.invalidateQueries({ queryKey: ['payments'] })
+      // Ghi kèm ngay_doi_soat BE vừa đặt để biết về sau bản này còn là lần đối soát mới nhất không.
+      const fresh = client.getQueryData<AdminPaymentDetail>(paymentKeys.adminDetail(id))
+      const value: SavedReconcile = { result, ngay_doi_soat: fresh?.ngay_doi_soat ?? null, at: Date.now() }
+      writeSavedReconcile(id, value)
+      setSaved(value)
       notifyTabs()
     },
   })
@@ -62,24 +81,27 @@ function PaymentDetail({ id }: { id: string }) {
     setRefundOpen(true)
   }
 
-  if (query.isPending) return <PaymentLayout admin><p className="muted" role="status">Đang tải giao dịch…</p></PaymentLayout>
+  if (query.isPending) return <AdminPaymentShell><p className="muted" role="status">Đang tải giao dịch…</p></AdminPaymentShell>
   if (!detail) {
     return (
-      <PaymentLayout admin>
+      <AdminPaymentShell>
         <Link className="back-link" to="/admin/payments"><ArrowLeft size={18} /> Giao dịch</Link>
         <ErrorNotice error={query.error} />
-      </PaymentLayout>
+      </AdminPaymentShell>
     )
   }
 
   const refundCheck = canRefund(detail)
   const bucket = reconcileBucket(detail)
+  const savedState = savedReconcileState(saved, detail)
+  const lastReconcile = saved?.result ?? null
   const stripeView = lastReconcile?.stripe ?? null
-  const mismatch = amountMismatch(detail, stripeView)
+  // Chỉ cảnh báo lệch tiền theo kết quả Stripe khi đó vẫn là lần đối soát mới nhất.
+  const mismatch = savedState === 'fresh' ? amountMismatch(detail, stripeView) : null
   const amountAlerts = detail.canh_bao.filter(a => ['lech_so_tien', 'lech_tien_te'].includes(a.loai_canh_bao) && !a.da_xu_ly)
 
   return (
-    <PaymentLayout admin>
+    <AdminPaymentShell>
       <Link className="back-link" to="/admin/payments"><ArrowLeft size={18} /> Giao dịch</Link>
 
       <div className="row wrap page-head">
@@ -127,6 +149,13 @@ function PaymentDetail({ id }: { id: string }) {
           </div>
           <div>
             <h3>Stripe (rút gọn)</h3>
+            {saved && (
+              <p className="muted small">
+                Đọc Stripe lúc {formatTime(new Date(saved.at).toISOString())}
+                {savedState === 'stale' && <> · <Badge tone="warning">Đã cũ</Badge> Có lần đối soát hoặc sự kiện mới hơn (tab khác, lệnh quét). Bấm đối soát để đọc lại.</>}
+              </p>
+            )}
+            <div className={savedState === 'stale' ? 'stale' : undefined}>
             {lastReconcile
               ? stripeView
                 ? (
@@ -140,10 +169,11 @@ function PaymentDetail({ id }: { id: string }) {
                 )
                 : <p className="muted small">Không đọc được Stripe (kết quả <code>{lastReconcile.ket_qua}</code>). Giao dịch giữ trạng thái chưa rõ.</p>
               : <p className="muted small">Bấm "Đối soát với Stripe" để đọc trạng thái thật theo mã phiên.</p>}
+            </div>
           </div>
         </div>
 
-        {lastReconcile && <SnapshotDiff before={lastReconcile.truoc} after={lastReconcile.sau} />}
+        {lastReconcile && savedState === 'fresh' && <SnapshotDiff before={lastReconcile.truoc} after={lastReconcile.sau} />}
 
         <div className="row wrap">
           <button className="secondary" onClick={() => reconcile.mutate()} disabled={reconcile.isPending || query.isFetching}>
@@ -250,7 +280,7 @@ function PaymentDetail({ id }: { id: string }) {
           notifyTabs()
         }} />
       )}
-    </PaymentLayout>
+    </AdminPaymentShell>
   )
 }
 
@@ -320,10 +350,13 @@ function RefundDialog({ detail, onClose, onDone }: {
     mutationFn: () => paymentApi.refund(detail.ma_thanh_toan, key, reason.trim()),
   })
   const reasonOk = reason.trim().length >= REASON_MIN && reason.trim().length <= 255
+  // `detail` được đọc lại khi tab khác báo thay đổi: nếu đã có yêu cầu hoàn thì khóa nút gửi (FE-DQ-T4).
+  const latest = canRefund(detail)
+  const blocked = !latest.allowed && !mutation.isPending && !mutation.isSuccess
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (sending.current || !reasonOk || !confirmed) return
+    if (sending.current || !reasonOk || !confirmed || blocked) return
     sending.current = true
     try {
       const result = await mutation.mutateAsync()
@@ -359,6 +392,11 @@ function RefundDialog({ detail, onClose, onDone }: {
           <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} disabled={mutation.isPending} />
           <span>Tôi đã kiểm tra trạng thái mới nhất và xác nhận hoàn toàn bộ số tiền.</span>
         </label>
+        {blocked && !latest.allowed && (
+          <Notice tone="warning" live title="Trạng thái vừa thay đổi">
+            {latest.reason} Không gửi thêm yêu cầu hoàn. Đóng hộp thoại để xem lịch sử.
+          </Notice>
+        )}
         {mutation.isError && (
           <ErrorNotice error={mutation.error}>
             {uncertain && <p>Bấm gửi lại sẽ dùng cùng mã yêu cầu nên không tạo khoản hoàn thứ hai.</p>}
@@ -366,7 +404,7 @@ function RefundDialog({ detail, onClose, onDone }: {
         )}
         <div className="row end">
           <button type="button" className="secondary" onClick={onClose} disabled={mutation.isPending}>Đóng</button>
-          <button type="submit" className="primary" disabled={!reasonOk || !confirmed || mutation.isPending} aria-busy={mutation.isPending}>
+          <button type="submit" className="primary" disabled={!reasonOk || !confirmed || mutation.isPending || blocked} aria-busy={mutation.isPending}>
             {mutation.isPending ? <><Loader2 size={16} className="spin" /> Đang gửi…</> : uncertain ? 'Gửi lại yêu cầu' : 'Hoàn tiền'}
           </button>
         </div>
