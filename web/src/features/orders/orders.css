@@ -144,6 +144,60 @@
 .result {
   text-align: center;
 }
+.checkout-addresses h2,
+.checkout-confirmation,
+.cart-page .panel > h2:has(svg) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.checkout-actions {
+  flex-wrap: wrap;
+}
+.checkout-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.checkout-address:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--ice);
+}
+.checkout-address input {
+  width: 1rem;
+  height: 1rem;
+  margin: 3px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.checkout-address > span {
+  display: grid;
+  gap: 5px;
+}
+.checkout-recovery {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.order-detail-totals.cart-summary {
+  position: static;
+}
+.order-detail-line {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.order-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.back-link {
+  display: inline-block;
+  margin-top: 38px;
+}
 .empty-cart {
   background:
     linear-gradient(90deg, #050c18cc, #050c1833),

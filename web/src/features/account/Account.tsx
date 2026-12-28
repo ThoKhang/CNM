@@ -34,10 +34,12 @@ export function Account({
   title,
   children,
   action,
+  showProfile = true,
 }: {
   title: string
   children: ReactNode
   action?: ReactNode
+  showProfile?: boolean
 }) {
   const { profile } = useDemo()
   return (
