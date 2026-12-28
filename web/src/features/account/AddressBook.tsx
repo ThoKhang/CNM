@@ -39,9 +39,11 @@ const ADDRESS_FIELDS: Array<{
 export function AddressForm({
   address,
   finish,
+  allowPreview = true,
 }: {
   address?: Address
   finish: (a?: Address) => void
+  allowPreview?: boolean
 }) {
   const { addresses, setAddresses, notify } = useDemo()
   const isEditingDefault = Boolean(address?.isDefault || addresses[0]?.id === address?.id)
@@ -86,7 +88,7 @@ export function AddressForm({
       notify(address ? 'Đã cập nhật địa chỉ giao hàng.' : 'Đã thêm địa chỉ giao hàng mới.')
       finish(saved)
     } catch (error) {
-      if (isUnauthenticatedOrOffline(error)) {
+      if (allowPreview && isUnauthenticatedOrOffline(error)) {
         const localSaved: Address = {
           id: address?.id ?? String(Date.now()),
           name: values.name.trim(),

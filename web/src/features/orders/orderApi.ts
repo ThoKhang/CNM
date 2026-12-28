@@ -1,0 +1,113 @@
+import { isAxiosError, type AxiosResponse } from 'axios'
+import { http, withCsrf } from '../../lib/http'
+
+export type CheckoutInput = {
+  nguon: 'gio_hang'
+  ma_dia_chi: string
+  dong: { ma_chi_tiet_gio_hang: string; so_luong: number }[]
+}
+
+export type OrderTotals = {
+  tam_tinh: number
+  phi_van_chuyen: number
+  tong_tien: number
+}
+
+type PurchasedLine = {
+  ma_sku_luc_mua: string
+  ten_san_pham_luc_mua: string
+  thong_tin_bien_the_luc_mua: string
+  so_luong: number
+  don_gia_luc_mua: number
+  thanh_tien: number
+}
+
+export type OrderQuote = OrderTotals & {
+  ma_bao_gia: string
+  het_han: string
+  dong: (PurchasedLine & { ma_chi_tiet_gio_hang: string })[]
+}
+
+export type OrderSummary = OrderTotals & {
+  ma_hien_thi_don_hang: string
+  trang_thai_don_hang: string
+  trang_thai_thanh_toan: string
+  ngay_dat: string
+  han_thanh_toan: string
+}
+
+export type OrderDetail = OrderSummary & {
+  ten_nguoi_nhan: string
+  so_dien_thoai_nhan: string
+  dia_chi_giao_hang: string
+  ghi_chu: string | null
+  dong: (PurchasedLine & { ma_chi_tiet_don_hang: string })[]
+}
+
+export type OrderAttempt = {
+  key: string
+  body: CheckoutInput & { ma_bao_gia: string; ghi_chu?: string }
+}
+
+type OrderPage = {
+  data: OrderSummary[]
+  current_page: number
+  last_page: number
+}
+
+type Envelope<T> = { data: T }
+
+export class OrderApiError extends Error {
+  readonly status?: number
+  readonly code?: string
+
+  constructor(message: string, status?: number, code?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<T> {
+  try {
+    return (await request()).data
+  } catch (error) {
+    if (!isAxiosError<{ message?: string; code?: string }>(error) || !error.response) {
+      throw new OrderApiError('Chưa nhận được phản hồi. Kiểm tra kết nối rồi thử lại.')
+    }
+    const { status, data } = error.response
+    const message = status === 401 ? 'Vui lòng đăng nhập để tiếp tục.'
+      : status === 403 ? 'Tài khoản hiện tại không có quyền đặt hàng.'
+        : status === 419 ? 'Phiên đã hết hạn. Vui lòng tải lại trang.'
+          : status >= 500 ? 'Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.'
+            : data?.message || 'Không thể xử lý yêu cầu đặt hàng.'
+    throw new OrderApiError(message, status, data?.code)
+  }
+}
+
+const orders = '/api/v1/orders'
+
+async function post<T>(path: string, body: object, key?: string) {
+  const response = await call(() => withCsrf(() => http.post<Envelope<T>>(
+    path, body, key ? { headers: { 'Idempotency-Key': key } } : undefined,
+  )))
+  return response.data
+}
+
+export const orderApi = {
+  quote: (input: CheckoutInput) => post<OrderQuote>('/api/v1/checkout/quote', input),
+  place: ({ key, body }: OrderAttempt) => post<OrderDetail>(orders, body, key),
+  lookup: (key: string) => post<OrderDetail>(`${orders}/lookup`, { khoa_yeu_cau_dat_hang: key }),
+  list: (page: number, signal: AbortSignal) => call(() => http.get<OrderPage>(orders, { params: { page }, signal })),
+  detail: async (code: string, signal: AbortSignal) => {
+    const response = await call(() => http.get<Envelope<OrderDetail>>(`${orders}/${encodeURIComponent(code)}`, { signal }))
+    return response.data
+  },
+}
+
+export const orderListKey = ['customer-orders'] as const
+export const orderDetailKey = (code: string) => ['customer-order', code] as const
+export const orderPath = (code: string) => `/don-hang/${encodeURIComponent(code)}`
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+export const orderDate = (value: string) => dateFormat.format(new Date(value))

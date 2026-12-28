@@ -6,6 +6,14 @@ import { CartApiError, cartApi, type CartResponse } from './api'
 const cartKey = ['cart'] as const
 const summaryKey = ['cart-summary'] as const
 
+export function useRefreshCart() {
+  const client = useQueryClient()
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: cartKey }),
+    client.invalidateQueries({ queryKey: summaryKey }),
+  ])
+}
+
 export function useCart() {
   const { isAuthenticated } = useAuth()
   return useQuery({
@@ -29,6 +37,7 @@ export function useCartSummary(enabled: boolean) {
 
 export function useCartMutation() {
   const client = useQueryClient()
+  const refresh = useRefreshCart()
   async function update(cart: CartResponse['data'], epoch: number) {
     if (epoch !== getSessionEpoch()) return
     await Promise.all([client.cancelQueries({ queryKey: cartKey }), client.cancelQueries({ queryKey: summaryKey })])
@@ -47,10 +56,7 @@ export function useCartMutation() {
         await update(error.cart, epoch)
         return
       }
-      await Promise.all([
-        client.invalidateQueries({ queryKey: cartKey }),
-        client.invalidateQueries({ queryKey: summaryKey }),
-      ])
+      await refresh()
     },
   })
 }

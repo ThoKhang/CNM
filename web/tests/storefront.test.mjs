@@ -32,10 +32,30 @@ test('Trang chủ hiển thị khung cửa hàng và chỉ hiện số lượng 
   }
 
   client.setQueryData(['cart-summary'], { data: { tong_so_luong: 3 } })
+  client.setQueryData(['store-home'], {
+    banner: [{
+      tieu_de: ['Đường trường', 'Khám phá'],
+      anh: '/images/aero-dusk.webp', danh_muc: 'duong-truong', mo_hinh: 'aero-r1',
+      nhan: 'Xe đạp đường trường', mo_ta_anh: 'Xe đạp trên đèo',
+    }],
+    danh_muc: [], thuong_hieu: [], moi: [], ban_chay: [], theo_danh_muc: [],
+    noi_bat: [{
+      ma_san_pham: '11', ten_san_pham: 'Xe mẫu Đi Học 01', duong_dan_tinh: 'xe-mau-di-hoc-01',
+      thuong_hieu: { ten_thuong_hieu: 'VELO7' },
+      danh_muc: { ten_danh_muc: 'Đường phố', duong_dan_tinh: 'do-thi' }, hinh_anh: [],
+      bien_the: [{
+        ma_bien_the: '101', ma_sku: 'DH01-DEN-M-275', gia_ban: 6400000,
+        so_luong_ton: 1, trang_thai_ban: true, hinh_anh: [],
+      }],
+    }],
+  })
   const guest = render({ user: null, status: 'guest', isUser: false })
   assert.match(guest, /<header class="shop-header home-header"/)
   assert.match(guest, /<main class="home"/)
+  assert.match(guest, /<a class="cta" href="\/xe-dap\?danh_muc=duong-truong"/)
+  assert.match(guest, /href="\/xe-3d\/aero-r1"/)
   assert.match(guest, /class="product-card"/)
+  assert.match(guest, /\/san-pham\/xe-mau-di-hoc-01\?ma_bien_the=101/)
   assert.match(guest, /<footer class="store-footer"/)
   assert.doesNotMatch(guest, /class="bag-count"/)
 
