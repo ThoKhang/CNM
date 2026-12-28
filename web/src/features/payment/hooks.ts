@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchOrderDetail } from './api.ts'
 import { nextPollDelay } from './status.ts'
 
 export const paymentKeys = {
@@ -84,4 +85,14 @@ export function useNow(intervalMs = 1000) {
     return () => clearInterval(t)
   }, [intervalMs])
   return now
+}
+
+/** Chi tiết đơn ít đổi: không tự đọc lại khi quay tab như trạng thái thanh toán. */
+export function useOrderDetail(code: string) {
+  return useQuery({
+    queryKey: ['payments', 'order-detail', code],
+    queryFn: () => fetchOrderDetail(code),
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
 }

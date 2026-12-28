@@ -2,9 +2,10 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
-  reconcileBucket, shortId, amountMismatch, POLL_LIMIT,
+  reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
+import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
   const map = new Map()
@@ -250,5 +251,114 @@ describe('Kịch bản tự kiểm trên mô phỏng', () => {
     assert.equal(r.ket_qua, 'chua_ro')
     assert.equal(r.stripe, null)
     assert.equal(r.sau.trang_thai_doi_soat, 'chua_ro')
+  })
+})
+
+describe('Sau 6 PR: một lối vào quản trị, đơn thật và đối soát giữa các tab', () => {
+  test('Đường dẫn cũ /admin/thanh-toan chuyển sang bảng giao dịch thật', () => {
+    assert.equal(legacyAdminPaymentPath(undefined), '/admin/payments')
+    assert.equal(legacyAdminPaymentPath(' '), '/admin/payments')
+    assert.equal(legacyAdminPaymentPath('XD-20261226-0001'), '/admin/payments?q=XD-20261226-0001')
+    assert.equal(legacyAdminPaymentPath('a&b'), '/admin/payments?q=a%26b')
+  })
+
+  test('Đường dẫn trả tiền của đơn mã hóa mã đơn', () => {
+    assert.equal(orderPaymentPath('XD-20261226-0001'), '/orders/XD-20261226-0001/payment')
+    assert.equal(orderPaymentPath('a/b'), '/orders/a%2Fb/payment')
+  })
+
+  test('FE-DQ-2: danh sách đơn của tôi chỉ gồm đơn còn chờ trả, đơn đã trả biến mất sau webhook', async () => {
+    const { server, clock } = setup()
+    const before = await server.listMyOrders()
+    assert.ok(before.length > 0)
+    assert.ok(before.every(o => o.status === 'cho_thanh_toan'))
+    assert.ok(before.some(o => o.code === 'XD-20261226-0001'))
+    const res = await server.createCheckoutSession('XD-20261226-0001', newRequestKey('tra'))
+    server.completeHostedSession(new URL(res.data.url).pathname.split('/').pop(), 'paid')
+    clock.now += 3000
+    const after = await server.listMyOrders()
+    assert.ok(!after.some(o => o.code === 'XD-20261226-0001'))
+  })
+
+  test('FE-DQ-6: kết quả Stripe đã lưu thành cũ khi tab khác đối soát lại', async () => {
+    const { clock, make } = setup()
+    const tabA = make()
+    const tabB = make()
+    const id = (await tabA.listPayments({ q: 'XD-20261226-0002' })).data[0].ma_thanh_toan
+    assert.equal(savedReconcileState(null, await tabA.getPayment(id)), 'none')
+    const result = await tabA.reconcile(id)
+    const saved = { result, ngay_doi_soat: (await tabA.getPayment(id)).ngay_doi_soat, at: clock.now }
+    // Tải lại tab A: vẫn là lần đối soát mới nhất.
+    assert.equal(savedReconcileState(saved, await tabA.getPayment(id)), 'fresh')
+    clock.now += 5000
+    await tabB.reconcile(id)
+    // Tab A đọc lại: bản đã lưu bị đánh dấu cũ, không dùng để cảnh báo lệch tiền.
+    assert.equal(savedReconcileState(saved, await tabA.getPayment(id)), 'stale')
+  })
+})
+
+describe('Sản phẩm trên trang thanh toán khách', () => {
+  test('đường dẫn tĩnh suy từ tên xe bỏ dấu tiếng Việt', () => {
+    assert.equal(productSlug('Giant Contend 3'), 'giant-contend-3')
+    assert.equal(productSlug('Đi Học 01'), 'di-hoc-01')
+    assert.equal(productSlug('  Mũ bảo hiểm V1 / Đen '), 'mu-bao-hiem-v1-den')
+  })
+
+  test('chỉ nhận ảnh khi sản phẩm chứa đúng biến thể đã mua, ưu tiên ảnh biến thể', () => {
+    const product = {
+      hinh_anh: [
+        { ma_bien_the: null, duong_dan_anh: '/chung-2.jpg', la_anh_chinh: false, thu_tu_hien_thi: 2 },
+        { ma_bien_the: null, duong_dan_anh: '/chung-1.jpg', la_anh_chinh: true, thu_tu_hien_thi: 1 },
+        { ma_bien_the: '104', duong_dan_anh: '/xanh.jpg' },
+      ],
+      bien_the: [{ ma_bien_the: '103' }, { ma_bien_the: '104' }],
+    }
+    assert.equal(pickLinePhoto(product, '104'), '/xanh.jpg')
+    assert.equal(pickLinePhoto(product, '103'), '/chung-1.jpg')
+    assert.equal(pickLinePhoto(product, '999'), null, 'trùng tên nhưng khác xe thì không gắn ảnh')
+    assert.equal(pickLinePhoto({ hinh_anh: [], bien_the: [{ ma_bien_the: '103' }] }, '103'), null)
+    assert.equal(pickLinePhoto(null, '103'), null)
+  })
+
+  test('tiêu đề đơn dùng tên xe và đếm tổng số lượng', () => {
+    assert.equal(orderTitle([]), null)
+    assert.equal(orderTitle([{ ten_san_pham_luc_mua: 'Giant Contend 3' }]), 'Giant Contend 3')
+    assert.equal(orderTitle([{ ten_san_pham_luc_mua: 'Giant Contend 3' }, { ten_san_pham_luc_mua: 'Mũ V1' }, { ten_san_pham_luc_mua: 'Bình nước' }]),
+      'Giant Contend 3 và 2 sản phẩm khác')
+    assert.equal(itemCount([{ so_luong: 2 }, { so_luong: 1 }]), 3)
+  })
+})
+
+describe('Trang Stripe đồng bộ với BE', () => {
+  const line = (ten, thongTin, sl) => ({ ten_san_pham_luc_mua: ten, thong_tin_bien_the_luc_mua: thongTin, so_luong: sl })
+
+  test('tên và mô tả giống PhienThanhToanService', () => {
+    const p = stripeProduct({ ma_hien_thi_don_hang: 'XD-1', phi_van_chuyen: 30000, dong: [line('Giant Contend 3', 'Đen / S / 700C', 2), line('Giant Contend 3', 'Xanh / M / 700C', 1)] })
+    assert.equal(p.name, 'Giant Contend 3 và 1 sản phẩm khác')
+    // Cùng chuỗi với test_trang_stripe_hien_ten_xe_bien_the_so_luong_va_tieng_viet ở CNM-be.
+    assert.equal(p.description, 'Giant Contend 3 (Đen / S / 700C) × 2 · Giant Contend 3 (Xanh / M / 700C) × 1 · Gồm phí vận chuyển 30.000 ₫ · Mã đơn XD-1')
+    assert.deepEqual(stripeProduct({ ma_hien_thi_don_hang: 'XD-2', phi_van_chuyen: 0, dong: [] }), { name: 'Đơn hàng XD-2', description: null })
+    const many = stripeProduct({ ma_hien_thi_don_hang: 'XD-3', phi_van_chuyen: 0, dong: [1, 2, 3, 4, 5].map(n => line('Xe ' + n, null, 1)) })
+    assert.equal(many.description, 'Xe 1 × 1 · Xe 2 × 1 · Xe 3 × 1 · và 2 sản phẩm khác · Miễn phí vận chuyển · Mã đơn XD-3')
+  })
+
+  test('lời nhắc dùng giờ Việt Nam', () => {
+    assert.match(stripeSubmitMessage('2026-12-27T14:12:22.000Z'), /^VELO7 giữ đơn đến 21:12 27\/12\/2026\. Đơn chỉ được xác nhận/)
+    assert.doesNotMatch(stripeSubmitMessage(null), /giữ đơn đến/)
+  })
+
+  test('đơn mẫu có dòng sản phẩm khớp tổng tiền và trang Stripe giả hiện tên xe', async () => {
+    const server = new MockPaymentServer({ storage: memoryStorage(), latencyMs: 0, origin: 'http://localhost:5173' })
+    for (const o of server.listOrders()) {
+      const d = server.getOrderDetail(o.code)
+      assert.ok(d.dong.length > 0, o.code)
+      assert.equal(d.tam_tinh + d.phi_van_chuyen, o.total, o.code)
+    }
+    const res = await server.createCheckoutSession('XD-20261226-0001', 'tra-hien-thi-mau-01')
+    const session = new URL(res.data.url).pathname.split('/').pop()
+    const info = server.getHostedSession(session)
+    assert.equal(info.name, 'Đi Học 01')
+    assert.match(info.description, /Đi Học 01 \(Đen \/ M \/ 27\.5″\) × 1 · Gồm phí vận chuyển 30\.000 ₫ · Mã đơn XD-20261226-0001/)
+    assert.equal(server.getOrderDetail('KHONG-CO'), null)
   })
 })
