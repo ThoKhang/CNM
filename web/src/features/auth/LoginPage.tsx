@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { ApiError } from '../../lib/http'
+import { ApiError, getSessionEpoch } from '../../lib/http'
 import { AuthLayout } from './AuthLayout'
 import { loginAccount } from './api'
 import { loginTarget } from './loginRedirect'
@@ -30,11 +30,11 @@ function feedbackFor(error: unknown): Feedback {
 }
 
 export function LoginPage() {
-  const { user, status, setAuthenticatedUser, sessionCheckFailed, sessionRequestId } = useAuth()
+  const { user, isCheckingSession, sessionNotice, setAuthenticatedUser, sessionCheckFailed, sessionRequestId } = useAuth()
   const { pathname, state, search } = useLocation()
   const navigate = useNavigate()
   const admin = pathname.startsWith('/admin/')
-  const reason = status === 'expired' || status === 'locked' ? status : new URLSearchParams(search).get('reason')
+  const reason = sessionNotice ?? new URLSearchParams(search).get('reason')
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
   const [oauthError] = useState(() => typeof state?.oauthError === 'string' ? oauthMessage(state.oauthError) : null)
@@ -55,6 +55,7 @@ export function LoginPage() {
     if (pending.current || seconds) return
     const fields = new FormData(event.currentTarget)
     const request = new AbortController()
+    const epoch = getSessionEpoch()
     pending.current = request
     setBusy(true)
     setError({})
@@ -63,7 +64,7 @@ export function LoginPage() {
         dinh_danh: String(fields.get('dinh_danh')).trim(),
         mat_khau: String(fields.get('mat_khau')),
       }, request.signal)
-      if (!request.signal.aborted) setAuthenticatedUser(account)
+      if (!request.signal.aborted && epoch === getSessionEpoch()) setAuthenticatedUser(account)
     } catch (cause) {
       if (request.signal.aborted || (cause instanceof ApiError && cause.isCanceled)) return
       setError(feedbackFor(cause))
@@ -86,7 +87,7 @@ export function LoginPage() {
     )
   }
   if (user) return null
-  if (status === 'unknown' && !sessionCheckFailed) {
+  if (isCheckingSession && !sessionCheckFailed) {
     return <main className="status-page"><p role="status">Đang kiểm tra phiên…</p></main>
   }
   return (

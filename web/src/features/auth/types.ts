@@ -45,5 +45,5 @@ export type AuthUser = {
   co_mat_khau?: boolean
 }
 
-export type AuthStatus = 'unknown' | 'guest' | 'authenticated' | 'expired' | 'locked'
-export type SessionEnd = Exclude<AuthStatus, 'unknown' | 'authenticated'>
+export type SessionEnd = 'expired' | 'locked'
+export type SessionStatus = 'unknown' | 'checking' | 'authenticated' | SessionEnd

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, Quantity } from '../../components/UI'
 import { loginRedirect } from '../auth/loginRedirect'
+import { useAuth } from '../auth/useAuth'
 import { formatPrice } from '../catalog/sample'
 import { CartApiError, cartApi, type CartAmount, type CartLine, type CartResponse } from './api'
 import { useCart, useCartMutation } from './queries'
@@ -78,13 +79,15 @@ function CartSummary({ cart, children }: { cart: CartResponse['data']; children:
 type Removal = { id: string; name: string } | 'all'
 
 export function ApiCart() {
+  const { isAuthenticated, isCheckingSession } = useAuth()
+  const location = useLocation()
   const query = useCart()
   const mutation = useCartMutation()
   const running = useRef(false)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const [notice, setNotice] = useState('')
   const navigate = useNavigate()
-  const cart = query.data?.data
+  const cart = isAuthenticated ? query.data?.data : undefined
   const busy = mutation.isPending
 
   function run(request: () => Promise<CartResponse>, onSuccess?: (response: CartResponse) => void) {
@@ -125,7 +128,12 @@ export function ApiCart() {
     <main className="container page cart-page">
       <Crumb>Giỏ hàng</Crumb>
       <h1 className="display">Giỏ hàng{cart && !query.isError ? ` (${cart.tong_hop.so_dong})` : ''}</h1>
-      {query.isError ? <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
+      {!isCheckingSession && !isAuthenticated ? (
+        <Empty>
+          <h2>Bạn cần đăng nhập để xem giỏ hàng</h2>
+          <Link className="primary" {...loginRedirect(location)}>Đăng nhập</Link>
+        </Empty>
+      ) : query.isError ? <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
         : !cart ? <p role="status" className="panel">Đang tải giỏ hàng…</p>
           : !cart.dong.length ? (
             <Empty>
