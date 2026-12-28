@@ -1,9 +1,11 @@
 import { createContext, useContext } from 'react'
-import type { AuthStatus, AuthUser, SessionEnd } from './types'
+import type { AuthUser, SessionEnd, SessionStatus } from './types'
 
 type AuthValue = {
   user: AuthUser | null
-  status: AuthStatus
+  status: SessionStatus
+  isCheckingSession: boolean
+  sessionNotice: SessionEnd | null
   isAuthenticated: boolean
   isAdmin: boolean
   isUser: boolean

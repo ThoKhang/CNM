@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getSessionEpoch } from '../../lib/http'
+import { useAuth } from '../auth/useAuth'
 import { CartApiError, cartApi, type CartResponse } from './api'
 
 const cartKey = ['cart'] as const
@@ -13,8 +15,10 @@ export function useRefreshCart() {
 }
 
 export function useCart() {
+  const { isAuthenticated } = useAuth()
   return useQuery({
     queryKey: cartKey,
+    enabled: isAuthenticated,
     queryFn: ({ signal }) => cartApi.get(signal),
     retry: false,
     gcTime: 0,
@@ -34,18 +38,22 @@ export function useCartSummary(enabled: boolean) {
 export function useCartMutation() {
   const client = useQueryClient()
   const refresh = useRefreshCart()
-  async function update(cart: CartResponse['data']) {
+  async function update(cart: CartResponse['data'], epoch: number) {
+    if (epoch !== getSessionEpoch()) return
     await Promise.all([client.cancelQueries({ queryKey: cartKey }), client.cancelQueries({ queryKey: summaryKey })])
+    if (epoch !== getSessionEpoch()) return
     client.setQueryData<CartResponse>(cartKey, { data: cart })
     client.setQueryData(summaryKey, { data: cart.tong_hop })
   }
   return useMutation({
     scope: { id: 'cart' },
+    onMutate: () => getSessionEpoch(),
     mutationFn: (request: () => Promise<CartResponse>) => request(),
-    onSuccess: ({ data }) => update(data),
-    onError: async (error) => {
+    onSuccess: ({ data }, _, epoch) => update(data, epoch),
+    onError: async (error, _, epoch) => {
+      if (epoch !== getSessionEpoch()) return
       if (error instanceof CartApiError && error.cart) {
-        await update(error.cart)
+        await update(error.cart, epoch)
         return
       }
       await refresh()

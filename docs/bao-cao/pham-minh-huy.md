@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đã nối 6 API quản trị người dùng. Còn kiểm tra hai tab, OAuth và liên kết nhận qua hộp thư thử. |
+| Trạng thái | Đã nối 6 API quản trị người dùng. FE-MH-6 đã qua kiểm thử hai tab với API mô phỏng. Còn đối chiếu khóa phiên trên Laravel, OAuth và liên kết nhận qua hộp thư thử. |
 | Người duyệt đề xuất | Trương Ngọc Châu (NC) |
 | Tên dùng trên nhánh | `minhhuy` |
 | Nhánh FE mẫu | `featurefe/minhhuy-phientaikhoan` |
@@ -186,7 +186,7 @@ Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 28/12
 - [ ] **FE-MH-3 · 25–26/12** — **Đã nối các API, còn kiểm chứng thư thực nhận.** Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
 - [ ] **FE-MH-4 · 27–28/12** — **FE #24 đã ghép 6 API và chi tiết đơn gần nhất.** Trang quản trị tìm, lọc theo vai trò và trạng thái, xem chi tiết và đơn của đúng khách, tạo, sửa, khóa, mở và vô hiệu hóa theo quyết định B02. Có bước xác nhận.
 - [ ] **FE-MH-5 · 02/01** — **Còn kiểm tra màn hình nhỏ, lỗi quyền và giới hạn gửi.** Khi hết phiên hoặc bị khóa, xóa cache cá nhân và điều hướng an toàn. Kiểm giao diện lỗi 401, 403, 419, 422, 429 trên máy nhỏ.
-- [ ] **FE-MH-6 · 24–28/12** — **Đã đồng bộ tab, chưa thử đủ khi khóa phiên đang xem đơn.** Tách trạng thái chưa biết phiên, đang xác minh, hợp lệ, hết hạn và tài khoản bị khóa. Phát tín hiệu đăng xuất giữa các tab, không truyền cookie hoặc token. Khi nhận tín hiệu, hủy yêu cầu cũ, xóa cache và quay về đăng nhập. Cho phép gửi lại thư trong giới hạn server trả về.
+- [ ] **FE-MH-6 · 24–28/12** — **Đã sửa lỗi phản hồi muộn và kiểm tra khóa phiên khi tab khác đang tải đơn với API mô phỏng.** Tách trạng thái chưa biết phiên, đang xác minh, hợp lệ, hết hạn và tài khoản bị khóa. Phát tín hiệu đăng xuất giữa các tab, không truyền cookie hoặc token. Khi nhận tín hiệu, hủy yêu cầu cũ, xóa cache và quay về đăng nhập. Cho phép gửi lại thư trong giới hạn server trả về.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -233,6 +233,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 27/12/2026 · 23:22 | FE-MH-4, 5, 6 · A03-01, A03-03–05, B02 | [Danh sách, bộ lọc, phân trang và form tạo, sửa](../../web/src/features/admin-users/) thay dữ liệu mẫu trong Manage.tsx | `featurefe/minhhuy-quantriuser` · sau `e36ca0a` | Đối chiếu mã BE `47b5956`, chưa chạy Laravel | 104/104 test, lint, TypeScript và build đạt. Chrome với API mô phỏng ở 1440 và 390 px. | Commit 3 tiếp tục A03-02, A03-06–08 và vô hiệu hóa. Cần thử phiên thật và kiểm tra CORS cho Retry-After. |
 | 27/12/2026 · 23:37 | FE-MH-4 · A03-01–08, B02 · FE-MH-T4 | Hoàn thiện [quản trị người dùng](../../web/src/features/admin-users/) với hồ sơ, tối đa 5 đơn, xác nhận khóa, mở khóa và vô hiệu hóa. Kiểm tra lại phiên khi nhận 403. | `featurefe/minhhuy-quantriuser` · sau `876b3ae` | Laravel `47b5956` và Sanctum trong container riêng với SQLite tạm | 110/110 test đạt, lint 0 cảnh báo và 0 lỗi, build thành công. Đã thử đủ 6 API quản trị và đăng xuất hai tab. | Chưa thử trên MySQL. BE chưa trả `tong_chi_tieu`, FE cộng tất cả các trang đơn `da_thanh_toan` của đúng tài khoản. BE chưa lưu lý do. |
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#hien-tai) | FE-MH-4, 5, 6 · A03, B02 | Đối chiếu bản ghép quản trị người dùng, kiểm hồ sơ có đơn chờ và tổng chi tiêu theo thanh toán. | [#24](https://github.com/ThoKhang/CNM/pull/24) · `6e7298b` | BE `7fc40ba` + dữ liệu 3D cục bộ | [API quản trị](../../web/src/features/admin-users/api.ts) trả 200 cho danh sách, chi tiết và truy vấn đơn. Bộ thao tác mô phỏng đạt. | Kiểm khóa hai tab và thiết bị nhỏ trước 02/01. |
+| 28/12/2026 · 11:58 | FE-MH-6 · K01-03, H04-01, H04-02 | [Quản lý phiên](../../web/src/features/auth/sessionManager.ts) và [Axios](../../web/src/lib/http/client.ts) dùng `sessionEpoch` để loại phản hồi cũ. Đồng bộ khóa và đăng xuất, hủy yêu cầu, xóa cache riêng và chặn giỏ hàng ghi lại dữ liệu cũ. | `featurefe/minhhuy-dongbophien` · nền `5e6c683` | API mô phỏng | 137/137 test đạt, gồm 10 ca [đồng bộ phiên](../../web/tests/sessionSync.test.mjs). Lint 0 lỗi, 0 cảnh báo. Build thành công. | Cần đối chiếu với Công Huy trên Laravel khi khóa rồi mở lại tài khoản đang xem đơn. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -254,6 +255,8 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-MH-T4 · 27/12/2026 | Chrome 1280 × 900, hai tab cùng phiên admin. Giữ chậm phản hồi GET hồ sơ 200 của Laravel ở tab B, đăng xuất từ A. | Hủy yêu cầu cũ, không hiện lại hồ sơ | Logout trả 200. Tab B hủy yêu cầu, về đăng nhập và không còn bảng hay hộp thoại sau khi thả phản hồi. | Đạt trên Laravel với SQLite tạm và với API mô phỏng | [Kịch bản hai tab mô phỏng](../../web/scripts/check-admin-user-actions.cjs) |
 | FE-MH-4 · A03 · 28/12/2026 | Mở chi tiết khách sau khi tạo một đơn chưa thanh toán | Có đơn gần nhất, chưa cộng chi tiêu | Một đơn 15.020.000 đ, chi tiêu 0 đ | Đạt với API thật | [Chi tiết](../../web/src/features/admin-users/AdminUserDetailModal.tsx) |
 | FE-MH-5 · điều hướng · 28/12/2026 | Mở tài khoản và bấm Địa chỉ giao hàng | Chuyển trang và xử lý trạng thái phiên | Một lần bị header che, chạy lại đạt. Hai cỡ màn hình với API thật đều bấm được | Theo dõi | [Kịch bản](../../web/scripts/check-auth.cjs#L77) |
+| FE-MH-6 · T4 · 28/12/2026 | `node --test tests/sessionSync.test.mjs` và Chrome hai tab. Giữ phản hồi 200 của `/me` ở B rồi đăng xuất tại A. | B không khôi phục hồ sơ sau khi nhận phản hồi cũ | B hủy yêu cầu, về đăng nhập. Chỉ truyền `type` và `at`. Lỗi 401 đến muộn cũng không làm mất phiên mới. | Đạt với API mô phỏng | [Kiểm thử phiên](../../web/tests/sessionSync.test.mjs) · [Chrome](../../web/scripts/check-auth.cjs) |
+| FE-MH-6 · T3, T4 · 28/12/2026 | Chrome 1280 × 900 với BroadcastChannel và 390 × 900 với storage. B chờ GET chi tiết đơn tại `/orders/MH42/payment`. A nhận 403 `TAI_KHOAN_BI_KHOA` từ giỏ hàng. | Hủy GET tại B, cả hai tab yêu cầu đăng nhập lại và báo đúng lý do | GET bị hủy. Cả hai tab về `/dang-nhap` và báo tài khoản bị khóa. Thả phản hồi chậm không hiện lại đơn. Kiểm thử riêng xác nhận 403 thiếu quyền vẫn giữ phiên khi `/me` hợp lệ. | Đạt với API mô phỏng | [Kiểm thử hủy yêu cầu và xóa cache](../../web/tests/sessionSync.test.mjs) |
 
 ### Chốt bàn giao
 

@@ -1,10 +1,12 @@
-import axios from 'axios'
+import axios, { CanceledError, type AxiosRequestConfig } from 'axios'
 import { ApiError } from './ApiError'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** Chỉ bật khi có thể gửi lại thao tác ghi một lần sau lỗi 419. */
     retryOnCsrfMismatch?: boolean
+    /** Bản chụp cục bộ khi Axios nhận yêu cầu, không gửi lên máy chủ. */
+    sessionEpoch?: number
   }
 }
 
@@ -16,6 +18,7 @@ export const http = axios.create({
   withCredentials: true,
   withXSRFToken: true,
   timeout: 8000,
+  sessionEpoch: 0,
 })
 
 type Handler = (error: ApiError) => void
@@ -51,14 +54,32 @@ export async function ensureCsrfCookie(signal?: AbortSignal): Promise<void> {
 const writes = new Set(['post', 'patch', 'put', 'delete'])
 let sessionRequests = new AbortController()
 
+export function getSessionEpoch() {
+  return http.defaults.sessionEpoch!
+}
+
 export function abortSessionRequests() {
-  sessionRequests.abort()
+  const previous = sessionRequests
+  // Axios sao chép defaults đồng bộ, trước cả interceptor bất đồng bộ và bước lấy CSRF.
+  http.defaults.sessionEpoch = getSessionEpoch() + 1
   sessionRequests = new AbortController()
+  previous.abort()
+}
+
+function isPrivateRequest(config: AxiosRequestConfig) {
+  return /^\/api\/v1\/(?!products\b|health\b|categories\b|brands\b)/.test(config.url ?? '')
+}
+
+function checkSession(config?: AxiosRequestConfig) {
+  if (config && isPrivateRequest(config) && config.sessionEpoch !== getSessionEpoch()) {
+    throw new ApiError(new CanceledError())
+  }
 }
 
 http.interceptors.request.use(async config => {
   // Các API riêng tư gọi trực tiếp (ví dụ sổ địa chỉ) cũng phải dừng khi đổi phiên.
-  if (/^\/api\/v1\/(?!products\b|health\b)/.test(config.url ?? '')) {
+  checkSession(config)
+  if (isPrivateRequest(config)) {
     const session = sessionRequests.signal
     config.signal = config.signal
       ? AbortSignal.any([session, config.signal as AbortSignal])
@@ -70,17 +91,23 @@ http.interceptors.request.use(async config => {
   return config
 })
 
-http.interceptors.response.use(response => response, (error: unknown) => {
+http.interceptors.response.use(response => {
+  checkSession(response.config)
+  return response
+}, (error: unknown) => {
   // Lỗi GET cookie đã đi qua interceptor, không thông báo hai lần.
   if (error instanceof ApiError || !axios.isAxiosError(error)) throw error
-  const normalized = new ApiError(error)
   const config = error.config
+  // Lỗi cũ cũng không được thử lại 419 hoặc kết thúc phiên mới bằng 401/403.
+  checkSession(config)
+  const normalized = new ApiError(error)
   if (normalized.status === 419 && config?.retryOnCsrfMismatch === true &&
       writes.has(config.method ?? '')) {
     // Lượt thử lại đi qua interceptor lấy cookie mới và không được thử thêm.
     return http.request({ ...config, retryOnCsrfMismatch: false })
   }
-  if (isSessionError(normalized, config?.url)) {
+  if (isSessionError(normalized, config?.url) &&
+      (config?.sessionEpoch === undefined || config.sessionEpoch === getSessionEpoch())) {
     unauthorizedHandler?.(normalized)
     for (const listener of listeners) listener(normalized)
   }

@@ -186,10 +186,10 @@ function Verification({ token, email, resendAt }: ReturnType<typeof verification
 }
 
 export function VerifyEmailPage() {
-  const { status, sessionCheckFailed, user } = useAuth()
+  const { isCheckingSession, sessionCheckFailed, user } = useAuth()
   const context = verificationContext(useLocation(), user?.email)
   // AuthProvider có thể hủy các request và dựng lại cây route khi /me hoàn tất.
-  if (status === 'unknown' && !sessionCheckFailed) {
+  if (isCheckingSession && !sessionCheckFailed) {
     return <main className="status-page"><p role="status">{context.token ? 'Đang xác minh email...' : 'Đang kiểm tra phiên…'}</p></main>
   }
   return <Verification {...context} />

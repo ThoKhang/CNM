@@ -6,16 +6,16 @@ import { useAuth } from './useAuth'
 type Props = { children?: ReactNode }
 
 export function GuestOnlyRoute({ children }: Props) {
-  const { status, isAdmin, sessionCheckFailed } = useAuth()
-  if (status === 'unknown' && !sessionCheckFailed) return <p role="status">Đang kiểm tra phiên…</p>
+  const { status, isAdmin, isCheckingSession, sessionCheckFailed } = useAuth()
+  if (isCheckingSession && !sessionCheckFailed) return <p role="status">Đang kiểm tra phiên…</p>
   if (status === 'authenticated') return <Navigate replace to={isAdmin ? '/admin' : '/'} />
   return children ?? <Outlet />
 }
 
 export function RequireAuth({ children }: Props) {
-  const { status } = useAuth()
+  const { status, isCheckingSession } = useAuth()
   const location = useLocation()
-  if (status === 'unknown') return <p role="status">Đang kiểm tra phiên…</p>
+  if (isCheckingSession) return <p role="status">Đang kiểm tra phiên…</p>
   if (status !== 'authenticated') return <Navigate replace {...loginRedirect(location)} />
   return children ?? <Outlet />
 }
