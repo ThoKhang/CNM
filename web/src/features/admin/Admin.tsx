@@ -1,7 +1,9 @@
 import { Routes, Route, Navigate, useParams } from 'react-router'
 import { AdminLayout, Heading } from './Layout'
-import { Dashboard, AdminProfile } from './Dashboard'
-import { Users, Taxonomy, DemoProductPage, Stock } from './Manage'
+import { Dashboard } from './AdminDashboard'
+import { AdminProfile } from './Dashboard'
+import { Users, DemoProductPage, Stock } from './Manage'
+import { Taxonomy } from './Taxonomy'
 import { ProductEditor } from './products/ProductEditor'
 import { Products } from './products/Products'
 import { Sales, Ratings, MailLog } from './Operations'
@@ -27,8 +29,8 @@ export default function Admin() {
         <Route path="nguoi-dung/them" element={<Users edit />} />
         <Route path="nguoi-dung/:id" element={<Users />} />
         <Route path="nguoi-dung/:id/sua" element={<Users edit />} />
-        <Route path="danh-muc" element={<Taxonomy />} />
-        <Route path="thuong-hieu" element={<Taxonomy brand />} />
+        <Route path="danh-muc" element={<Taxonomy key="categories" />} />
+        <Route path="thuong-hieu" element={<Taxonomy key="brands" brand />} />
         <Route path="san-pham" element={<Products />} />
         <Route path="san-pham/them" element={<ProductEditor />} />
         <Route path="san-pham/:id" element={<ProductEditor />} />

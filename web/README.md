@@ -47,11 +47,11 @@ Có thể mở trực tiếp [Aero R1 Carbon](http://localhost:5173/xe-3d/aero-r
 - Dùng các nút **−**, **+**, **Tự xoay** và **Góc nhìn ban đầu**. Nút toàn màn hình xuất hiện khi trình duyệt hỗ trợ. Khi khung xe có tiêu điểm, có thể dùng các phím mũi tên, `+`, `-` và `Home`.
 - Năm mô hình minh họa được dựng từ ảnh tham khảo. Luôn xem thông số sản phẩm để chọn kích cỡ. Trình duyệt cần WebGL 2 để xoay xe. Nếu không khởi tạo được 3D, trang hiển thị ảnh và nút **Thử lại**.
 
-Trang chủ, bộ sưu tập và khu xem 3D dùng dữ liệu mẫu tại frontend. Trang chi tiết ưu tiên dữ liệu Laravel. Khi mất kết nối hoặc API chưa có sản phẩm mẫu, trang có bản xem trước và không cho đặt mua từ dữ liệu chưa xác nhận.
+Banner, danh mục, thương hiệu và các nhóm sản phẩm trang chủ dùng API Laravel, tương tự danh sách xe và trang chi tiết. Khu xem 3D dùng bộ mẫu tại frontend. Trang chi tiết có bản xem trước khi mất kết nối hoặc chưa nạp sản phẩm mẫu.
 
 ## 2. Thử kết nối backend
 
-Trang chủ hoạt động độc lập. Khi cần thử API, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`.
+Để hiển thị dữ liệu trang chủ, bộ lọc và màn quản trị danh mục/hãng, mở Docker Desktop rồi dùng **terminal khác** trong `CNM-be`. Màn quản trị yêu cầu phiên Laravel của tài khoản admin đang hoạt động.
 
 - Nếu chưa cài backend, làm theo mục 1 và 2 của `CNM-be/README.md` để tạo `.env` riêng và dựng container development.
 - Nếu đã chạy thành công và vừa dừng bằng `docker compose stop`, dùng `docker compose start`. Nếu đã gỡ container bằng `docker compose down`, dùng `docker compose up -d`.
