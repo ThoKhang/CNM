@@ -10,7 +10,7 @@ Khách tìm xe theo nhu cầu, chọn đúng màu, cỡ khung và bánh, đặt 
 
 **[Chạy giao diện React](../web/README.md)** trong `CNM/web`. Dự án Vite đã được tạo sẵn. Trang mẫu chạy độc lập. Để thử kết nối Laravel và MySQL, làm theo `CNM-be/README.md`. Docker nạp SQL khi tạo volume mới. Không chạy tệp SQL ở gốc `CNM` vì tệp có lệnh xóa bảng.
 
-1. Trang chủ, danh sách, chi tiết xe, tài khoản, giỏ và quản trị danh mục/hãng gọi API. Trang kiểm tra giỏ chưa tạo đơn thật. Xem [việc cần ghép sau PR #18 backend](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai).
+1. **29/12/2026** · Đã đặt được đơn từ giỏ và build thành công. Xem [việc từng thành viên](https://github.com/ThoKhang/CNM-be/blob/develop/docs/11-cong-viec-tung-thanh-vien.md#ra-soat-2912), [thứ tự sửa và cách chạy lại](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#kiem-tra-lai).
 2. Mở lịch và hai phiếu mang tên mình. Chốt với người phối hợp trường dữ liệu, lỗi và ngày bàn giao. Tạo nhánh theo mẫu trong phiếu.
 3. Khi hoàn thành một đầu việc, cập nhật phiếu ở **đúng repo**, gắn PR và bằng chứng kiểm thử. Người duyệt đối chiếu bảng kiểm chung trước khi đánh dấu đạt.
 

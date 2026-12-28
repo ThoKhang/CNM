@@ -7,16 +7,51 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | Đã kiểm 5 xe 3D và sửa build trên máy chung. Trang chat và lịch sử vẫn dùng dữ liệu trong React. |
+| Trạng thái | **29/12** · Đã có giao diện tư vấn mẫu. Chưa nối phiên, tin nhắn, trả lời có nguồn và tiếp quản thật. |
 | Người duyệt đề xuất | Nguyễn Huỳnh (NH) |
 | Tên dùng trên nhánh | `thokhang` |
 | Nhánh FE mẫu | `featurefe/thokhang-chatbot` |
 | Commit và tiêu đề PR mẫu | `featurefe/thokhang-chatbot: Hiển thị thẻ xe và nguồn tư vấn` |
 | Giờ dự kiến | 17 giờ FE ở mức cơ sở, tổng hai repo 47–62 giờ |
-| Phối hợp trong buổi tới | Nhận cấu trúc nguồn và phiên từ BE, SKU từ Huỳnh và Đức Huy, trạng thái đăng nhập từ Minh Huy, đường dẫn đơn từ Công Huy. |
+| Phối hợp trong buổi tới | Chốt bộ lọc với Huỳnh, dữ liệu xe với Đức Huy, nguồn được duyệt với Châu và cách chạy hàng đợi với Minh Huy. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Cập nhật ngày 29/12/2026
+
+<a id="ra-soat-2912"></a>
+
+[Việc được giao](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Báo cáo và kiểm thử](#bao-cao) · [Cách chạy lại](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai)
+
+**Việc tiếp theo** · Nối phiên và tin nhắn trước, sau đó thử thẻ xe có nguồn và bàn giao cho nhân viên. **Mốc phối hợp dự kiến** · 31/12 · tích hợp, 04/01 · B04.
+
+| Phần rà soát | Kết quả |
+| --- | --- |
+| Đã thực hiện và kiểm tra | Trang /tu-van mở được. Máy chủ đã có năm API phiên và tin nhắn. Năm đường dẫn mô hình GLB trả 200 trong lần kiểm tra tài nguyên. |
+| Lỗi hoặc phần chưa đủ bằng chứng | Chat.tsx còn dùng useDemo và example(), nên câu trả lời trên màn hình chưa chứng minh chatbot đọc dữ liệu xe. Studio đang dựng xe bằng makeBicycle. Tệp GLB truy cập được vẫn cần nối vào trình xem nếu dùng mô hình theo xe. |
+| Phiên bản kiểm tra | FE [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) · BE [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac). Kiểm tra trên mã đã ghép từ trước, không có PR mới của thành viên ở repo này trong đợt 9 PR. |
+
+### Hướng dẫn sửa và kiểm tra lại
+
+[Chat.tsx](../../web/src/features/support/Chat.tsx) · [scene.ts](../../web/src/features/studio/scene.ts) · [productSelection.ts](../../web/src/features/catalog/productSelection.ts)
+
+1. Tách dữ liệu mẫu khỏi chế độ dùng API. Tạo hoặc chọn phiên bằng `POST /chat/sessions` và `GET /chat/sessions`, lấy chi tiết phiên rồi tải lịch sử bằng `GET /chat/sessions/{id}/messages` với after_id và per_page.
+2. Khi gửi, tạo một UUID cho `ma_yeu_cau`, giữ nguyên mã nếu thử lại. Gửi `noi_dung` tối đa 1.000 ký tự. Gộp bản trả về theo ID để tránh lặp. Khi BE mới lưu tin khách, hiển thị đang chờ hoặc chưa có phản hồi.
+3. Hiển thị thẻ xe từ SKU, giá, tồn, liên kết và trích dẫn do BE trả. Đổi tiêu chí giá hoặc cỡ trong cùng phiên, chỉ cập nhật phần vừa đổi. Nếu thiếu nguồn thì báo rõ hoặc cho yêu cầu hỗ trợ.
+4. Khi BE có handoff, hiển thị chờ, đã nhận và kết thúc. Kiểm tra nhân viên nhận một lần, bot ngừng trả lời, khách khác không đọc được lịch sử. Thử bàn phím, 390 px và desktop.
+5. Với trình xem 3D, lấy URL theo đúng mẫu xe, tải GLB khi có, giữ phương án dự phòng khi tệp lỗi. Ghi riêng bằng chứng dựng đúng xe và bằng chứng trò chuyện.
+
+**Điều kiện bàn giao** · Tải lại và mở hai tab không mất hoặc lặp tin. Đổi tài khoản không thấy phiên trước. Ảnh chụp cần có mã phiên đã che, thẻ SKU, nguồn, thời gian phản hồi và trạng thái nhân viên.
+
+**Kiểm tra chung ngày 29/12** · Lint không có cảnh báo, 139/139 test đạt và build thành công. Đường dẫn API nghiệp vụ dùng tiền tố `/api/v1`.
+
+**Phạm vi [nhật ký](#bao-cao)** · Các ca tích hợp tài khoản, đơn, thư và chat ghi theo lượt sau 9 PR (`aa4b193` và `bc2e99c`). Lượt sau hai bản sửa kiểm tra lại trang chủ, bộ lọc, ảnh và bộ test tự động. Các bước còn thiếu ở trên là hướng dẫn cho lần chạy tiếp theo.
+
+<a id="moc-2812"></a>
+
+<details>
+<summary>Lịch sử ngày 28/12 · dùng để so sánh với kết quả mới</summary>
 
 ## Cập nhật ngày 28/12/2026
 
@@ -34,6 +69,8 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 4. **03–06/01 · FE-TK-5, 6.** T4 đo từ lúc nhấn gửi đến thông tin hữu ích đầu tiên và kết quả đầy đủ. Tách tra cứu trực tiếp và tư vấn. Thử khách vãng lai, hai người dùng và nhân viên ở màn nhỏ và desktop. Giao Châu ảnh, video, phiên bản FE và BE đã kiểm.
 
 **Bản làm việc đã kiểm.** FE `cdebafb` với bản sửa cục bộ ở `Manage.tsx` và `Product.tsx`, ghép BE `7fc40ba` có thêm bộ 3D. Trong `CNM/web`, `npm run lint` sạch, `npm test` đạt 127/127 và `npm run build` thành công. Phần cục bộ chưa có trong hai mã commit trên.
+
+</details>
 
 <details>
 <summary>Lịch sử kiểm tra ngày 27/12 sau 6 PR · giữ để đối chiếu</summary>
@@ -79,7 +116,7 @@ Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-c
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 28/12/2026](#hien-tai) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -135,14 +172,14 @@ NH chừa vùng widget, MH cung cấp trạng thái phiên, DH cung cấp URL v�
 
 ## Việc phải giao tại FE
 
-Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 28/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
+Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 29/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
 
-- [ ] **FE-TK-1 · 20–22/12** — **Đã có trang tư vấn mẫu, còn thử bàn phím.** Vẽ luồng tư vấn và chuyển người thật. Chốt payload với BE. Dựng widget bàn phím dùng được, nội dung an toàn, nút đóng và trạng thái chờ.
-- [ ] **FE-TK-2 · 25–28/12** — **Chưa nối giao diện với 5 API đã ghép ở BE #26.** Tích hợp phiên mới, lịch sử phân trang, tải tiếp, gửi với mã chống lặp, giữ đúng thứ tự. Dọn cache khi đổi người. Gắn widget vào giao diện chung NH.
-- [ ] **FE-TK-3 · 29–30/12** — **Có thẻ mẫu, chưa có giá và nguồn do BE xác nhận.** Hiện trích dẫn theo nhãn, thẻ SKU, giá VND và link sản phẩm do server trả. Thêm phản hồi thiếu cỡ, hết hàng, yêu cầu đăng nhập khi tra đơn và liên kết đơn riêng.
-- [ ] **FE-TK-4 · 31/12–02/01** — **Có giao diện nhân viên, chưa nối tiếp quản.** Yêu cầu nhân viên, nhãn chờ, admin tìm và nhận phiên, trả lời trực tiếp, đóng phiên. Chặn bot chen lời, polling có dừng, xử lý timeout, 429 và retry.
-- [ ] **FE-TK-5 · 03–06/01** — **Đã thử hiển thị, chưa kiểm toàn luồng ở máy mới.** Chạy ca E2E với hai tài khoản và khách. Kiểm bản build trên máy mới, ghi mã FE tương thích BE và kết quả demo. Gửi ảnh và giới hạn thực cho NC.
-- [ ] **FE-TK-6 · 27/12–04/01** — **Thiếu tiêu chí nhiều lượt và số đo phản hồi.** Lưu ý định hiển thị theo phiên, hiển thị tiêu chí đang hiểu và cho sửa từng tiêu chí. Gắn ID yêu cầu cho từng lượt, bỏ phản hồi cũ sau đổi phiên. Đo từ bấm gửi đến thẻ/câu có ích và kết quả hoàn chỉnh, tách trường hợp rút gọn.
+- [ ] **FE-TK-1 · 20–22/12** — **Giao diện mẫu mở được, còn thử bàn phím.** Vẽ luồng tư vấn và chuyển người thật. Chốt payload với BE. Dựng widget bàn phím dùng được, nội dung an toàn, nút đóng và trạng thái chờ.
+- [ ] **FE-TK-2 · 25–28/12** — **Chưa nối năm API phiên và tin.** Tích hợp phiên mới, lịch sử phân trang, tải tiếp, gửi với mã chống lặp, giữ đúng thứ tự. Dọn cache khi đổi người. Gắn widget vào giao diện chung NH.
+- [ ] **FE-TK-3 · 29–30/12** — **Thẻ mẫu chưa có nguồn và giá thật.** Hiện trích dẫn theo nhãn, thẻ SKU, giá VND và link sản phẩm do server trả. Thêm phản hồi thiếu cỡ, hết hàng, yêu cầu đăng nhập khi tra đơn và liên kết đơn riêng.
+- [ ] **FE-TK-4 · 31/12–02/01** — **Chưa nối tiếp quản hai phía.** Yêu cầu nhân viên, nhãn chờ, admin tìm và nhận phiên, trả lời trực tiếp, đóng phiên. Chặn bot chen lời, polling có dừng, xử lý timeout, 429 và retry.
+- [ ] **FE-TK-5 · 03–06/01** — **Build qua, chờ thử xuyên suốt trên máy mới.** Chạy ca E2E với hai tài khoản và khách. Kiểm bản build trên máy mới, ghi mã FE tương thích BE và kết quả demo. Gửi ảnh và giới hạn thực cho NC.
+- [ ] **FE-TK-6 · 27/12–04/01** — **Chưa có chứng cứ giữ lọc và độ trễ nhiều lượt.** Lưu ý định hiển thị theo phiên, hiển thị tiêu chí đang hiểu và cho sửa từng tiêu chí. Gắn ID yêu cầu cho từng lượt, bỏ phản hồi cũ sau đổi phiên. Đo từ bấm gửi đến thẻ/câu có ích và kết quả hoàn chỉnh, tách trường hợp rút gọn.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -171,7 +208,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trần Văn Thọ K
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Đọc báo cáo ngày 28/12.** Đã bổ sung các dòng công việc còn thiếu trong bảng dưới, kèm mã phiên bản có thể đối chiếu. Các kết quả tích hợp do người rà soát tổng hợp. Giữ riêng phần tự kiểm và chữ ký duyệt. Các dòng “Chưa chạy” cũ chỉ phản ánh thời điểm ghi nhận, xem [kết quả mới](#hien-tai) và các dòng có ngày để đối chiếu.
+**Đọc báo cáo ngày 29/12.** Xem [kết quả và hướng dẫn hiện tại](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và PR sau khi hoàn thành.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -181,8 +218,9 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | --- | --- | --- | --- | --- | --- | --- |
 | 25/12/2026 · **Kiểm tra chung** | FE-TK-1, 5 · K12, A13 | Đã tích hợp FE, cập nhật hướng dẫn ở `a68cc9b` | `7954182` | `7dcdc53` | 40/40 bài FE đạt. Đã xem 82 đường dẫn ở hai cỡ. Chat dùng kịch bản | Nối phiên và nguồn, đo T4 |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-TK-1 đến FE-TK-6 · K12, A13, B04, B06 | [Rà màn tư vấn, lịch sử và hỗ trợ trực tiếp](#sau-6-pr) | `c274890` | `d6ff801` | Câu trả lời và phiên còn lấy từ dữ liệu mẫu. | Ghép API phiên trước, sau đó thẻ SKU, nguồn, chuyển nhân viên và đo. |
-| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#hien-tai) | FE-TK-1, 2, 4 · K12, A13 | Có khung tư vấn, lịch sử, thẻ xe và màn nhân viên. Đối chiếu tích hợp sau khi BE đã có phiên. | [#13](https://github.com/ThoKhang/CNM/pull/13) · `5aae155` và `cdebafb` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Chat](../../web/src/features/support/Chat.tsx) còn đọc dữ liệu mẫu, chưa gọi API lịch sử. | 29/12 nối tạo phiên, gửi và đọc tin. |
-| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#hien-tai) | Tích hợp FE · K04, K06 | Sửa TS6133 ở Manage, sửa điều hướng Đi Học 01 và kiểm liên kết phòng 3D cùng bộ dữ liệu BE. | `cdebafb` + sửa cục bộ | BE `7fc40ba` + dữ liệu 3D cục bộ | [Chi tiết](../../web/src/features/catalog/Product.tsx) đọc đủ 5 xe, cỡ L hết hàng không thêm được, giữ tham số khi chuyển sang mã cũ. | Ghi SHA sau khi chia sẻ bản sửa. Kiểm lại trên máy khác. |
+| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-TK-1, 2, 4 · K12, A13 | Có khung tư vấn, lịch sử, thẻ xe và màn nhân viên. Đối chiếu tích hợp sau khi BE đã có phiên. | [#13](https://github.com/ThoKhang/CNM/pull/13) · `5aae155` và `cdebafb` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Chat](../../web/src/features/support/Chat.tsx) còn đọc dữ liệu mẫu, chưa gọi API lịch sử. | 29/12 nối tạo phiên, gửi và đọc tin. |
+| 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | Tích hợp FE · K04, K06 | Sửa TS6133 ở Manage, sửa điều hướng Đi Học 01 và kiểm liên kết phòng 3D cùng bộ dữ liệu BE. | `cdebafb` + sửa cục bộ | BE `7fc40ba` + dữ liệu 3D cục bộ | [Chi tiết](../../web/src/features/catalog/Product.tsx) đọc đủ 5 xe, cỡ L hết hàng không thêm được, giữ tham số khi chuyển sang mã cũ. | Ghi SHA sau khi chia sẻ bản sửa. Kiểm lại trên máy khác. |
+| 29/12/2026 · **Kiểm tra chung** | FE-TK-1 đến FE-TK-6 · rà soát | [Chat.tsx](../../web/src/features/support/Chat.tsx) · Đã có giao diện tư vấn mẫu. Chưa nối phiên, tin nhắn, trả lời có nguồn và tiếp quản thật. | [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) | [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac) | [Kết quả kiểm tra](#hien-tai) · Lint không có cảnh báo, 139/139 test đạt và build thành công. | Nối phiên và tin nhắn trước, sau đó thử thẻ xe có nguồn và bàn giao cho nhân viên. 31/12 · tích hợp, 04/01 · B04 |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -198,6 +236,8 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-TK-2 · sau 6 PR · 27/12/2026 | Rà hàm send và dữ liệu lịch sử trong Chat.tsx | Tin và lịch sử lấy từ API theo đúng chủ | useDemo và example(s) tạo nội dung cục bộ | Chưa tích hợp | [Hội thoại](../../web/src/features/support/Chat.tsx#L128) |
 | K06 · tích hợp phòng xe · 28/12/2026 | Mở từng trang, xem ảnh, xoay và phóng to rồi quay lại ảnh | Đúng giá, SKU và mô hình | 5/5 API chi tiết trả 200. Kiểm thêm Đi Học 01 cỡ L và chuyển hướng cũ | Đạt trên máy chung | [Viewer](../../web/src/features/studio/Viewer.tsx) |
 | FE-TK-2 · tích hợp · 28/12/2026 | Mở trang tư vấn và lịch sử bằng phiên khách | Đọc phiên và tin từ Laravel | Còn dữ liệu React, chưa có gọi API chat | Chưa ghép | [Chat](../../web/src/features/support/Chat.tsx) |
+| Tư vấn · 29/12 | Đọc luồng gửi tại Chat.tsx | Lưu và nhận qua API | Vẫn dùng useDemo và example() | **Chưa nối** | [Chat.tsx](../../web/src/features/support/Chat.tsx) · [Mốc kiểm tra](#hien-tai) |
+| Mô hình xe · 29/12 | Kiểm tra tệp và đường dựng trong scene.ts | Tải đúng mẫu được chọn | 5 GLB trả 200, trình xem đang dùng makeBicycle | **Mới đạt phần tệp** | [scene.ts](../../web/src/features/studio/scene.ts) · [Mốc kiểm tra](#hien-tai) |
 
 ### Chốt bàn giao
 
