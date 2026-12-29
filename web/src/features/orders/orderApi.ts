@@ -1,11 +1,11 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
-import { http, withCsrf } from '../../lib/http'
+import { http } from '../../lib/http'
 
-export type CheckoutInput = {
-  nguon: 'gio_hang'
-  ma_dia_chi: string
-  dong: { ma_chi_tiet_gio_hang: string; so_luong: number }[]
-}
+export type CheckoutSelection =
+  | { nguon: 'gio_hang'; dong: { ma_chi_tiet_gio_hang: string; so_luong: number }[] }
+  | { nguon: 'mua_ngay'; dong: [{ ma_bien_the: string; so_luong: number }] }
+
+export type CheckoutInput = CheckoutSelection & { ma_dia_chi: string }
 
 export type OrderTotals = {
   tam_tinh: number
@@ -25,7 +25,7 @@ type PurchasedLine = {
 export type OrderQuote = OrderTotals & {
   ma_bao_gia: string
   het_han: string
-  dong: (PurchasedLine & { ma_chi_tiet_gio_hang: string })[]
+  dong: (PurchasedLine & { ma_chi_tiet_gio_hang?: string })[]
 }
 
 export type OrderSummary = OrderTotals & {
@@ -88,9 +88,10 @@ async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<T> {
 const orders = '/api/v1/orders'
 
 async function post<T>(path: string, body: object, key?: string) {
-  const response = await call(() => withCsrf(() => http.post<Envelope<T>>(
-    path, body, key ? { headers: { 'Idempotency-Key': key } } : undefined,
-  )))
+  const response = await call(() => http.post<Envelope<T>>(path, body, {
+    retryOnCsrfMismatch: true,
+    headers: key ? { 'Idempotency-Key': key } : undefined,
+  }))
   return response.data
 }
 

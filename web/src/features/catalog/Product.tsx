@@ -361,9 +361,16 @@ function Purchase({ product, active }: { product: ProductData; active: Sku }) {
           {favoriteBike && <Favorite bike={favoriteBike} />}
         </div>
       )}
-      <button className="primary" disabled={!line || busy} onClick={add}>
-        <ShoppingBag size={18} /> {busy ? 'Đang thêm vào giỏ…' : 'Thêm vào giỏ'}
-      </button>
+      <div className="pair">
+        <button className="secondary" disabled={!line || busy} onClick={add}>
+          <ShoppingBag size={18} /> {busy ? 'Đang thêm vào giỏ…' : 'Thêm vào giỏ'}
+        </button>
+        <button className="primary" disabled={!line || busy} onClick={() => {
+          if (!line || running.current) return
+          const params = new URLSearchParams({ ma_bien_the: line.ma_bien_the, sl: String(line.so_luong) })
+          navigate(`/thanh-toan/mua-ngay/${encodeURIComponent(product.duong_dan_tinh)}?${params}`)
+        }}><Zap size={18} /> Mua ngay</button>
+      </div>
       {mutation.error && (
         <p role="alert" className="danger">
           {mutation.error.message}
