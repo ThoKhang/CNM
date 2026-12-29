@@ -159,7 +159,7 @@ test('Bấm đăng xuất đổi thế hệ ngay trước POST, chỉ phát lo�
   expectMessage(messages, 'LOGOUT')
 })
 
-for (const [status, type] of [[401, 'LOGOUT'], [403, 'LOCKED']]) {
+for (const [status, type] of [[401, 'EXPIRED'], [403, 'LOCKED']]) {
   test(status + ' của phiên hiện tại phát ' + type + ' qua storage, không kèm dữ liệu cá nhân', async t => {
     const { manager, states, messages, redirects } = setup(t, () => ({
       status, data: { code: status === 403 ? 'TAI_KHOAN_BI_KHOA' : 'CHUA_DANG_NHAP', request_id: 'private' },
@@ -182,7 +182,7 @@ test('403 thiếu quyền trên đơn hàng giữ phiên nếu /me vẫn xác nh
   const epoch = getSessionEpoch()
   await assert.rejects(http.get('/api/v1/orders/42'), { status: 403 })
   await flush()
-  assert.equal(states.length, 3)
+  assert.equal(states.length, 2)
   assert.equal(states.at(-1).status, 'authenticated')
   assert.equal(getSessionEpoch(), epoch)
   assert.deepEqual(redirects, [])

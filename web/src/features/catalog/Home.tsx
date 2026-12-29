@@ -5,18 +5,20 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import { scrollBehavior } from '../../components/storeMotion'
 import { http } from '../../lib/http'
 import { CatalogCard } from './CatalogCard'
+import { homeBrandSections } from './brands'
+import type { BrandOption } from './catalogApi'
 import type { ProductData } from './productSelection'
+import { previewBike } from './sample'
 import { Studio } from '../studio/Showroom'
 import { Guide, Story } from './About'
 import './home.css'
 
 type Banner = { tieu_de: [string, string]; anh: string; danh_muc: string; mo_hinh: string; nhan: string; mo_ta_anh: string }
 type HomeCategory = { ma_danh_muc: string; ten_danh_muc: string; duong_dan_tinh: string }
-type HomeBrand = { ma_thuong_hieu: string; ten_thuong_hieu: string; duong_dan_tinh: string; logo_url: string | null }
 type HomeData = {
   banner: Banner[]
   danh_muc: HomeCategory[]
-  thuong_hieu: HomeBrand[]
+  thuong_hieu: BrandOption[]
   moi: ProductData[]
   noi_bat: ProductData[]
   ban_chay: ProductData[]
@@ -74,6 +76,7 @@ function Cover({ rides }: { rides: Banner[] }) {
   const [current, setCurrent] = useState(0)
   const active = wrap(current, rides.length)
   const ride = rides[active]
+  const preview = previewBike(ride.mo_hinh)
   const move = (step: number) => setCurrent((i) => wrap(i + step, rides.length))
   const swipe = useSwipe(move)
   return (
@@ -86,9 +89,10 @@ function Cover({ rides }: { rides: Banner[] }) {
       <div className="cover-backdrop">
         {rides.map((item, i) => (
           <img
-            key={item.mo_hinh}
+            key={item.anh}
             className={'cover-art' + (active === i ? ' is-current' : '')}
             src={item.anh}
+            onError={(event) => { event.currentTarget.hidden = true }}
             alt={item.mo_ta_anh}
             aria-hidden={active !== i}
             fetchPriority={i === 0 ? 'high' : 'low'}
@@ -109,14 +113,16 @@ function Cover({ rides }: { rides: Banner[] }) {
                 </span>
               ))}
             </h1>
-            <p className="cover-description">{bannerDescriptions[ride.mo_hinh]}</p>
+            <p className="cover-description">{bannerDescriptions[ride.mo_hinh] ?? ride.mo_ta_anh}</p>
             <div className="cover-links">
               <Link className="cta" to={'/xe-dap?' + new URLSearchParams({ danh_muc: ride.danh_muc })}>
                 Xem dòng xe <ArrowUpRight size={19} />
               </Link>
-              <Link className="text-link" to={'/xe-3d/' + ride.mo_hinh}>
-                <Box size={19} /> Xem xe 3D
-              </Link>
+              {preview?.wheel && (
+                <Link className="text-link" to={'/xe-3d/' + preview.id}>
+                  <Box size={19} /> Xem xe 3D
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -132,7 +138,7 @@ function Cover({ rides }: { rides: Banner[] }) {
                   onClick={() => setCurrent(i)}
                 />
               ))}
-              <i style={{ transform: 'translateX(' + active * 100 + '%)' }} />
+              <i style={{ width: 100 / rides.length + '%', transform: 'translateX(' + active * 100 + '%)' }} />
             </div>
             <span>{twoDigits(rides.length)}</span>
             <Arrows label="Ảnh" move={move} />
@@ -298,6 +304,11 @@ export function Storefront() {
 }
 
 function HomeCatalog({ home }: { home: HomeData }) {
+  const { catalog, demo } = homeBrandSections(home.thuong_hieu)
+  const brandSections = [
+    ...(catalog.length ? [{ key: 'catalog', title: 'Thương hiệu', ariaLabel: 'Thương hiệu xe đạp', items: catalog }] : []),
+    ...(demo.length ? [{ key: 'demo', title: 'Xe minh họa 3D', ariaLabel: 'Nhóm xe minh họa 3D', items: demo }] : []),
+  ]
   const bySlug = new Map(home.danh_muc.map((category) => [category.duong_dan_tinh, category]))
   const collections = Object.entries(collectionDetails).flatMap(([slug, { cover, caption }]) => {
     const category = bySlug.get(slug)
@@ -321,18 +332,33 @@ function HomeCatalog({ home }: { home: HomeData }) {
       {home.banner.length > 0 && <Cover rides={home.banner} />}
       {collections.length > 0 && <Collections collections={collections} />}
       {groups.length > 0 && <ProductRail groups={groups} />}
-      {home.thuong_hieu.length > 0 && (
-        <nav className="bike-brands" aria-label="Thương hiệu xe đạp">
-          <strong>Thương hiệu</strong>
-          <div>
-            {home.thuong_hieu.map((brand) => (
-              <Link key={brand.ma_thuong_hieu} to={'/xe-dap?thuong_hieu=' + brand.duong_dan_tinh}>
-                {brand.logo_url && <img src={brand.logo_url.startsWith('/api/') ? (http.defaults.baseURL ?? '') + brand.logo_url : brand.logo_url} alt="" width={28} height={28} />}
-                {brand.ten_thuong_hieu}
-              </Link>
-            ))}
-          </div>
-        </nav>
+      {brandSections.length > 0 && (
+        <section className="bike-brands-section" aria-label="Thương hiệu và xe minh họa">
+          {brandSections.map(({ key, title, ariaLabel, items }) => (
+            <nav key={key} className={'bike-brands' + (key === 'demo' ? ' is-demo' : '')} aria-label={ariaLabel}>
+              <strong>{title}</strong>
+              <div>
+                {items.map(({ duong_dan_tinh: slug, ten_thuong_hieu: name, logo_url: logo }) => (
+                  <Link key={slug} to={'/xe-dap?' + new URLSearchParams({ thuong_hieu: slug })}>
+                    {logo && (
+                      <img
+                        key={logo}
+                        src={logo.startsWith('/api/') ? (http.defaults.baseURL ?? '') + logo : logo}
+                        alt=""
+                        width={28}
+                        height={28}
+                        loading="lazy"
+                        onError={(event) => { event.currentTarget.hidden = true }}
+                      />
+                    )}
+                    <span>{name}</span>
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          ))}
+        </section>
       )}
     </>
   )

@@ -69,6 +69,65 @@ test('Trang chủ hiển thị khung cửa hàng và chỉ hiện số lượng 
   const customer = render({ user, status: 'authenticated', isUser: true })
   assert.match(customer, /aria-label="Giỏ hàng, 3 sản phẩm"/)
   assert.match(customer, /class="bag-count">3<\/span>/)
+  assert.match(customer, /Xe minh họa 3D/)
+  assert.match(customer, /href="\/xe-dap\?thuong_hieu=aero"/)
+
+  client.setQueryData(['store-home'], prev => ({
+    ...prev,
+    thuong_hieu: [
+      { ma_thuong_hieu: '1', ten_thuong_hieu: 'Giant', duong_dan_tinh: 'giant', logo_url: null },
+      { ma_thuong_hieu: '2', ten_thuong_hieu: 'Aero', duong_dan_tinh: 'aero', logo_url: null },
+    ],
+  }))
+  const mixed = render({ user: null, status: 'guest', isUser: false })
+  assert.match(mixed, /aria-label="Thương hiệu xe đạp"/)
+  assert.match(mixed, /aria-label="Nhóm xe minh họa 3D"/)
+  assert.match(mixed, /href="\/xe-dap\?thuong_hieu=giant"/)
+  assert.match(mixed, /href="\/xe-dap\?thuong_hieu=aero"/)
+})
+
+test('Trang cửa hàng tách nhóm thương hiệu, giữ thương hiệu đang chọn và xử lý khi chưa có sản phẩm', async t => {
+  const server = await createServer({
+    configFile: false,
+    envDir: false,
+    appType: 'custom',
+    define: { 'import.meta.env.VITE_CART_MODE': JSON.stringify('api') },
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, watch: null },
+  })
+  t.after(() => server.close())
+  const { default: App } = await server.ssrLoadModule('/src/App.tsx')
+  const { ThemeProvider } = await server.ssrLoadModule('/src/components/Theme.tsx')
+  const { AuthContext } = await server.ssrLoadModule('/src/features/auth/useAuth.ts')
+  const client = new QueryClient()
+  t.after(() => client.clear())
+  globalThis.window = { location: { origin: 'http://localhost:5173' } }
+  t.after(() => { delete globalThis.window })
+
+  client.setQueryData(['catalog-categories'], [
+    { ma_danh_muc: '1', ma_danh_muc_cha: null, ten_danh_muc: 'Xe đạp', duong_dan_tinh: 'xe-dap' },
+  ])
+  client.setQueryData(['catalog-brands'], [
+    { ma_thuong_hieu: '1', ten_thuong_hieu: 'Giant', duong_dan_tinh: 'giant' },
+    { ma_thuong_hieu: '2', ten_thuong_hieu: 'CamelBak', duong_dan_tinh: 'camelbak' },
+    { ma_thuong_hieu: '3', ten_thuong_hieu: 'Aero', duong_dan_tinh: 'aero' },
+  ])
+  client.setQueryData(['catalog', 'danh_muc%5B%5D=xe-dap&thuong_hieu%5B%5D=camelbak'], {
+    data: [],
+    meta: { page: 1, total: 0, last_page: 1, bo_loc: { mau: [], khung: [], banh: [], ma_thuong_hieu: ['1', '3'] } },
+  })
+
+  const html = renderToStaticMarkup(
+    h(MemoryRouter, { initialEntries: ['/xe-dap?thuong_hieu=camelbak'] },
+      h(QueryClientProvider, { client },
+        h(AuthContext.Provider, { value: { user: null, status: 'guest', isUser: false } },
+          h(ThemeProvider, null, h(App))))),
+  )
+  assert.match(html, /<legend>Thương hiệu<\/legend>/)
+  assert.match(html, /<legend>Xe minh họa 3D<\/legend>/)
+  assert.match(html, /aria-label="Bỏ lọc CamelBak"/)
+  assert.match(html, /<input type="checkbox" checked=""\/><span>CamelBak<\/span>/)
+  assert.match(html, /Chưa có sản phẩm phù hợp/)
 })
 
 test('Đăng nhập từ cửa hàng giữ đúng biến thể hoặc giỏ hàng đang xem', () => {
