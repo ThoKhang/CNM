@@ -1,11 +1,12 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
-import { http, withCsrf } from '../../lib/http'
+import { http } from '../../lib/http'
+import type { CartResponse } from '../cart/api'
 
-export type CheckoutInput = {
-  nguon: 'gio_hang'
-  ma_dia_chi: string
-  dong: { ma_chi_tiet_gio_hang: string; so_luong: number }[]
-}
+export type CheckoutSelection =
+  | { nguon: 'gio_hang'; dong: { ma_chi_tiet_gio_hang: string; so_luong: number }[] }
+  | { nguon: 'mua_ngay'; dong: [{ ma_bien_the: string; so_luong: number }] }
+
+export type CheckoutInput = CheckoutSelection & { ma_dia_chi: string }
 
 export type OrderTotals = {
   tam_tinh: number
@@ -25,11 +26,13 @@ type PurchasedLine = {
 export type OrderQuote = OrderTotals & {
   ma_bao_gia: string
   het_han: string
-  dong: (PurchasedLine & { ma_chi_tiet_gio_hang: string })[]
+  dong: (PurchasedLine & { ma_chi_tiet_gio_hang?: string })[]
 }
 
 export type OrderSummary = OrderTotals & {
   ma_hien_thi_don_hang: string
+  ma_nguoi_dung: string
+  ten_nguoi_nhan?: string
   trang_thai_don_hang: string
   trang_thai_thanh_toan: string
   ngay_dat: string
@@ -41,6 +44,8 @@ export type OrderDetail = OrderSummary & {
   so_dien_thoai_nhan: string
   dia_chi_giao_hang: string
   ghi_chu: string | null
+  ly_do_huy: string | null
+  lich_su: { trang_thai_moi: string; ghi_chu: string | null; ngay_tao: string }[]
   dong: (PurchasedLine & { ma_chi_tiet_don_hang: string })[]
 }
 
@@ -54,6 +59,18 @@ type OrderPage = {
   current_page: number
   last_page: number
 }
+
+export type OrderFilters = {
+  q?: string
+  trang_thai_don_hang?: string
+  trang_thai_thanh_toan?: string
+  tu_ngay?: string
+  den_ngay?: string
+}
+
+export type OrderTransition =
+  | { trang_thai_don_hang: 'da_xac_nhan' | 'dang_giao' | 'da_giao' }
+  | { trang_thai_don_hang: 'da_huy'; ly_do_huy: string; da_nhan_lai_hang?: boolean }
 
 type Envelope<T> = { data: T }
 
@@ -86,11 +103,22 @@ async function call<T>(request: () => Promise<AxiosResponse<T>>): Promise<T> {
 }
 
 const orders = '/api/v1/orders'
+const adminOrders = '/api/v1/admin/orders'
 
 async function post<T>(path: string, body: object, key?: string) {
-  const response = await call(() => withCsrf(() => http.post<Envelope<T>>(
-    path, body, key ? { headers: { 'Idempotency-Key': key } } : undefined,
-  )))
+  const response = await call(() => http.post<Envelope<T>>(path, body, {
+    retryOnCsrfMismatch: true,
+    headers: key ? { 'Idempotency-Key': key } : undefined,
+  }))
+  return response.data
+}
+
+function list(path: string, page: number, filters: OrderFilters, signal: AbortSignal) {
+  return call(() => http.get<OrderPage>(path, { params: { ...filters, page }, signal }))
+}
+
+async function detail(path: string, signal: AbortSignal) {
+  const response = await call(() => http.get<Envelope<OrderDetail>>(path, { signal }))
   return response.data
 }
 
@@ -98,11 +126,13 @@ export const orderApi = {
   quote: (input: CheckoutInput) => post<OrderQuote>('/api/v1/checkout/quote', input),
   place: ({ key, body }: OrderAttempt) => post<OrderDetail>(orders, body, key),
   lookup: (key: string) => post<OrderDetail>(`${orders}/lookup`, { khoa_yeu_cau_dat_hang: key }),
-  list: (page: number, signal: AbortSignal) => call(() => http.get<OrderPage>(orders, { params: { page }, signal })),
-  detail: async (code: string, signal: AbortSignal) => {
-    const response = await call(() => http.get<Envelope<OrderDetail>>(`${orders}/${encodeURIComponent(code)}`, { signal }))
-    return response.data
-  },
+  list: (page: number, filters: OrderFilters, signal: AbortSignal) => list(orders, page, filters, signal),
+  detail: (code: string, signal: AbortSignal) => detail(`${orders}/${encodeURIComponent(code)}`, signal),
+  cancel: (code: string, reason: string) => post<OrderDetail>(`${orders}/${encodeURIComponent(code)}/cancel`, { ly_do_huy: reason }),
+  reorder: (code: string) => call(() => http.post<CartResponse>(`${orders}/${encodeURIComponent(code)}/reorder`, {})),
+  adminList: (page: number, filters: OrderFilters, signal: AbortSignal) => list(adminOrders, page, filters, signal),
+  adminDetail: (code: string, signal: AbortSignal) => detail(`${adminOrders}/${encodeURIComponent(code)}`, signal),
+  transition: (code: string, input: OrderTransition) => post<OrderDetail>(`${adminOrders}/${encodeURIComponent(code)}/transition`, input),
 }
 
 export const orderListKey = ['customer-orders'] as const

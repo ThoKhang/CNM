@@ -252,7 +252,13 @@ export function CartCheckout() {
     <main className="container page cart-page">
       <Crumb><Link to="/gio-hang">Giỏ hàng</Link><span>/</span>Đặt hàng</Crumb>
       <h1 className="display">Đặt hàng</h1>
-      <OrderCheckout ownerUserId={user.ma_nguoi_dung} lines={!query.isError && ready ? lines : []}>
+      <OrderCheckout
+        selection={!query.isError && ready ? {
+          nguon: 'gio_hang',
+          dong: lines.map(({ ma_chi_tiet_gio_hang, so_luong }) => ({ ma_chi_tiet_gio_hang, so_luong })),
+        } : null}
+        back={{ to: '/gio-hang', label: 'Quay lại giỏ hàng' }}
+      >
         {(quote) => {
           if (query.isError) return <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
           if (!cart) return <p role="status" className="panel">Đang tải sản phẩm đã chọn…</p>
@@ -262,7 +268,7 @@ export function CartCheckout() {
               <Link className="primary" to="/gio-hang">Về giỏ hàng</Link>
             </Empty>
           )
-          const quotedLines = new Map(quote?.dong.map((line) => [line.ma_chi_tiet_gio_hang, line]))
+          const quotedLines = new Map(quote?.dong.map((line) => [line.ma_chi_tiet_gio_hang, line] as const))
           return (
             <section className="panel cart-items" aria-label="Sản phẩm đã chọn">
               <h2>Sản phẩm đã chọn</h2>

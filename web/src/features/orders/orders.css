@@ -381,3 +381,22 @@
     font-size: 12px;
   }
 }
+.order-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.order-history {
+  padding-inline-start: 1.5rem;
+}
+
+.order-history li + li {
+  margin-top: 0.75rem;
+}
+
+.order-history time {
+  display: block;
+  color: var(--muted);
+}

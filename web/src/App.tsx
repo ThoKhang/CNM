@@ -25,6 +25,7 @@ import { isDemoCart } from './features/cart/api'
 import { ApiCart, CartCheckout } from './features/cart/Cart'
 import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { CustomerOrderDetail, CustomerOrders } from './features/orders/CustomerOrders'
+import { BuyNowCheckout } from './features/orders/BuyNowCheckout'
 import { Chat, History } from './features/support/Chat'
 import { Mail } from './features/support/Mail'
 
@@ -90,6 +91,7 @@ function SessionRoutes() {
             <Route path="/tai-khoan/danh-gia" element={<Reviews />} />
             <Route path="/tai-khoan/tu-van" element={<History />} />
             <Route path="/thanh-toan" element={isDemoCart ? <Checkout /> : <CartCheckout />} />
+            <Route path="/thanh-toan/mua-ngay/:slug" element={<BuyNowCheckout />} />
             <Route path="/ket-qua" element={<Payment />} />
             <Route path="/don-hang" element={isDemoCart ? <Orders /> : <CustomerOrders />} />
             <Route path="/don-hang/:id" element={isDemoCart ? <OrderDetail /> : <CustomerOrderDetail />} />

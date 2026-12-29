@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **29/12** · Đã đặt đơn từ giỏ. Còn lỗi khôi phục khi đổi tài khoản và nút thanh toán khi thiếu cấu hình. |
+| Trạng thái | **29/12 · Bản làm việc** · Đã nối khôi phục theo tài khoản, thanh toán mặc định, mua ngay và quản lý đơn qua API. Chờ duyệt và đối chiếu trên Stripe Sandbox. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
@@ -17,6 +17,16 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Kết quả triển khai và kiểm thử
+
+| Mã việc | Kết quả trên bản làm việc |
+| --- | --- |
+| FE-CH-1, FE-CH-2, FE-CH-3 | Giỏ và Mua ngay dùng cùng màn hình địa chỉ, báo giá và xác nhận. Mua ngay gửi đúng mã biến thể và số lượng, giữ nguyên các dòng giỏ. Khi giá hoặc báo giá thay đổi, khách phải xem báo giá mới trước khi đặt lại. |
+| FE-CH-4, FE-CH-5 | Khách tìm, lọc, xem tiến trình, hủy có lý do và mua lại. Quản trị tìm theo mã, lọc ngày và trạng thái, xác nhận, giao, hoàn tất hoặc hủy theo trạng thái máy chủ. Màn chi tiết tải lại khi lấy tiêu điểm, định kỳ trong tab và khi thao tác trả lỗi. |
+| FE-CH-6 | Mỗi tài khoản chỉ lưu mã lần đặt của mình. Khi tải lại, dùng API tra đơn. Khi gửi lại trong cùng trang hoặc xin báo giá mới sau khi tra chưa có kết quả, giữ cùng khóa để máy chủ xử lý chống trùng. |
+
+**Kiểm thử tự động** · Lint, kiểm tra kiểu và build thành công. 140/140 test đạt, gồm ca tách mã khôi phục giữa hai tài khoản. Trên Chrome với API mô phỏng, đã thử Mua ngay khi đổi giá, mất phản hồi, đổi tài khoản cùng tab, khôi phục đơn, nút thanh toán mặc định, hủy, mua lại và tải trạng thái quản trị ở tab thứ hai. Thu và hoàn tiền bằng Stripe Sandbox cần được đối chiếu khi bàn giao.
 
 ## Cập nhật ngày 29/12/2026
 

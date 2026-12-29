@@ -10,31 +10,41 @@ import type { Address } from '../../demo'
 import { AddressForm } from '../account/AddressBook'
 import { AddressApiError, fetchAddresses } from '../account/addressApi'
 import { formatAddressLine, resolveDefaultAddress, upsertAddressList } from '../account/addressModel'
-import { pendingOrderKey, readPrivate, savePrivate } from '../auth/privateStorage'
 import { useAuth } from '../auth/useAuth'
-import type { CartLine } from '../cart/api'
 import { useRefreshCart } from '../cart/queries'
 import {
   OrderApiError, orderApi, orderDate, orderListKey, orderPath,
-  type CheckoutInput, type OrderAttempt, type OrderQuote,
+  type CheckoutInput, type CheckoutSelection, type OrderAttempt, type OrderQuote,
 } from './orderApi'
 import { OrderTotalsDisplay } from './OrderTotals'
+import { readPendingOrder, savePendingOrder } from './pendingOrder'
 
-const addressKey = ['checkout-addresses'] as const
+type PendingOrder = { key: string; attempt?: OrderAttempt }
 
-export function OrderCheckout({ ownerUserId, lines, children }: {
-  ownerUserId: string
-  lines: CartLine[]
+type CheckoutProps = {
+  selection: CheckoutSelection | null
+  back: { to: string; label: string }
   children: (quote: OrderQuote | null) => ReactNode
+}
+
+export function OrderCheckout(props: CheckoutProps) {
+  const { user, isUser } = useAuth()
+  if (!user || !isUser) return <Empty>Vui lòng dùng tài khoản khách hàng để đặt đơn.</Empty>
+  return <CheckoutSession key={user.ma_nguoi_dung} owner={user.ma_nguoi_dung}
+    recipient={{ name: user.ho_ten, phone: user.so_dien_thoai }} {...props} />
+}
+
+function CheckoutSession({ owner, recipient, selection, back, children }: CheckoutProps & {
+  owner: string
+  recipient: { name?: string | null; phone?: string | null }
 }) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const { isCurrentSession } = useAuth()
   const refreshCart = useRefreshCart()
-  const [pending, setPending] = useState<OrderAttempt | null>(() => {
-    const saved = readPrivate<OrderAttempt>(pendingOrderKey, ownerUserId)
-    return typeof saved?.key === 'string' && typeof saved.body?.ma_bao_gia === 'string'
-      ? { key: saved.key, body: saved.body } : null
+  const [pending, setPending] = useState<PendingOrder | null>(() => {
+    const key = readPendingOrder(owner)
+    return key ? { key } : null
   })
   const [addressId, setAddressId] = useState('')
   const [addingAddress, setAddingAddress] = useState(false)
@@ -43,11 +53,15 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
   const [expiredQuote, setExpiredQuote] = useState('')
   const [issue, setIssue] = useState<OrderApiError | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [notFound, setNotFound] = useState(false)
   const inFlight = useRef(false)
+  const recoveryKey = useRef<string | null>(null)
+  const mounted = useRef(false)
+  const addressKey = ['checkout-addresses', owner] as const
   const addresses = useQuery({
     queryKey: addressKey,
     queryFn: fetchAddresses,
-    enabled: lines.length > 0 && !pending,
+    enabled: !!selection && !pending,
     retry: false,
     gcTime: 0,
   })
@@ -59,14 +73,15 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
   })
   const address = addresses.data?.find((entry) => entry.id === addressId)
     ?? resolveDefaultAddress(addresses.data ?? [])
-  const input: CheckoutInput | null = address ? {
-    nguon: 'gio_hang',
-    ma_dia_chi: address.id,
-    dong: lines.map((line) => ({ ma_chi_tiet_gio_hang: line.ma_chi_tiet_gio_hang, so_luong: line.so_luong })),
-  } : null
+  const input: CheckoutInput | null = address && selection ? { ...selection, ma_dia_chi: address.id } : null
   const snapshot = JSON.stringify(input)
   const currentQuote = quote?.snapshot === snapshot ? quote.data : null
   const isExpired = !!currentQuote && expiredQuote === currentQuote.ma_bao_gia
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   useEffect(() => {
     if (!currentQuote) return
@@ -99,44 +114,63 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
     }
   }
 
-  async function resolveOrder(attempt: OrderAttempt, lookup = false) {
+  function clearPending() {
+    setPending(null)
+    savePendingOrder(owner, null)
+    recoveryKey.current = null
+    setNotFound(false)
+    setQuote(null)
+  }
+
+  function quoteAgain(key: string) {
+    // Giữ cùng khóa nếu lượt đặt trước vẫn đang đến máy chủ lúc tra cứu trả 404.
+    recoveryKey.current = key
+    setPending(null)
+    setNotFound(false)
+    setIssue(null)
+    setQuote(null)
+  }
+
+  async function resolveOrder(request: PendingOrder, lookup: boolean) {
     if (inFlight.current || !isCurrentSession()) return
+    const isCurrent = () => mounted.current && isCurrentSession()
     inFlight.current = true
     setSubmitting(true)
     setIssue(null)
-    setPending(attempt)
-    savePrivate(pendingOrderKey, ownerUserId, attempt)
+    setNotFound(false)
+    setPending(request)
+    savePendingOrder(owner, request.key)
     try {
-      const order = await (lookup ? orderApi.lookup(attempt.key) : orderApi.place(attempt))
-      if (!isCurrentSession()) return
-      setPending(null)
-      savePrivate(pendingOrderKey, ownerUserId, null)
+      const order = await (lookup || !request.attempt ? orderApi.lookup(request.key) : orderApi.place(request.attempt))
+      if (!isCurrent()) return
+      clearPending()
       void client.invalidateQueries({ queryKey: orderListKey })
       void refreshCart()
       const code = order.ma_hien_thi_don_hang
       navigate(shouldPayNow(order, paymentMode) ? orderPaymentPath(code) : orderPath(code), { replace: true, state: { placed: true } })
     } catch (error) {
-      if (!isCurrentSession()) return
+      if (!isCurrent()) return
       if (error instanceof OrderApiError) {
         if (lookup && error.status === 404) {
-          setIssue(new OrderApiError('Chưa tìm thấy đơn. Bạn có thể gửi lại yêu cầu đặt hàng này.'))
+          setNotFound(true)
+          setIssue(new OrderApiError('Máy chủ chưa tìm thấy đơn cho lần đặt hàng này.'))
         } else {
           setIssue(error)
         }
         // The server checks for a replay before rejecting the cart or quote.
         if (!lookup && [400, 404, 409, 422].includes(error.status ?? 0) && error.code !== 'KHOA_TRUNG_NOI_DUNG_KHAC') {
-          setPending(null)
-          savePrivate(pendingOrderKey, ownerUserId, null)
-          setQuote(null)
+          if (recoveryKey.current) quoteAgain(request.key)
+          else clearPending()
+          setIssue(error)
           void refreshCart()
-          void addresses.refetch()
+          if (request.attempt?.body.nguon === 'mua_ngay') void client.invalidateQueries({ queryKey: ['products'] })
         }
       } else {
         setIssue(new OrderApiError('Chưa xác định được kết quả đặt hàng. Vui lòng kiểm tra lại.'))
       }
     } finally {
       inFlight.current = false
-      if (isCurrentSession()) setSubmitting(false)
+      if (isCurrent()) setSubmitting(false)
     }
   }
 
@@ -146,11 +180,12 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
       setExpiredQuote(currentQuote.ma_bao_gia)
       return
     }
-    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-    void resolveOrder({
+    const key = recoveryKey.current ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+    const attempt = {
       key,
       body: { ...input, ma_bao_gia: currentQuote.ma_bao_gia, ...(note.trim() && { ghi_chu: note.trim() }) },
-    })
+    }
+    void resolveOrder({ key, attempt }, false)
   }
 
   if (pending) {
@@ -161,14 +196,15 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
         {issue && <p className="danger" role="alert">{issue.message}</p>}
         <div className="actions checkout-actions">
           <button className="primary" disabled={submitting} onClick={() => void resolveOrder(pending, true)}>Kiểm tra trạng thái</button>
-          <button className="secondary" disabled={submitting} onClick={() => void resolveOrder(pending)}>Gửi lại yêu cầu</button>
+          {notFound && pending.attempt && <button className="secondary" onClick={() => void resolveOrder(pending, false)}>Gửi lại yêu cầu</button>}
+          {notFound && <button className="secondary" onClick={() => { quoteAgain(pending.key); void refreshCart() }}>Lấy báo giá mới</button>}
           {issue?.status === 401 && <Link className="link" to="/dang-nhap">Đăng nhập</Link>}
         </div>
       </section>
     )
   }
 
-  if (!lines.length) return <>{issue && <p className="cart-banner danger" role="alert">{issue.message}</p>}{children(null)}</>
+  if (!selection) return <>{issue && <p className="cart-banner danger" role="alert">{issue.message}</p>}{children(null)}</>
 
   const addressError = addresses.error
   const requestError = issue ?? quoteRequest.error
@@ -228,10 +264,11 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
               {quoteRequest.isPending ? 'Đang lấy báo giá…' : isExpired ? 'Lấy báo giá mới' : 'Xem báo giá'}
             </button>
           )}
-          <Link className="secondary" to="/gio-hang">Quay lại giỏ hàng</Link>
+          <Link className="secondary" to={back.to}>{back.label}</Link>
         </aside>
       </div>
-      {addingAddress && <AddressForm allowPreview={false} finish={finishAddress} />}
+      {addingAddress && <AddressForm allowPreview={false} finish={finishAddress}
+        checkout={{ ...recipient, hasSavedAddresses: Boolean(addresses.data?.length) }} />}
     </>
   )
 }

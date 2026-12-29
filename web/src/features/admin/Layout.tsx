@@ -116,8 +116,9 @@ type TableProps = {
   filters?: string[]
   onSelect?: (index: number) => void
   selected?: number
+  pageSize?: number
 }
-export function Table({ columns, rows, title, placeholder, filters = [], onSelect, selected }: TableProps) {
+export function Table({ columns, rows, title, placeholder, filters = [], onSelect, selected, pageSize = 8 }: TableProps) {
   const [q, query] = useState('')
   const [choices, pick] = useState<string[]>([])
   const [page, setPage] = useState(0)
@@ -130,7 +131,7 @@ export function Table({ columns, rows, title, placeholder, filters = [], onSelec
         ).includes(normalize(q)) &&
         filters.every((name, i) => !choices[i] || choices[i] === name || choices[i] === row.tags?.[i]),
     )
-  const per = 8
+  const per = Math.max(1, pageSize)
   const actions = !!onSelect || rows.some((r) => r.url)
   return (
     <div className="table-wrap">
