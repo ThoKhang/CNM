@@ -1,5 +1,6 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
+import { responseMessage } from './errors.ts'
 import { MockPaymentServer } from './mockServer.ts'
 import { paymentMode } from './mode'
 import { bikes, previewBike } from '../catalog/sample.ts'
@@ -33,7 +34,7 @@ export function toApiError(error: unknown): ApiError {
     const [code, message] = fallback[status] ?? ['LOI_MAY_CHU', 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.']
     const { message: m, code: c, ...extra } = body
     return new ApiError(status, typeof c === 'string' ? c : code,
-      status >= 500 || typeof m !== 'string' ? message : m, extra, Number.isFinite(retry) ? retry : null)
+      responseMessage(status, c, m, message), extra, Number.isFinite(retry) ? retry : null)
   }
   return new ApiError(0, 'KHONG_XAC_DINH', 'Đã xảy ra lỗi không xác định.')
 }

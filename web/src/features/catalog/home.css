@@ -435,9 +435,7 @@
 .highlights .section-top:has(+ .bike-groups) {
   margin-bottom: 22px;
 }
-.bike-groups,
-.bike-brands,
-.bike-brands > div {
+.bike-groups {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -459,11 +457,22 @@
   color: var(--ink);
   border-color: currentColor;
 }
-.bike-brands {
+.bike-brands-section {
   margin-inline: var(--shop-gutter);
   border-top: 1px solid var(--line);
-  padding-block: clamp(26px, 3vw, 44px);
-  gap: 12px 5vw;
+  padding-block: clamp(24px, 2.8vw, 42px);
+  display: grid;
+  gap: clamp(18px, 2vw, 28px);
+}
+.bike-brands {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px clamp(20px, 4vw, 56px);
+}
+.bike-brands + .bike-brands.is-demo {
+  padding-top: clamp(14px, 1.6vw, 22px);
+  border-top: 1px dashed var(--line);
 }
 .bike-brands strong {
   color: var(--muted);
@@ -471,27 +480,59 @@
   font-weight: 600;
   letter-spacing: .08em;
   text-transform: uppercase;
+  min-width: 132px;
+  flex-shrink: 0;
 }
 .bike-brands > div {
-  flex: 1 1 780px;
-  gap: 4px 24px;
-  justify-content: space-between;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 1 1 560px;
+  min-width: 0;
+  gap: 6px clamp(18px, 2.4vw, 34px);
+  justify-content: flex-start;
 }
 .bike-brands a {
   display: inline-flex;
   gap: 8px;
   align-items: center;
   min-height: 44px;
-  font-size: clamp(15px, 1.25vw, 20px);
+  max-width: 100%;
+  min-width: 0;
+  font-size: clamp(15px, 1.2vw, 19px);
   font-weight: 600;
   letter-spacing: -.03em;
+}
+.bike-brands a img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+.bike-brands a span {
+  overflow-wrap: anywhere;
+}
+.bike-brands a svg {
+  flex-shrink: 0;
+  transition: transform 0.3s var(--out);
 }
 .bike-brands a:hover {
   color: var(--accent);
 }
+.bike-brands a:hover svg {
+  transform: translate(2px, -2px);
+}
 @media (max-width: 800px) {
+  .bike-brands {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
   .bike-brands > div {
-    justify-content: flex-start;
+    flex: 1 1 auto;
+    width: 100%;
+    gap: 4px 18px;
   }
 }
 @media (min-width: 1101px) {

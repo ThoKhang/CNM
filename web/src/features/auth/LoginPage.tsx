@@ -30,11 +30,14 @@ function feedbackFor(error: unknown): Feedback {
 }
 
 export function LoginPage() {
-  const { user, isCheckingSession, sessionNotice, setAuthenticatedUser, sessionCheckFailed, sessionRequestId } = useAuth()
+  const {
+    user, isCheckingSession, sessionNotice, sessionMessage, setAuthenticatedUser, sessionCheckFailed, sessionRequestId,
+  } = useAuth()
   const { pathname, state, search } = useLocation()
   const navigate = useNavigate()
   const admin = pathname.startsWith('/admin/')
-  const reason = sessionNotice ?? new URLSearchParams(search).get('reason')
+  // Tham số URL không đủ để xác nhận tài khoản bị khóa.
+  const reason = sessionNotice ?? (new URLSearchParams(search).get('reason') === 'expired' ? 'expired' : null)
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
   const [oauthError] = useState(() => typeof state?.oauthError === 'string' ? oauthMessage(state.oauthError) : null)
@@ -97,8 +100,12 @@ export function LoginPage() {
           <h1 className="display">{admin ? 'Đăng nhập quản trị' : 'Đăng nhập'}</h1>
           <p className="muted">{admin ? 'Dành cho quản trị viên VELO7.' : 'Chào mừng bạn trở lại VELO7.'}</p>
         </div>
-        {reason === 'expired' && <div role="status" className="notice">Phiên đã hết hạn. Vui lòng đăng nhập lại.</div>}
-        {reason === 'locked' && !error.message && <div role="alert" className="form-error">Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.</div>}
+        {reason === 'expired' && !error.message && (
+          <div role="status" className="notice">Phiên đã hết hạn. Vui lòng đăng nhập lại.</div>
+        )}
+        {reason === 'locked' && !error.message && (
+          <div role="alert" className="form-error">{sessionMessage ?? ApiError.lockedMessage}</div>
+        )}
         {reason && sessionRequestId && !error.message && <small>Mã tra cứu: {sessionRequestId}</small>}
         {error.message && (
           <div role="alert" className="form-error">

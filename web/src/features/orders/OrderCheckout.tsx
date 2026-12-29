@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, CreditCard, MapPin, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Empty, Field } from '../../components/UI'
+import { PaymentMethods } from '../payment/PaymentMethods'
+import { paymentMode } from '../payment/mode'
+import { orderPaymentPath, shouldPayNow } from '../payment/status'
 import type { Address } from '../../demo'
-import { getSessionEpoch } from '../../lib/http'
 import { AddressForm } from '../account/AddressBook'
 import { AddressApiError, fetchAddresses } from '../account/addressApi'
 import { formatAddressLine, resolveDefaultAddress, upsertAddressList } from '../account/addressModel'
@@ -38,6 +40,7 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
 }) {
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { isCurrentSession } = useAuth()
   const refreshCart = useRefreshCart()
   const [pending, setPending] = useState<PendingOrder | null>(() => {
     const key = readPendingOrder(owner)
@@ -62,7 +65,12 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
     retry: false,
     gcTime: 0,
   })
-  const quoteRequest = useMutation({ mutationFn: orderApi.quote })
+  const quoteRequest = useMutation({
+    mutationFn: (input: CheckoutInput) => {
+      if (!isCurrentSession()) throw new DOMException('Phiên đã thay đổi.', 'AbortError')
+      return orderApi.quote(input)
+    },
+  })
   const address = addresses.data?.find((entry) => entry.id === addressId)
     ?? resolveDefaultAddress(addresses.data ?? [])
   const input: CheckoutInput | null = address && selection ? { ...selection, ma_dia_chi: address.id } : null
@@ -88,11 +96,14 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
     setIssue(null)
     setQuote(null)
     quoteRequest.mutate(input, {
-      onSuccess: (data) => setQuote({ snapshot, data }),
+      onSuccess: (data) => {
+        if (isCurrentSession()) setQuote({ snapshot, data })
+      },
     })
   }
 
   function finishAddress(saved?: Address) {
+    if (!isCurrentSession()) return
     setAddingAddress(false)
     if (saved) {
       client.setQueryData<Address[]>(addressKey, (known) => upsertAddressList(known ?? [], saved))
@@ -121,9 +132,8 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
   }
 
   async function resolveOrder(request: PendingOrder, lookup: boolean) {
-    if (inFlight.current) return
-    const epoch = getSessionEpoch()
-    const isCurrent = () => mounted.current && getSessionEpoch() === epoch
+    if (inFlight.current || !isCurrentSession()) return
+    const isCurrent = () => mounted.current && isCurrentSession()
     inFlight.current = true
     setSubmitting(true)
     setIssue(null)
@@ -136,7 +146,8 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
       clearPending()
       void client.invalidateQueries({ queryKey: orderListKey })
       void refreshCart()
-      navigate(orderPath(order.ma_hien_thi_don_hang), { replace: true, state: { placed: true } })
+      const code = order.ma_hien_thi_don_hang
+      navigate(shouldPayNow(order, paymentMode) ? orderPaymentPath(code) : orderPath(code), { replace: true, state: { placed: true } })
     } catch (error) {
       if (!isCurrent()) return
       if (error instanceof OrderApiError) {
@@ -232,7 +243,7 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
           {children(currentQuote)}
           <section className="panel">
             <h2><CreditCard size={20} /> Phương thức thanh toán</h2>
-            <p>Thanh toán trực tuyến qua Stripe sau khi đặt đơn.</p>
+            <PaymentMethods />
             <Field title="Ghi chú giao hàng (không bắt buộc)">
               <textarea rows={3} value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
             </Field>

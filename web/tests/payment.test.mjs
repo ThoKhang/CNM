@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
+  shouldPayNow, placedNotice, returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
-import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage } from '../src/features/payment/orderItems.ts'
+import { responseMessage } from '../src/features/payment/errors.ts'
+import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage, variantText } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
   const map = new Map()
@@ -78,6 +80,114 @@ describe('Màn hình khách suy ra từ dữ liệu BE', () => {
     const cancelled = deriveCustomerView({ data: [], don_hang: order('da_huy') }, NOW)
     assert.equal(cancelled.state, 'cancelled')
     assert.equal(cancelled.canPay, false)
+  })
+})
+
+describe('Tiền đến muộn và lời nhắn khi quay về từ Stripe', () => {
+  const late = over => attempt({ trang_thai_thanh_toan: 'da_thanh_toan', la_giao_dich_chot: false, ...over })
+  const refund = trang_thai_hoan => [{ ma_yeu_cau_hoan: '1', trang_thai_hoan }]
+
+  test('Đơn đã hủy nhưng tiền đã thu: báo đã nhận tiền, không chỉ báo đơn đã hủy', () => {
+    const v = deriveCustomerView({ data: [late()], don_hang: order('da_huy') }, NOW)
+    assert.equal(v.state, 'late')
+    assert.equal(v.canPay, false)
+    assert.equal(v.settled, null, 'không coi là lần thu được chốt')
+  })
+
+  test('Đơn còn mở nhưng khoản thu không chốt được (lệch tiền): không cho trả lần hai', () => {
+    const v = deriveCustomerView({ data: [late()], don_hang: order() }, NOW)
+    assert.equal(v.state, 'late')
+    assert.equal(v.canPay, false)
+  })
+
+  test('Hoàn khoản đến muộn: đang hoàn rồi đã hoàn, đơn vẫn hủy', () => {
+    assert.equal(deriveCustomerView({ data: [late({ hoan_tien: refund('dang_xu_ly') })], don_hang: order('da_huy') }, NOW).state, 'refunding')
+    const done = late({ trang_thai_thanh_toan: 'hoan_tien', hoan_tien: refund('thanh_cong') })
+    assert.equal(deriveCustomerView({ data: [done], don_hang: order('da_huy') }, NOW).state, 'refunded')
+    const open = deriveCustomerView({ data: [done], don_hang: order() }, NOW)
+    assert.equal(open.canPay, true, 'đã hoàn khoản lệch, đơn còn hạn thì trả lại được')
+  })
+
+  test('Hoàn thất bại: tiền vẫn ở cửa hàng nên quay lại trạng thái chờ xử lý', () => {
+    assert.equal(deriveCustomerView({ data: [late({ hoan_tien: refund('that_bai') })], don_hang: order('da_huy') }, NOW).state, 'late')
+  })
+
+  test('Quay về thành công chỉ nhắc chờ khi BE chưa có kết quả', () => {
+    const view = (data, don = order()) => deriveCustomerView({ data, don_hang: don }, NOW)
+    assert.equal(returnNotice('return-success', view([])).tone, 'info')
+    const paid = view([attempt({ trang_thai_thanh_toan: 'da_thanh_toan', la_giao_dich_chot: true })], order('cho_xac_nhan'))
+    assert.equal(returnNotice('return-success', paid), null)
+    assert.equal(returnNotice('return-cancel', paid), null, 'không báo chưa hoàn tất khi tiền đã thu')
+    assert.equal(returnNotice('return-cancel', view([], order('da_huy'))), null)
+    assert.equal(returnNotice('return-cancel', view([])).tone, 'warning')
+    assert.equal(returnNotice('order', view([])), null)
+  })
+})
+
+describe('Hai tab cùng mở phiên', () => {
+  const creating = { http: 202, data: attempt({ trang_thai_phien: 'dang_tao' }) }
+  const ready = { http: 200, data: attempt({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' }) }
+  const script = (...results) => {
+    const calls = { sent: 0, waited: [] }
+    return { calls, send: async () => results[Math.min(calls.sent++, results.length - 1)], wait: async ms => { calls.waited.push(ms) } }
+  }
+
+  test('202 đang tạo: gửi lại và nhận phiên của tab kia', async () => {
+    const s = script(creating, creating, ready)
+    assert.equal((await sendUntilReady(s.send, s)).data.url, ready.data.url)
+    assert.equal(s.calls.sent, 3)
+    assert.deepEqual(s.calls.waited, RESEND_DELAYS.slice(0, 2))
+  })
+
+  test('Dừng sau số lần giới hạn, không gửi lại khi Stripe đang xử lý khoản trả hoặc khách đã rời trang', async () => {
+    const stuck = script(creating)
+    assert.equal((await sendUntilReady(stuck.send, stuck)).http, 202)
+    assert.equal(stuck.calls.sent, RESEND_DELAYS.length + 1)
+    const paying = script({ http: 202, data: attempt({ trang_thai_phien: 'dang_xu_ly' }) })
+    await sendUntilReady(paying.send, paying)
+    assert.equal(paying.calls.sent, 1)
+    const left = script(creating)
+    await sendUntilReady(left.send, { ...left, alive: () => false })
+    assert.equal(left.calls.sent, 1)
+  })
+
+  test('Phiên đang tạo vẫn có nút tiếp tục, đơn quá hạn thì không', () => {
+    const data = [attempt()]
+    const v = deriveCustomerView({ data, don_hang: order() }, NOW)
+    assert.equal(v.state, 'creating')
+    assert.equal(v.canPay, true)
+    assert.equal(deriveCustomerView({ data, don_hang: order('cho_thanh_toan', '2026-12-26T06:00:00Z') }, NOW).canPay, false)
+  })
+
+  test('Dừng tự hỏi khi đã có kết quả cuối, tiếp tục khi đang hoàn', () => {
+    assert.equal(shouldAutoCheck({ state: 'open', final: false }, false), false)
+    assert.equal(shouldAutoCheck({ state: 'open', final: false }, true), true)
+    assert.equal(shouldAutoCheck({ state: 'refunding', final: true }, false), true)
+    for (const state of ['paid', 'refunded', 'expired', 'cancelled', 'late']) assert.equal(shouldAutoCheck({ state, final: true }, true), false)
+  })
+
+  test('Dấu vết trạng thái chỉ đổi khi BE đổi kết quả', () => {
+    const a = { data: [attempt()], don_hang: order() }
+    assert.equal(orderFingerprint(a), orderFingerprint(structuredClone(a)))
+    assert.notEqual(orderFingerprint(a), orderFingerprint({ data: [attempt({ trang_thai_thanh_toan: 'da_thanh_toan' })], don_hang: order() }))
+  })
+})
+
+describe('Luồng từ đặt hàng tới trả tiền', () => {
+  test('Đặt xong tới thẳng trang trả tiền, đơn khôi phục đã chốt hoặc mô phỏng thì về chi tiết đơn', () => {
+    assert.equal(shouldPayNow({ trang_thai_don_hang: 'cho_thanh_toan' }, 'api'), true)
+    for (const s of ['cho_xac_nhan', 'da_huy']) assert.equal(shouldPayNow({ trang_thai_don_hang: s }, 'api'), false)
+    assert.equal(shouldPayNow({ trang_thai_don_hang: 'cho_thanh_toan' }, 'mock'), false)
+  })
+
+  test('Chỉ báo đặt hàng thành công khi vừa đặt và chưa bắt đầu trả', () => {
+    const due = '2026-12-26T08:00:00Z'
+    const fresh = deriveCustomerView({ data: [], don_hang: order() }, NOW)
+    assert.match(placedNotice(true, fresh, due).text, /trước 15:00:00 26\/12\/2026/)
+    assert.equal(placedNotice(false, fresh, due), null)
+    const open = deriveCustomerView({ data: [attempt({ url: 'https://checkout.stripe.com/x' })], don_hang: order() }, NOW)
+    assert.equal(placedNotice(true, open, due), null)
+    assert.equal(placedNotice(true, deriveCustomerView({ data: [], don_hang: order('da_huy') }, NOW), due), null)
   })
 })
 
@@ -297,6 +407,46 @@ describe('Sau 6 PR: một lối vào quản trị, đơn thật và đối soát
   })
 })
 
+describe('Đối soát và hoàn khoản tiền đến muộn', () => {
+  const LATE = 'XD-20261226-0004'
+
+  test('Hiện lý do BE đưa ra khi Stripe từ chối, lỗi 5xx khác dùng câu chung', () => {
+    assert.equal(responseMessage(502, 'STRIPE_TU_CHOI', 'Stripe từ chối tra cứu.', 'Chung'), 'Stripe từ chối tra cứu.')
+    assert.equal(responseMessage(500, undefined, 'SQLSTATE[42S02]', 'Chung'), 'Chung')
+    assert.equal(responseMessage(409, 'SAI_TRANG_THAI', 'Đơn không còn chờ.', 'Chung'), 'Đơn không còn chờ.')
+    assert.equal(responseMessage(409, 'SAI_TRANG_THAI', undefined, 'Chung'), 'Chung')
+  })
+
+  test('Stripe không trả lời không làm mất dấu lệch của khoản cần hoàn', async () => {
+    const { server } = setup()
+    const id = (await server.listPayments({ q: LATE })).data[0].ma_thanh_toan
+    server.demo('stripe_unreachable', LATE)
+    assert.equal((await server.reconcile(id)).sau.trang_thai_doi_soat, 'lech')
+  })
+
+  test('Hoàn xong: cảnh báo khép, rời danh sách bất thường, bản đối soát trước đó thành cũ', async () => {
+    const { server, clock } = setup()
+    const id = (await server.listPayments({ q: LATE })).data[0].ma_thanh_toan
+    const result = await server.reconcile(id)
+    let detail = await server.getPayment(id)
+    const saved = { result, ngay_doi_soat: detail.ngay_doi_soat, at: clock.now }
+    assert.equal(savedReconcileState(saved, detail), 'fresh')
+    assert.equal(reconcileBucket(detail), 'mismatch')
+
+    await server.refund(id, newRequestKey('hoan'), 'Tiền đến muộn')
+    detail = await server.getPayment(id)
+    assert.equal(savedReconcileState(saved, detail), 'stale', 'Stripe đã có khoản hoàn mà bản lưu chưa thấy')
+    clock.now += 5000
+    detail = await server.getPayment(id)
+    assert.equal(detail.trang_thai_thanh_toan, 'hoan_tien')
+    assert.equal(detail.ngay_doi_soat, saved.ngay_doi_soat, 'hoàn tiền không đổi thời điểm đối soát')
+    assert.equal(savedReconcileState(saved, detail), 'stale')
+    assert.ok(detail.canh_bao.every(c => c.da_xu_ly))
+    assert.equal(reconcileBucket(detail), 'resolved')
+    assert.ok(!(await server.listPayments({ bat_thuong: true })).data.some(p => p.ma_thanh_toan === id))
+  })
+})
+
 describe('Sản phẩm trên trang thanh toán khách', () => {
   test('đường dẫn tĩnh suy từ tên xe bỏ dấu tiếng Việt', () => {
     assert.equal(productSlug('Giant Contend 3'), 'giant-contend-3')
@@ -340,6 +490,15 @@ describe('Trang Stripe đồng bộ với BE', () => {
     assert.deepEqual(stripeProduct({ ma_hien_thi_don_hang: 'XD-2', phi_van_chuyen: 0, dong: [] }), { name: 'Đơn hàng XD-2', description: null })
     const many = stripeProduct({ ma_hien_thi_don_hang: 'XD-3', phi_van_chuyen: 0, dong: [1, 2, 3, 4, 5].map(n => line('Xe ' + n, null, 1)) })
     assert.equal(many.description, 'Xe 1 × 1 · Xe 2 × 1 · Xe 3 × 1 · và 2 sản phẩm khác · Miễn phí vận chuyển · Mã đơn XD-3')
+  })
+
+  test('phụ kiện không lộ mã khong_ap_dung, giống BE', () => {
+    assert.equal(variantText('Đen / khong_ap_dung / khong_ap_dung'), 'Đen')
+    assert.equal(variantText('khong_ap_dung / khong_ap_dung'), '')
+    assert.equal(variantText(null), '')
+    assert.equal(variantText('Đen / S / 700C'), 'Đen / S / 700C')
+    const p = stripeProduct({ ma_hien_thi_don_hang: 'XD-1', phi_van_chuyen: 0, dong: [line('Mũ V1', 'Đen / khong_ap_dung / khong_ap_dung', 1), line('Bình nước', 'khong_ap_dung', 2)] })
+    assert.equal(p.description, 'Mũ V1 (Đen) × 1 · Bình nước × 2 · Miễn phí vận chuyển · Mã đơn XD-1')
   })
 
   test('lời nhắc dùng giờ Việt Nam', () => {

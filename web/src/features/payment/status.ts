@@ -1,6 +1,6 @@
 // Logic thuần (không phụ thuộc React hay trình duyệt) để test bằng node --test.
 import type {
-  AdminPayment, AdminPaymentDetail, OrderPayments, Payment, PaymentStatus,
+  AdminPayment, AdminPaymentDetail, CheckoutResult, OrderPayments, Payment, PaymentStatus,
   ReconcileResult, ReconcileStatus, Refund, RefundStatus, WebhookEvent, WebhookStatus,
 } from './types.ts'
 
@@ -117,6 +117,7 @@ export type CustomerState =
   | 'paid'          // đã thu và chốt
   | 'refunding'     // đã thu, có yêu cầu hoàn đang xử lý
   | 'refunded'      // đã hoàn
+  | 'late'          // Stripe đã thu nhưng không chốt được cho đơn (tiền đến muộn, lệch tiền)
   | 'failed'        // lần gần nhất thất bại
   | 'expired'       // phiên gần nhất hết hạn
   | 'order_expired' // đơn quá hạn giữ hàng
@@ -139,11 +140,12 @@ export type CustomerView = {
 const VIEW_TEXT: Record<CustomerState, Omit<CustomerView, 'state' | 'current' | 'settled' | 'canPay'>> = {
   unpaid: { title: 'Chưa thanh toán', description: 'Đơn đang chờ bạn thanh toán qua Stripe.', tone: 'neutral', final: false },
   open: { title: 'Đang chờ thanh toán', description: 'Phiên Stripe còn mở. Hệ thống chưa nhận xác nhận thu tiền từ Stripe.', tone: 'info', final: false },
-  creating: { title: 'Đang tạo phiên thanh toán', description: 'Hệ thống đang chờ phản hồi từ Stripe. Không cần bấm lại.', tone: 'info', final: false },
+  creating: { title: 'Đang tạo phiên thanh toán', description: 'Hệ thống đang chờ phản hồi từ Stripe. Bấm tiếp tục sẽ dùng lại đúng yêu cầu này, không tạo phiên thứ hai.', tone: 'info', final: false },
   processing: { title: 'Thanh toán đang được xử lý', description: 'Stripe đang xác nhận khoản thanh toán. Không tạo thêm phiên mới.', tone: 'info', final: false },
   paid: { title: 'Thanh toán thành công', description: 'Laravel đã nhận xác nhận đã ký từ Stripe và ghi nhận khoản thu.', tone: 'success', final: true },
   refunding: { title: 'Đang hoàn tiền', description: 'Yêu cầu hoàn đã gửi Stripe. Trạng thái sẽ cập nhật khi Stripe báo kết quả.', tone: 'info', final: true },
   refunded: { title: 'Đã hoàn tiền', description: 'Stripe đã xác nhận hoàn toàn bộ số tiền.', tone: 'info', final: true },
+  late: { title: 'Đã nhận tiền, đang chờ cửa hàng xử lý', description: 'Khoản tiền tới khi đơn không còn nhận thanh toán hoặc chưa khớp với đơn, nên đơn không được xác nhận. Cửa hàng sẽ kiểm tra và hoàn tiền. Vui lòng không thanh toán lại.', tone: 'warning', final: true },
   failed: { title: 'Thanh toán thất bại', description: 'Lần thanh toán gần nhất không thành công. Bạn có thể thử lại khi đơn còn hạn.', tone: 'danger', final: true },
   expired: { title: 'Phiên thanh toán đã hết hạn', description: 'Phiên Stripe đã đóng mà chưa thu tiền. Bạn có thể mở phiên mới khi đơn còn hạn.', tone: 'warning', final: true },
   order_expired: { title: 'Đơn đã quá hạn thanh toán', description: 'Thời gian giữ hàng đã hết. Vui lòng đặt lại đơn.', tone: 'warning', final: true },
@@ -155,6 +157,8 @@ export function deriveCustomerView(result: OrderPayments, now = Date.now()): Cus
   // BE trả mới nhất trước; sắp lại để không phụ thuộc thứ tự.
   const attempts = [...data].sort((a, b) => Number(b.ma_thanh_toan) - Number(a.ma_thanh_toan))
   const settled = attempts.find(p => p.la_giao_dich_chot && (p.trang_thai_thanh_toan === 'da_thanh_toan' || p.trang_thai_thanh_toan === 'hoan_tien')) ?? null
+  // Tiền đã về nhưng không phải lần chốt: phải báo cho khách và chặn trả thêm (FE-DQ-3).
+  const unsettled = attempts.find(p => !p.la_giao_dich_chot && p.trang_thai_thanh_toan === 'da_thanh_toan') ?? null
   const latest = attempts[0] ?? null
   const orderOpen = don_hang.trang_thai_don_hang === 'cho_thanh_toan'
   const orderExpired = !!don_hang.han_thanh_toan && Date.parse(don_hang.han_thanh_toan) <= now
@@ -167,6 +171,12 @@ export function deriveCustomerView(result: OrderPayments, now = Date.now()): Cus
     if (settled.trang_thai_thanh_toan === 'hoan_tien') state = 'refunded'
     else if (refunds.some(r => ACTIVE_REFUND.includes(r.trang_thai_hoan))) state = 'refunding'
     else state = 'paid'
+  } else if (unsettled) {
+    current = unsettled
+    state = (unsettled.hoan_tien ?? []).some(r => ACTIVE_REFUND.includes(r.trang_thai_hoan)) ? 'refunding' : 'late'
+  } else if (latest?.trang_thai_thanh_toan === 'hoan_tien' && (!orderOpen || orderExpired)) {
+    // Khoản không chốt đã hoàn xong. Đơn còn mở thì rơi xuống nhánh dưới để khách trả lại được.
+    state = 'refunded'
   } else if (latest?.trang_thai_thanh_toan === 'dang_xu_ly') {
     state = 'processing'
   } else if (don_hang.trang_thai_don_hang === 'da_huy') {
@@ -189,20 +199,89 @@ export function deriveCustomerView(result: OrderPayments, now = Date.now()): Cus
   }
 
   const canPay = orderOpen && !orderExpired && !settled
-    && ['unpaid', 'open', 'failed', 'expired'].includes(state)
+    // `creating`: BE gửi lại cùng khóa chống lặp cho lần thử chưa có phiên nên bấm tiếp là an toàn.
+    && ['unpaid', 'open', 'creating', 'failed', 'expired'].includes(state)
 
   return { state, ...VIEW_TEXT[state], canPay, current, settled }
+}
+
+/** Stripe đã thu tiền, kể cả khoản không chốt hoặc đã hoàn. */
+export const isMoneyReceived = (state: CustomerState) => ['paid', 'refunding', 'refunded', 'late'].includes(state)
+
+export type ReturnMode = 'order' | 'return-success' | 'return-cancel'
+
+/**
+ * Lời nhắn khi khách vừa rời Stripe. URL chỉ cho biết khách đi từ đâu về, còn lời nhắn phụ thuộc trạng thái
+ * BE: đã có kết quả thì không nhắc chờ hay "chưa hoàn tất" nữa (webhook có thể tới trước khi trang mở).
+ */
+export function returnNotice(mode: ReturnMode, view: Pick<CustomerView, 'state' | 'canPay'>): { tone: Tone; title: string; text: string } | null {
+  if (mode === 'return-success' && ['unpaid', 'open', 'creating', 'processing'].includes(view.state)) {
+    return {
+      tone: 'info', title: 'Bạn vừa quay lại từ Stripe',
+      text: 'Cửa hàng chưa nhận được xác nhận thu tiền. Kết quả bên dưới đọc từ máy chủ và tự cập nhật khi Stripe báo về. Nếu bạn đã trả tiền, vui lòng chờ, không thanh toán lại.',
+    }
+  }
+  if (mode === 'return-cancel' && view.canPay) {
+    return {
+      tone: 'warning', title: 'Bạn đã rời trang Stripe khi chưa hoàn tất',
+      text: view.state === 'open'
+        ? 'Đơn chưa bị hủy. Phiên thanh toán còn mở, bạn có thể tiếp tục trước khi hết hạn.'
+        : 'Đơn chưa bị hủy. Bạn có thể thanh toán lại khi đơn còn hạn.',
+    }
+  }
+  return null
+}
+
+/** Lời báo khi vừa đặt hàng xong. Tải lại trang sau khi đã mở phiên hoặc đơn đã đóng thì không hiện nữa. */
+export function placedNotice(placed: boolean, view: Pick<CustomerView, 'state'>, due: string | null) {
+  if (!placed || view.state !== 'unpaid') return null
+  return {
+    tone: 'success' as Tone, title: 'Đặt hàng thành công',
+    text: due ? `Vui lòng thanh toán trước ${formatTime(due)} để cửa hàng giữ đơn cho bạn.` : 'Vui lòng thanh toán để cửa hàng xác nhận đơn.',
+  }
 }
 
 /** Nhãn nút thanh toán theo trạng thái. */
 export function payButtonLabel(state: CustomerState) {
   if (state === 'open') return 'Tiếp tục thanh toán trên Stripe'
+  if (state === 'creating') return 'Tiếp tục mở trang thanh toán'
   if (state === 'failed' || state === 'expired') return 'Thử thanh toán lại'
   return 'Thanh toán qua Stripe'
 }
 
 // ---------------------------------------------------------------------------
 // Polling có giới hạn.
+
+/** Trang khách có tự hỏi lại BE không. `watch`: khách vừa rời Stripe hoặc vừa bấm trả, cần chờ tới kết quả cuối. */
+export const shouldAutoCheck = (view: Pick<CustomerView, 'state' | 'final'>, watch: boolean) =>
+  ['creating', 'processing', 'refunding'].includes(view.state) || watch && !view.final
+
+export const RESEND_DELAYS = [1500, 3000, 5000]
+
+/**
+ * BE trả 202 `dang_tao` khi tab khác đang giữ khóa chống lặp trên Stripe hoặc Stripe chưa trả lời.
+ * Gửi lại đúng yêu cầu đó vài lần sẽ nhận được phiên của tab kia. Hết lượt thì trả 202 cho nơi gọi.
+ */
+export async function sendUntilReady(
+  send: () => Promise<CheckoutResult>,
+  options: { wait: (ms: number) => Promise<unknown>; alive?: () => boolean; delays?: number[] },
+): Promise<CheckoutResult> {
+  let result = await send()
+  for (const delay of options.delays ?? RESEND_DELAYS) {
+    if (result.http !== 202 || result.data.trang_thai_phien !== 'dang_tao') break
+    await options.wait(delay)
+    if (options.alive && !options.alive()) break
+    result = await send()
+  }
+  return result
+}
+
+/** Dấu vết trạng thái đơn theo BE, dùng để biết khi nào cần báo tab khác đọc lại. */
+export const orderFingerprint = ({ data, don_hang }: OrderPayments) => [
+  don_hang.trang_thai_don_hang,
+  ...data.map(p => [p.ma_thanh_toan, p.trang_thai_thanh_toan, p.la_giao_dich_chot, !!p.url,
+    ...(p.hoan_tien ?? []).map(r => `${r.ma_yeu_cau_hoan}:${r.trang_thai_hoan}`)].join(',')),
+].join('|')
 
 export const POLL_LIMIT = { attempts: 12, maxMs: 2 * 60_000 }
 
@@ -263,20 +342,37 @@ export function reconcileBucket(detail: Pick<AdminPaymentDetail, 'trang_thai_doi
 /**
  * Kết quả Stripe của lần đối soát gần nhất, lưu theo tab để tải lại vẫn thấy (FE-DQ-6).
  * `ngay_doi_soat` là giá trị BE ghi ngay sau lần đối soát đó: BE cập nhật cột này mỗi lần đối soát
- * hoặc xử lý webhook, nên khi giá trị hiện tại khác thì bản đã lưu đã cũ (tab khác, lệnh quét, webhook).
+ * hoặc xử lý webhook thu, nên khi giá trị hiện tại khác thì bản đã lưu đã cũ (tab khác, lệnh quét, webhook).
+ * Hoàn tiền không đổi cột này, vì vậy so thêm trạng thái và số khoản hoàn đã có mã Stripe.
  */
 export type SavedReconcile = { result: ReconcileResult; ngay_doi_soat: string | null; at: number }
 
-export function savedReconcileState(saved: SavedReconcile | null, detail: Pick<AdminPaymentDetail, 'ngay_doi_soat'>): 'none' | 'fresh' | 'stale' {
+export function savedReconcileState(saved: SavedReconcile | null, detail: Pick<AdminPaymentDetail, 'ngay_doi_soat' | 'trang_thai_thanh_toan' | 'trang_thai_doi_soat' | 'hoan_tien'>): 'none' | 'fresh' | 'stale' {
   if (!saved) return 'none'
-  return saved.ngay_doi_soat === detail.ngay_doi_soat ? 'fresh' : 'stale'
+  const { sau, stripe } = saved.result
+  const refunds = (detail.hoan_tien ?? []).filter(r => r.ma_hoan_stripe).length
+  const same = saved.ngay_doi_soat === detail.ngay_doi_soat
+    && sau.trang_thai_thanh_toan === detail.trang_thai_thanh_toan
+    && sau.trang_thai_doi_soat === detail.trang_thai_doi_soat
+    && (!stripe || refunds <= stripe.so_khoan_hoan)
+  return same ? 'fresh' : 'stale'
 }
 
 // ---------------------------------------------------------------------------
 // Đường dẫn dùng chung.
 
-/** Trang trả tiền của một đơn. Công Huy chuyển người dùng tới đây sau `POST /orders`. */
+/** Trang trả tiền của một đơn. */
 export const orderPaymentPath = (orderCode: string) => `/orders/${encodeURIComponent(orderCode)}/payment`
+
+/** Chi tiết đơn của khách, nơi theo dõi xác nhận và giao hàng. */
+export const orderDetailPath = (orderCode: string) => `/don-hang/${encodeURIComponent(orderCode)}`
+
+/**
+ * Đặt hàng xong có tới thẳng trang trả tiền không. Đơn khôi phục mà đã trả hoặc đã hủy,
+ * hoặc đang chạy thanh toán mô phỏng (không có đơn thật), thì về chi tiết đơn.
+ */
+export const shouldPayNow = (order: { trang_thai_don_hang: string }, mode: 'api' | 'mock') =>
+  mode === 'api' && order.trang_thai_don_hang === 'cho_thanh_toan'
 
 /**
  * `/admin/thanh-toan/:ma` cũ dùng mã đơn mẫu, còn `/admin/payments/:id` dùng mã lần thử.

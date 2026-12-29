@@ -71,6 +71,9 @@ const TRANSITIONS: Record<PaymentStatus, PaymentStatus[]> = {
   hoan_tien: ['da_thanh_toan'],
 }
 
+/** CanhBaoDoiSoat::THU_LECH: tiền đã về nhưng không chốt được cho đơn. */
+const UNSETTLED_ALERTS = ['tien_den_muon', 'thu_trung', 'lech_so_tien', 'lech_tien_te', 'lech_don_hang']
+
 const rand = (n = 14) => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('')
 const iso = (ms: number) => new Date(ms).toISOString()
 
@@ -388,10 +391,21 @@ export class MockPaymentServer implements PaymentApi {
     r.status = to
     const p = s.payments.find(x => x.id === r.paymentId)!
     if (to === 'thanh_cong' || to === 'that_bai') r.doneAt = iso(this.now())
-    if (to === 'thanh_cong' && p.status === 'da_thanh_toan' && r.amount >= p.amount) this.move(p, 'hoan_tien')
+    if (to === 'thanh_cong' && p.status === 'da_thanh_toan' && r.amount >= p.amount) {
+      this.move(p, 'hoan_tien')
+      // Hoàn đủ: khoản thu lệch khép lại và rời danh sách bất thường, giống CanhBaoDoiSoat::dongSauHoan.
+      p.reconcile = 'khop'
+      for (const a of s.alerts) if (a.paymentId === p.id && [...UNSETTLED_ALERTS, 'hoan_that_bai'].includes(a.type)) a.resolved = true
+    }
     if (to === 'that_bai') {
       r.error = 'Stripe báo hoàn thất bại.'
-      if (p.status === 'hoan_tien') this.move(p, 'da_thanh_toan')
+      if (p.status === 'hoan_tien') {
+        this.move(p, 'da_thanh_toan')
+        if (!p.settled) {
+          p.reconcile = 'lech'
+          for (const a of s.alerts) if (a.paymentId === p.id && UNSETTLED_ALERTS.includes(a.type)) a.resolved = false
+        }
+      }
       this.alert(s, 'hoan_that_bai', String(r.id), p.id, 'Hoàn tiền thất bại, cần xử lý lại.')
     }
     return `hoan_${to}`
@@ -602,7 +616,7 @@ export class MockPaymentServer implements PaymentApi {
       }
       const truth = p.stripe!
       if (truth.unreachable) {
-        p.reconcile = 'chua_ro'
+        if (p.reconcile !== 'lech') p.reconcile = 'chua_ro' // giữ dấu lệch như DoiSoatService
         return { truoc: before, stripe: null, sau: this.snapshot(p), ket_qua: 'chua_ro' }
       }
       let result = 'khong_doi'
@@ -610,7 +624,7 @@ export class MockPaymentServer implements PaymentApi {
       else if (truth.status === 'expired' && this.move(p, 'het_han')) result = 'het_han'
       const expected: PaymentStatus = truth.payment_status === 'paid' ? 'da_thanh_toan' : truth.failed ? 'that_bai'
         : truth.status === 'expired' ? 'het_han' : truth.status === 'complete' ? 'dang_xu_ly' : 'chua_thanh_toan'
-      const matches = p.status === 'hoan_tien' ? expected === 'da_thanh_toan' : expected === p.status
+      const matches = p.status === 'da_thanh_toan' && !p.settled ? false : p.status === 'hoan_tien' ? expected === 'da_thanh_toan' : expected === p.status
       if (p.reconcile !== 'lech') p.reconcile = matches ? 'khop' : 'lech'
       const refunds = s.refunds.filter(r => r.paymentId === p.id)
       for (const r of refunds) {

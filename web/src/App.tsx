@@ -48,7 +48,7 @@ export default function App() {
   const result = oauthResult(useLocation())
   if (result) return <OAuthCallback {...result} />
   // Sổ địa chỉ và đơn hàng mẫu còn nằm trong state React ngoài QueryClient.
-  return <SessionRoutes key={user?.ma_nguoi_dung ?? 'guest'} />
+  return <SessionRoutes key={user ? user.vai_tro + ':' + user.ma_nguoi_dung : 'guest'} />
 }
 
 function SessionRoutes() {

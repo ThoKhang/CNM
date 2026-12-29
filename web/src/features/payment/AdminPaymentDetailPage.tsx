@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, Loader2, RefreshCw, Scale, Undo2 } from 'lucide-react'
+import { readPrivate, reconcileKey, savePrivate } from '../auth/privateStorage'
+import { useAuth } from '../auth/useAuth'
 import { paymentApi } from './api.ts'
 import { paymentKeys, useBoundedPolling, useCrossTabSync } from './hooks.ts'
 import {
@@ -15,26 +17,14 @@ import { Badge, ErrorNotice, Notice, PaymentBadge, AdminPaymentShell, StripeId, 
 
 const REASON_MIN = 5
 
-/** sessionStorage: giữ qua tải lại trong cùng tab, mỗi tab có bản riêng. */
-const reconcileStorageKey = (id: string) => `cnm.doi-soat.${id}`
-function readSavedReconcile(id: string): SavedReconcile | null {
-  try {
-    const raw = sessionStorage.getItem(reconcileStorageKey(id))
-    return raw ? JSON.parse(raw) as SavedReconcile : null
-  } catch {
-    return null
-  }
-}
-function writeSavedReconcile(id: string, value: SavedReconcile) {
-  try { sessionStorage.setItem(reconcileStorageKey(id), JSON.stringify(value)) } catch { /* bộ nhớ bị chặn */ }
-}
-
 export function AdminPaymentDetailPage() {
   const { id = '' } = useParams()
   return <PaymentDetail key={id} id={id} />
 }
 
 function PaymentDetail({ id }: { id: string }) {
+  const { user, isCurrentSession } = useAuth()
+  const owner = user?.ma_nguoi_dung
   const client = useQueryClient()
   const notifyTabs = useCrossTabSync()
   const query = useQuery({
@@ -43,7 +33,7 @@ function PaymentDetail({ id }: { id: string }) {
     retry: false,
     refetchOnWindowFocus: 'always',
   })
-  const [saved, setSaved] = useState<SavedReconcile | null>(() => readSavedReconcile(id))
+  const [saved, setSaved] = useState(() => readPrivate<SavedReconcile>(reconcileKey(id), owner))
   const [refundOpen, setRefundOpen] = useState(false)
   const [refundNotice, setRefundNotice] = useState<{ tone: 'info' | 'warning' | 'success'; text: string } | null>(null)
   const [checking, setChecking] = useState(false)
@@ -51,14 +41,18 @@ function PaymentDetail({ id }: { id: string }) {
   const reconcile = useMutation({
     mutationFn: () => paymentApi.reconcile(id),
     onSuccess: async result => {
+      if (!owner || !isCurrentSession()) return
       await client.invalidateQueries({ queryKey: ['payments'] })
+      if (!isCurrentSession()) return
       // Ghi kèm ngay_doi_soat BE vừa đặt để biết về sau bản này còn là lần đối soát mới nhất không.
       const fresh = client.getQueryData<AdminPaymentDetail>(paymentKeys.adminDetail(id))
       const value: SavedReconcile = { result, ngay_doi_soat: fresh?.ngay_doi_soat ?? null, at: Date.now() }
-      writeSavedReconcile(id, value)
+      savePrivate(reconcileKey(id), owner, value)
       setSaved(value)
       notifyTabs()
     },
+    // BE vẫn ghi thời điểm đã thử khi Stripe từ chối tra cứu: đọc lại để bản cũ không hiện như mới.
+    onError: () => client.invalidateQueries({ queryKey: ['payments'] }),
   })
 
   const detail = query.data
@@ -152,7 +146,7 @@ function PaymentDetail({ id }: { id: string }) {
             {saved && (
               <p className="muted small">
                 Đọc Stripe lúc {formatTime(new Date(saved.at).toISOString())}
-                {savedState === 'stale' && <> · <Badge tone="warning">Đã cũ</Badge> Có lần đối soát hoặc sự kiện mới hơn (tab khác, lệnh quét). Bấm đối soát để đọc lại.</>}
+                {savedState === 'stale' && <> · <Badge tone="warning">Đã cũ</Badge> Có hoàn tiền, đối soát hoặc sự kiện mới hơn. Bấm đối soát để đọc lại.</>}
               </p>
             )}
             <div className={savedState === 'stale' ? 'stale' : undefined}>
@@ -167,7 +161,9 @@ function PaymentDetail({ id }: { id: string }) {
                     <div><dt>Kết quả</dt><dd><code>{lastReconcile.ket_qua}</code></dd></div>
                   </dl>
                 )
-                : <p className="muted small">Không đọc được Stripe (kết quả <code>{lastReconcile.ket_qua}</code>). Giao dịch giữ trạng thái chưa rõ.</p>
+                : lastReconcile.ket_qua === 'da_lay_lai_phien'
+                  ? <p className="muted small">Đã lấy lại phiên Stripe bị mất phản hồi khi tạo. Bấm đối soát lần nữa để đọc trạng thái phiên.</p>
+                  : <p className="muted small">Không đọc được Stripe (kết quả <code>{lastReconcile.ket_qua}</code>). Kiểm tra lại sau.</p>
               : <p className="muted small">Bấm "Đối soát với Stripe" để đọc trạng thái thật theo mã phiên.</p>}
             </div>
           </div>
@@ -242,6 +238,11 @@ function PaymentDetail({ id }: { id: string }) {
         </div>
         {!refundCheck.allowed && <p className="muted small">{refundCheck.reason}</p>}
         {query.isFetching && refundCheck.allowed && <p className="muted small">Đang đọc trạng thái mới trước khi cho hoàn…</p>}
+        {detail.trang_thai_thanh_toan === 'da_thanh_toan' && !detail.la_giao_dich_chot && refundCheck.allowed && (
+          <Notice tone="warning" title="Khoản thu này không được tính cho đơn">
+            Tiền đến muộn, thu trùng hoặc không khớp đơn. Hoàn toàn phần sẽ khép cảnh báo và đưa giao dịch ra khỏi danh sách bất thường. Đơn không được mở lại.
+          </Notice>
+        )}
         {refundNotice && <Notice tone={refundNotice.tone} live>{refundNotice.text}</Notice>}
         {refundPending && (
           <Notice tone="info" title="Đang chờ Stripe xác nhận hoàn">

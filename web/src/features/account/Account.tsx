@@ -97,7 +97,7 @@ export function Account({
   )
 }
 export function Profile() {
-  const { user, setAuthenticatedUser, refreshMe } = useAuth()
+  const { user, isCurrentSession, setAuthenticatedUser, refreshMe } = useAuth()
   const { profile, setProfile, notify } = useDemo()
   const [draftHoTen, setDraftHoTen] = useState<string | null>(null)
   const [draftSoDienThoai, setDraftSoDienThoai] = useState<string | null>(null)
@@ -130,6 +130,7 @@ export function Profile() {
           so_dien_thoai: soDienThoai.trim() || null,
         }),
       )
+      if (!isCurrentSession() || response.data.data.ma_nguoi_dung !== user.ma_nguoi_dung) return
       setAuthenticatedUser(response.data.data)
       setDraftHoTen(null)
       setDraftSoDienThoai(null)
@@ -175,6 +176,7 @@ export function Profile() {
           headers: { 'Content-Type': undefined },
         }),
       )
+      if (!isCurrentSession() || response.data.data.ma_nguoi_dung !== user.ma_nguoi_dung) return
       setAuthenticatedUser(response.data.data)
       setPreviewImage('')
       await refreshMe(true)

@@ -242,7 +242,9 @@ export function ApiCart() {
 }
 
 export function CartCheckout() {
+  const { user, isAuthenticated } = useAuth()
   const query = useCart()
+  if (!isAuthenticated || !user?.ma_nguoi_dung) return null
   const cart = query.data?.data
   const lines = cart?.dong.filter((line) => line.da_chon) ?? []
   const ready = lines.length > 0 && lines.every((line) => !availability(line) && !needsPrice(line))

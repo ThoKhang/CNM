@@ -67,6 +67,11 @@ export function orderTitle(lines: Pick<OrderLine, 'ten_san_pham_luc_mua'>[]) {
 
 export const itemCount = (lines: Pick<OrderLine, 'so_luong'>[]) => lines.reduce((sum, l) => sum + Number(l.so_luong || 0), 0)
 
+/** Phụ kiện lưu `khong_ap_dung` cho cỡ khung hoặc cỡ bánh: bỏ phần đó, giống PhienThanhToanService::bienTheHienThi. */
+export function variantText(info: string | null | undefined) {
+  return (info ?? '').split(' / ').map(part => part.trim()).filter(part => part && part !== 'khong_ap_dung').join(' / ')
+}
+
 const vnd = (n: number) => `${Math.round(n).toLocaleString('de-DE')} ₫`
 
 /**
@@ -76,8 +81,10 @@ const vnd = (n: number) => `${Math.round(n).toLocaleString('de-DE')} ₫`
 export function stripeProduct(order: Pick<OrderDetail, 'ma_hien_thi_don_hang' | 'phi_van_chuyen' | 'dong'>) {
   const lines = order.dong
   if (lines.length === 0) return { name: `Đơn hàng ${order.ma_hien_thi_don_hang}`, description: null }
-  const parts = lines.slice(0, 3).map(l =>
-    `${l.ten_san_pham_luc_mua}${l.thong_tin_bien_the_luc_mua ? ` (${l.thong_tin_bien_the_luc_mua})` : ''} × ${Number(l.so_luong)}`)
+  const parts = lines.slice(0, 3).map(l => {
+    const variant = variantText(l.thong_tin_bien_the_luc_mua)
+    return `${l.ten_san_pham_luc_mua}${variant ? ` (${variant})` : ''} × ${Number(l.so_luong)}`
+  })
   if (lines.length > 3) parts.push(`và ${lines.length - 3} sản phẩm khác`)
   const ship = Number(order.phi_van_chuyen)
   parts.push(ship > 0 ? `Gồm phí vận chuyển ${vnd(ship)}` : 'Miễn phí vận chuyển')
