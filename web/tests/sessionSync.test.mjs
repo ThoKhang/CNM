@@ -239,3 +239,69 @@ test('401 trả muộn từ đơn hàng cũ không đăng xuất tài khoản m�
   assert.deepEqual(redirects, [])
   assert.deepEqual(messages, [])
 })
+
+test('Đổi chủ A sang B lúc đang đặt hàng hủy yêu cầu chờ, xóa sạch cache của A và không ghi đè phiên B', async t => {
+  const gate = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const accountB = { ...customer, ma_nguoi_dung: '99', ho_ten: 'Khách B' }
+  const { manager, client, states, messages } = setup(t, config => {
+    if (config.url === '/sanctum/csrf-cookie') return {}
+    if (config.url === '/api/v1/me') return { data: { data: accountB } }
+    if (config.url === '/api/v1/orders') {
+      started.resolve(config.signal)
+      return gate.promise
+    }
+    return {}
+  })
+
+  manager.setAuthenticatedUser(customer)
+  for (const [keyName, value] of [
+    ['cart', { owner: '42', items: ['DH01-DEN-M-275'] }],
+    ['cart-summary', { owner: '42', total: 6400000 }],
+    ['orders', { owner: '42', list: ['DON-A'] }],
+    ['addresses', { owner: '42', list: ['Quận 1'] }],
+    ['payments', { owner: '42', list: ['PAY-A'] }],
+  ]) {
+    client.setQueryData([keyName], value)
+  }
+  client.setQueryData(['products'], 'public')
+  messages.length = 0
+
+  const orderPost = http.post('/api/v1/orders', { ma_dia_chi: 'A-1' })
+  const requestSignal = await started.promise
+  let querySignal
+  const orderQuery = client.fetchQuery({
+    queryKey: ['orders', 'checkout-A'],
+    queryFn: ({ signal }) => {
+      querySignal = signal
+      return gate.promise
+    },
+  })
+
+  const rejectedPost = assert.rejects(orderPost, isCancel)
+  const rejectedQuery = assert.rejects(orderQuery)
+
+  const epoch = getSessionEpoch()
+  storageEvent({ type: 'SESSION_UPDATED', at: Date.now() })
+  assert.ok(getSessionEpoch() > epoch)
+  assert.ok(requestSignal.aborted && querySignal.aborted)
+  assert.deepEqual(client.getQueriesData({}), [[['products'], 'public']])
+
+  await flush()
+  assert.equal(states.at(-1).status, 'authenticated')
+  assert.equal(states.at(-1).user.ma_nguoi_dung, '99')
+  client.setQueryData(['cart'], { owner: '99', items: [] })
+
+  gate.resolve({ data: { data: { ma_don_hang: 'DON-A-MUON' } } })
+  await Promise.all([rejectedPost, rejectedQuery])
+
+  assert.equal(states.at(-1).status, 'authenticated')
+  assert.equal(states.at(-1).user.ma_nguoi_dung, '99')
+  assert.deepEqual(client.getQueryData(['cart']), { owner: '99', items: [] })
+  assert.equal(client.getQueryData(['cart-summary']), undefined)
+  assert.equal(client.getQueryData(['orders']), undefined)
+  assert.equal(client.getQueryData(['addresses']), undefined)
+  assert.equal(client.getQueryData(['payments']), undefined)
+  assert.equal(client.getQueryData(['products']), 'public')
+  assert.deepEqual(messages, [])
+})

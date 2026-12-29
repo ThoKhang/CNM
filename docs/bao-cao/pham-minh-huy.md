@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **29/12** · Đăng nhập, quản trị và thu hồi phiên đã hoạt động. Cần kiểm tra đổi người dùng khi đang đặt đơn. |
+| Trạng thái | **29/12** · Đã phân tách lỗi 401/403, dọn dữ liệu khi đổi chủ phiên A → B, truyền định danh cho checkout và tách nhóm thương hiệu. Chờ kiểm tra thực tế 2 tab đổi tài khoản lúc đặt đơn và màn hình nhỏ. |
 | Người duyệt đề xuất | Trương Ngọc Châu (NC) |
 | Tên dùng trên nhánh | `minhhuy` |
 | Nhánh FE mẫu | `featurefe/minhhuy-phientaikhoan` |
@@ -44,6 +44,8 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 **Điều kiện bàn giao** · Lưu ảnh hai tab trước và sau khóa, trạng thái /me và trang quay về sau đăng nhập. B không thấy dữ liệu riêng của A. Mở khóa không làm hồi sinh phiên cũ.
 
 **Kiểm tra chung ngày 29/12** · Lint không có cảnh báo, 139/139 test đạt và build thành công. Đường dẫn API nghiệp vụ dùng tiền tố `/api/v1`.
+
+**Bổ sung trên nhánh `featurefe/minhhuy-phientaikhoan` (29/12/2026)** · Đã hoàn thiện phân tách lỗi `401` hết phiên với `403` khóa tài khoản/thiếu quyền (`e886aa1`), dọn sạch dữ liệu riêng khi đổi chủ phiên `A -> B` và truyền định danh cho checkout (`2a6c9d4`), tách nhóm thương hiệu chính hãng và xe minh họa 3D trên trang chủ/cửa hàng (`5722708`), cùng ca kiểm thử đổi chủ `A -> B` trong luồng đặt hàng. Chạy kiểm tra đạt `0` cảnh báo lint, `145/145` unit test và `build` thành công. **Phần còn lại trước mốc 30/12 và 02/01** · Phối hợp với Công Huy kiểm tra trực tiếp 2 tab đổi tài khoản lúc đặt đơn trên trình duyệt thật với Laravel + MySQL và kiểm tra giao diện lỗi (`401`, `403`, `419`, `422`, `429`) trên màn hình nhỏ.
 
 **Phạm vi [nhật ký](#bao-cao)** · Các ca tích hợp tài khoản, đơn, thư và chat ghi theo lượt sau 9 PR (`aa4b193` và `bc2e99c`). Lượt sau hai bản sửa kiểm tra lại trang chủ, bộ lọc, ảnh và bộ test tự động. Các bước còn thiếu ở trên là hướng dẫn cho lần chạy tiếp theo.
 
@@ -271,6 +273,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-MH-4, 5, 6 · A03, B02 | Đối chiếu bản ghép quản trị người dùng, kiểm hồ sơ có đơn chờ và tổng chi tiêu theo thanh toán. | [#24](https://github.com/ThoKhang/CNM/pull/24) · `6e7298b` | BE `7fc40ba` + dữ liệu 3D cục bộ | [API quản trị](../../web/src/features/admin-users/api.ts) trả 200 cho danh sách, chi tiết và truy vấn đơn. Bộ thao tác mô phỏng đạt. | Kiểm khóa hai tab và thiết bị nhỏ trước 02/01. |
 | 28/12/2026 · 11:58 | FE-MH-6 · K01-03, H04-01, H04-02 | [Quản lý phiên](../../web/src/features/auth/sessionManager.ts) và [Axios](../../web/src/lib/http/client.ts) dùng `sessionEpoch` để loại phản hồi cũ. Đồng bộ khóa và đăng xuất, hủy yêu cầu, xóa cache riêng và chặn giỏ hàng ghi lại dữ liệu cũ. | `featurefe/minhhuy-dongbophien` · nền `5e6c683` | API mô phỏng | 137/137 test đạt, gồm 10 ca [đồng bộ phiên](../../web/tests/sessionSync.test.mjs). Lint 0 lỗi, 0 cảnh báo. Build thành công. | Cần đối chiếu với Công Huy trên Laravel khi khóa rồi mở lại tài khoản đang xem đơn. |
 | 29/12/2026 · **Kiểm tra chung** | FE-MH-1 đến FE-MH-6 · rà soát | [sessionManager.ts](../../web/src/features/auth/sessionManager.ts) · Đăng nhập, quản trị và thu hồi phiên đã hoạt động. Cần kiểm tra đổi người dùng khi đang đặt đơn. | [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) | [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac) | [Kết quả kiểm tra](#hien-tai) · Lint không có cảnh báo, 139/139 test đạt và build thành công. | Phối hợp thử đổi chủ khi đặt đơn và hoàn tất bằng chứng đăng nhập ngoài. 30/12 · phiên, 02/01 · thư |
+| 29/12/2026 · 18:10 | FE-MH-5, FE-MH-6 · K01-03, H04-01, H04-02 | Phân tách lỗi `401` hết phiên với `403` khóa tài khoản/thiếu quyền ([ApiError.ts](../../web/src/lib/http/ApiError.ts), [sessionManager.ts](../../web/src/features/auth/sessionManager.ts)); dọn sạch dữ liệu khi đổi chủ `A -> B` và truyền định danh cho checkout ([privateStorage.ts](../../web/src/features/auth/privateStorage.ts), [OrderCheckout.tsx](../../web/src/features/orders/OrderCheckout.tsx)); tách nhóm thương hiệu chính hãng và xe minh họa 3D ([brands.ts](../../web/src/features/catalog/brands.ts), [Home.tsx](../../web/src/features/catalog/Home.tsx), [Storefront.tsx](../../web/src/features/catalog/Storefront.tsx)); bổ sung ca test đổi chủ trong [sessionSync.test.mjs](../../web/tests/sessionSync.test.mjs). | `featurefe/minhhuy-phientaikhoan` (`e886aa1`, `2a6c9d4`, `5722708` + cập nhật test/báo cáo) | API mô phỏng trong unit test | 0 cảnh báo lint, 145/145 unit test đạt, build thành công. | Trước 30/12 và 02/01: cùng Công Huy thử 2 tab đổi tài khoản lúc đặt đơn trên trình duyệt thật với Laravel + MySQL và kiểm tra giao diện lỗi trên màn hình nhỏ. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -296,6 +299,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | FE-MH-6 · T3, T4 · 28/12/2026 | Chrome 1280 × 900 với BroadcastChannel và 390 × 900 với storage. B chờ GET chi tiết đơn tại `/orders/MH42/payment`. A nhận 403 `TAI_KHOAN_BI_KHOA` từ giỏ hàng. | Hủy GET tại B, cả hai tab yêu cầu đăng nhập lại và báo đúng lý do | GET bị hủy. Cả hai tab về `/dang-nhap` và báo tài khoản bị khóa. Thả phản hồi chậm không hiện lại đơn. Kiểm thử riêng xác nhận 403 thiếu quyền vẫn giữ phiên khi `/me` hợp lệ. | Đạt với API mô phỏng | [Kiểm thử hủy yêu cầu và xóa cache](../../web/tests/sessionSync.test.mjs) |
 | Thu hồi phiên · 29/12 | Mở hai tab và khóa từ quản trị | Yêu cầu kế tiếp mất quyền | Hai tab về đăng nhập, /me và /orders trả 401 | **Đạt** | [sessionSync.ts](../../web/src/features/auth/sessionSync.ts) · [Mốc kiểm tra](#hien-tai) |
 | Đăng nhập ngoài · 29/12 | Kiểm tra OAuth và thư từ dịch vụ thử | Về đúng trang, đúng chủ | Chưa xác minh kết nối ngoài trong lượt này | **Chưa chạy** | [api.ts](../../web/src/features/auth/api.ts) · [Mốc kiểm tra](#hien-tai) |
+| FE-MH-6 · Đổi chủ A → B lúc đặt hàng · 29/12/2026 | `npm --prefix web test` ([sessionSync.test.mjs](../../web/tests/sessionSync.test.mjs)) với A đang chờ `POST /api/v1/orders` và có cache giỏ, đơn, địa chỉ; tab khác cập nhật sang B | Tăng `sessionEpoch`, hủy yêu cầu chờ của A, xóa sạch cache riêng của A và không ghi đè phiên B khi phản hồi A trả muộn | Hủy yêu cầu, xóa cache riêng của A, giữ cache công khai và giữ nguyên phiên B; toàn bộ 145/145 test đạt, 0 cảnh báo lint, build thành công | **Đạt với API mô phỏng** | [sessionSync.test.mjs](../../web/tests/sessionSync.test.mjs) |
 
 ### Chốt bàn giao
 
