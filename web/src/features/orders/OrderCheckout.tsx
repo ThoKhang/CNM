@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, CreditCard, MapPin, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Empty, Field } from '../../components/UI'
+import { paymentMode } from '../payment/mode'
+import { orderPaymentPath, shouldPayNow } from '../payment/status'
 import type { Address } from '../../demo'
 import { AddressForm } from '../account/AddressBook'
 import { AddressApiError, fetchAddresses } from '../account/addressApi'
@@ -112,7 +114,8 @@ export function OrderCheckout({ lines, children }: {
       savePending(null)
       void client.invalidateQueries({ queryKey: orderListKey })
       void refreshCart()
-      navigate(orderPath(order.ma_hien_thi_don_hang), { replace: true, state: { placed: true } })
+      const code = order.ma_hien_thi_don_hang
+      navigate(shouldPayNow(order, paymentMode) ? orderPaymentPath(code) : orderPath(code), { replace: true, state: { placed: true } })
     } catch (error) {
       if (error instanceof OrderApiError) {
         if (lookup && error.status === 404) {

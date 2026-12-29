@@ -2,6 +2,7 @@ import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
 import { responseMessage } from './errors.ts'
 import { MockPaymentServer } from './mockServer.ts'
+import { paymentMode } from './mode'
 import { bikes, previewBike } from '../catalog/sample.ts'
 import { pickLinePhoto, productSlug, type OrderDetail, type ProductForPhoto } from './orderItems.ts'
 import {
@@ -134,11 +135,7 @@ export class LaravelPaymentApi implements PaymentApi {
   }
 }
 
-/**
- * Mặc định gọi Laravel thật (Sanctum, Stripe Sandbox ở BE). Chỉ dùng mô phỏng khi đặt rõ
- * VITE_PAYMENT_MODE=mock, giống quy ước VITE_CART_MODE, để người thử không vô tình xem dữ liệu mẫu.
- */
-export const paymentMode: 'api' | 'mock' = import.meta.env.VITE_PAYMENT_MODE === 'mock' ? 'mock' : 'api'
+export { paymentMode } from './mode'
 
 export const mockServer = paymentMode === 'mock'
   ? new MockPaymentServer({ storage: window.localStorage, origin: window.location.origin })
