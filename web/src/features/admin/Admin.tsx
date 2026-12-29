@@ -8,6 +8,8 @@ import { ProductEditor } from './products/ProductEditor'
 import { Products } from './products/Products'
 import { Variants } from './products/Variants'
 import { Sales, Ratings, MailLog } from './Operations'
+import { AdminOrders } from './AdminOrders'
+import { isDemoCart } from '../cart/api'
 import { Chat } from '../support/Chat'
 import { AdminPaymentsPage } from '../payment/AdminPaymentsPage'
 import { AdminPaymentDetailPage } from '../payment/AdminPaymentDetailPage'
@@ -39,7 +41,7 @@ export default function Admin() {
         <Route path="hinh-anh" element={<DemoProductImages />} />
         <Route path="kho" element={<Stock />} />
         <Route path="kho/lich-su" element={<Stock history />} />
-        <Route path="don-hang/:id?" element={<Sales />} />
+        <Route path="don-hang/:id?" element={isDemoCart ? <Sales /> : <AdminOrders />} />
         {/* DQ · A11: một nguồn dữ liệu duy nhất cho giao dịch và webhook Stripe. */}
         <Route path="payments" element={<AdminPaymentsPage />} />
         <Route path="payments/:id" element={<AdminPaymentDetailPage />} />
