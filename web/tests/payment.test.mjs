@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
-  returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
+  shouldPayNow, placedNotice, returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
 import { responseMessage } from '../src/features/payment/errors.ts'
@@ -170,6 +170,24 @@ describe('Hai tab cùng mở phiên', () => {
     const a = { data: [attempt()], don_hang: order() }
     assert.equal(orderFingerprint(a), orderFingerprint(structuredClone(a)))
     assert.notEqual(orderFingerprint(a), orderFingerprint({ data: [attempt({ trang_thai_thanh_toan: 'da_thanh_toan' })], don_hang: order() }))
+  })
+})
+
+describe('Luồng từ đặt hàng tới trả tiền', () => {
+  test('Đặt xong tới thẳng trang trả tiền, đơn khôi phục đã chốt hoặc mô phỏng thì về chi tiết đơn', () => {
+    assert.equal(shouldPayNow({ trang_thai_don_hang: 'cho_thanh_toan' }, 'api'), true)
+    for (const s of ['cho_xac_nhan', 'da_huy']) assert.equal(shouldPayNow({ trang_thai_don_hang: s }, 'api'), false)
+    assert.equal(shouldPayNow({ trang_thai_don_hang: 'cho_thanh_toan' }, 'mock'), false)
+  })
+
+  test('Chỉ báo đặt hàng thành công khi vừa đặt và chưa bắt đầu trả', () => {
+    const due = '2026-12-26T08:00:00Z'
+    const fresh = deriveCustomerView({ data: [], don_hang: order() }, NOW)
+    assert.match(placedNotice(true, fresh, due).text, /trước 15:00:00 26\/12\/2026/)
+    assert.equal(placedNotice(false, fresh, due), null)
+    const open = deriveCustomerView({ data: [attempt({ url: 'https://checkout.stripe.com/x' })], don_hang: order() }, NOW)
+    assert.equal(placedNotice(true, open, due), null)
+    assert.equal(placedNotice(true, deriveCustomerView({ data: [], don_hang: order('da_huy') }, NOW), due), null)
   })
 })
 

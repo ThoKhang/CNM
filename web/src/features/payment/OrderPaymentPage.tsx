@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, Package, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
 import { paymentKeys, useBoundedPolling, useCrossTabSync, useNow, useOrderDetail } from './hooks.ts'
-import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderFingerprint, orderStatusLabel, returnNotice, shouldAutoCheck, type CustomerView, type ReturnMode, type Tone } from './status.ts'
+import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderDetailPath, orderFingerprint, orderStatusLabel, placedNotice, returnNotice, shouldAutoCheck, type CustomerView, type ReturnMode, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
 import { OrderItemList, OrderThumbs } from './OrderItems.tsx'
 import { itemCount, orderTitle, type OrderDetail } from './orderItems.ts'
@@ -91,7 +91,10 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
   const [watch, setWatch] = useState(mode === 'return-success')
   const view = query.data ? deriveCustomerView(query.data, now) : null
 
-  const notice = view ? returnNotice(mode, view) : null
+  const placed = !!(useLocation().state as { placed?: boolean } | null)?.placed
+  const notice = view && query.data
+    ? returnNotice(mode, view) ?? placedNotice(placed, view, query.data.don_hang.han_thanh_toan)
+    : null
 
   const shouldPoll = !!view && shouldAutoCheck(view, watch)
   const poll = useBoundedPolling(query.refetch, !shouldPoll, !!view)
@@ -166,6 +169,12 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
             {view.canPay && (
               <CheckoutButton orderCode={code} view={view} refresh={refresh} onReady={notifyTabs}
                 onPending={() => { setWatch(true); void poll.restart() }} />
+            )}
+            {/* Đơn mô phỏng không có trong Laravel nên không có trang chi tiết để mở. */}
+            {paymentApi.mode === 'api' && (
+              <Link className={`${isMoneyReceived(view.state) ? 'primary' : 'secondary'} pay-order-link`} to={orderDetailPath(code)}>
+                <Package size={18} /> Xem đơn hàng
+              </Link>
             )}
             <div className="check-again">
               <button className="secondary" onClick={() => { setWatch(true); void poll.restart() }} disabled={query.isFetching}>

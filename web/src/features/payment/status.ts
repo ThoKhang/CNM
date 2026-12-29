@@ -232,6 +232,15 @@ export function returnNotice(mode: ReturnMode, view: Pick<CustomerView, 'state' 
   return null
 }
 
+/** Lời báo khi vừa đặt hàng xong. Tải lại trang sau khi đã mở phiên hoặc đơn đã đóng thì không hiện nữa. */
+export function placedNotice(placed: boolean, view: Pick<CustomerView, 'state'>, due: string | null) {
+  if (!placed || view.state !== 'unpaid') return null
+  return {
+    tone: 'success' as Tone, title: 'Đặt hàng thành công',
+    text: due ? `Vui lòng thanh toán trước ${formatTime(due)} để cửa hàng giữ đơn cho bạn.` : 'Vui lòng thanh toán để cửa hàng xác nhận đơn.',
+  }
+}
+
 /** Nhãn nút thanh toán theo trạng thái. */
 export function payButtonLabel(state: CustomerState) {
   if (state === 'open') return 'Tiếp tục thanh toán trên Stripe'
@@ -352,8 +361,18 @@ export function savedReconcileState(saved: SavedReconcile | null, detail: Pick<A
 // ---------------------------------------------------------------------------
 // Đường dẫn dùng chung.
 
-/** Trang trả tiền của một đơn. Công Huy chuyển người dùng tới đây sau `POST /orders`. */
+/** Trang trả tiền của một đơn. */
 export const orderPaymentPath = (orderCode: string) => `/orders/${encodeURIComponent(orderCode)}/payment`
+
+/** Chi tiết đơn của khách, nơi theo dõi xác nhận và giao hàng. */
+export const orderDetailPath = (orderCode: string) => `/don-hang/${encodeURIComponent(orderCode)}`
+
+/**
+ * Đặt hàng xong có tới thẳng trang trả tiền không. Đơn khôi phục mà đã trả hoặc đã hủy,
+ * hoặc đang chạy thanh toán mô phỏng (không có đơn thật), thì về chi tiết đơn.
+ */
+export const shouldPayNow = (order: { trang_thai_don_hang: string }, mode: 'api' | 'mock') =>
+  mode === 'api' && order.trang_thai_don_hang === 'cho_thanh_toan'
 
 /**
  * `/admin/thanh-toan/:ma` cũ dùng mã đơn mẫu, còn `/admin/payments/:id` dùng mã lần thử.
