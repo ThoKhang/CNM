@@ -197,7 +197,7 @@ export function Reviews() {
 
   const orderQuery = useQuery({
     queryKey: ['order-detail-for-review', id ?? ''],
-    queryFn: () => orderApi.detail(id!),
+    queryFn: ({ signal }) => orderApi.detail(id!, signal),
     enabled: Boolean(user && id),
   })
 
