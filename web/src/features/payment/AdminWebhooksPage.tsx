@@ -34,7 +34,9 @@ export function AdminWebhooksPage() {
   const [q, setQ] = useState(filters.q ?? '')
   const [openId, setOpenId] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<RetryOutcome | null>(null)
+  // Ref chặn bấm lặp ngay lập tức, state giữ nút của từng sự kiện khóa khi nhiều sự kiện cùng gửi.
   const inFlight = useRef(new Set<string>())
+  const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set())
 
   const query = useQuery({
     queryKey: paymentKeys.webhooks(filters),
@@ -51,6 +53,7 @@ export function AdminWebhooksPage() {
     // Khóa theo từng sự kiện: bấm lặp không gửi yêu cầu thứ hai khi yêu cầu đầu chưa xong.
     if (inFlight.current.has(event.ma_su_kien) || !canRetryWebhook(event)) return
     inFlight.current.add(event.ma_su_kien)
+    setRetrying(new Set(inFlight.current))
     setOutcome(null)
     try {
       const res = await retry.mutateAsync(event.ma_su_kien)
@@ -70,8 +73,10 @@ export function AdminWebhooksPage() {
         text: e?.code === 'DA_XU_LY' ? `Sự kiện #${event.ma_su_kien} đã được xử lý xong trước đó (có thể từ tab khác).` : e?.message ?? 'Không gửi được yêu cầu.',
       })
     } finally {
-      inFlight.current.delete(event.ma_su_kien)
+      // Đọc lại trước khi mở khóa để nút không hiện lại với trạng thái cũ.
       await client.invalidateQueries({ queryKey: ['payments'] })
+      inFlight.current.delete(event.ma_su_kien)
+      setRetrying(new Set(inFlight.current))
       notifyTabs()
     }
   }
@@ -91,7 +96,6 @@ export function AdminWebhooksPage() {
     update({ q: q.trim() || null })
   }
 
-  const retryingId = retry.isPending ? retry.variables : null
   const rows = query.data?.data ?? []
   const filtered = !!(filters.q || filters.trang_thai_xu_ly || filters.loai_su_kien || filters.ma_thanh_toan)
 
@@ -159,7 +163,7 @@ export function AdminWebhooksPage() {
                       </thead>
                       <tbody>
                         {rows.map(e => {
-                          const busy = retryingId === e.ma_su_kien
+                          const busy = retrying.has(e.ma_su_kien)
                           const st = webhookStatusLabel[e.trang_thai_xu_ly]
                           return (
                             <tr key={e.ma_su_kien}>
@@ -201,13 +205,16 @@ export function AdminWebhooksPage() {
       </section>
 
       {openId && (
-        <WebhookDetail id={openId} onClose={() => setOpenId(null)} busy={retryingId === openId} onRetry={runRetry} />
+        <WebhookDetail id={openId} onClose={() => setOpenId(null)} busy={retrying.has(openId)} onRetry={runRetry}
+          outcome={outcome?.id === openId ? outcome : null} />
       )}
     </AdminPaymentShell>
   )
 }
 
-function WebhookDetail({ id, onClose, busy, onRetry }: { id: string; onClose: () => void; busy: boolean; onRetry: (e: WebhookEvent) => void }) {
+function WebhookDetail({ id, onClose, busy, onRetry, outcome }: {
+  id: string; onClose: () => void; busy: boolean; onRetry: (e: WebhookEvent) => void; outcome: RetryOutcome | null
+}) {
   const query = useQuery({ queryKey: paymentKeys.webhook(id), queryFn: () => paymentApi.getWebhook(id), retry: false })
   const e = query.data
   return (
@@ -216,6 +223,8 @@ function WebhookDetail({ id, onClose, busy, onRetry }: { id: string; onClose: ()
       {query.isError && <ErrorNotice error={query.error} />}
       {e && (
         <div className="webhook-detail">
+          {/* Hộp thoại che thông báo của trang nên hiện kết quả ngay tại đây. */}
+          {outcome && <Notice tone={outcome.tone} live>{outcome.text}</Notice>}
           <dl className="facts">
             <div><dt>Loại</dt><dd><code>{e.loai_su_kien}</code></dd></div>
             <div><dt>Mã Stripe</dt><dd><StripeId value={e.ma_su_kien_stripe} /></dd></div>

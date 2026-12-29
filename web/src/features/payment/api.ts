@@ -1,6 +1,8 @@
 import { isAxiosError, type AxiosResponse } from 'axios'
 import { http } from '../../lib/http'
+import { responseMessage } from './errors.ts'
 import { MockPaymentServer } from './mockServer.ts'
+import { paymentMode } from './mode'
 import { bikes, previewBike } from '../catalog/sample.ts'
 import { pickLinePhoto, productSlug, type OrderDetail, type ProductForPhoto } from './orderItems.ts'
 import {
@@ -32,7 +34,7 @@ export function toApiError(error: unknown): ApiError {
     const [code, message] = fallback[status] ?? ['LOI_MAY_CHU', 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.']
     const { message: m, code: c, ...extra } = body
     return new ApiError(status, typeof c === 'string' ? c : code,
-      status >= 500 || typeof m !== 'string' ? message : m, extra, Number.isFinite(retry) ? retry : null)
+      responseMessage(status, c, m, message), extra, Number.isFinite(retry) ? retry : null)
   }
   return new ApiError(0, 'KHONG_XAC_DINH', 'Đã xảy ra lỗi không xác định.')
 }
@@ -133,11 +135,7 @@ export class LaravelPaymentApi implements PaymentApi {
   }
 }
 
-/**
- * Mặc định gọi Laravel thật (Sanctum, Stripe Sandbox ở BE). Chỉ dùng mô phỏng khi đặt rõ
- * VITE_PAYMENT_MODE=mock, giống quy ước VITE_CART_MODE, để người thử không vô tình xem dữ liệu mẫu.
- */
-export const paymentMode: 'api' | 'mock' = import.meta.env.VITE_PAYMENT_MODE === 'mock' ? 'mock' : 'api'
+export { paymentMode } from './mode'
 
 export const mockServer = paymentMode === 'mock'
   ? new MockPaymentServer({ storage: window.localStorage, origin: window.location.origin })

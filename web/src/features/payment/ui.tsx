@@ -3,7 +3,7 @@ import { Crumb } from '../../components/UI'
 import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Info, XCircle } from 'lucide-react'
 import { ApiError, type Payment } from './types.ts'
 import { errorHint } from './errors.ts'
-import { formatMoney, formatTime, paymentStatusLabel, refundStatusLabel, shortId, type CustomerState, type Tone } from './status.ts'
+import { formatMoney, formatTime, isMoneyReceived, paymentStatusLabel, refundStatusLabel, shortId, type CustomerState, type Tone } from './status.ts'
 import { paymentMode } from './api.ts'
 import './payment.css'
 
@@ -84,7 +84,6 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
       {payments.map(p => (
         <li key={p.ma_thanh_toan} className={`tone-${paymentStatusLabel[p.trang_thai_thanh_toan]?.tone ?? 'neutral'}${p.la_giao_dich_chot ? ' is-settled' : ''}`}>
           <div className="row">
-            <strong>Lần thử #{p.ma_thanh_toan}</strong>
             <StatusPill tone={paymentStatusLabel[p.trang_thai_thanh_toan]?.tone}>
               {paymentStatusLabel[p.trang_thai_thanh_toan]?.label ?? p.trang_thai_thanh_toan}
             </StatusPill>
@@ -96,6 +95,7 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
               ? <div><dt>Thanh toán lúc</dt><dd>{formatTime(p.thoi_gian_thanh_toan)}</dd></div>
               : <div><dt>Phiên hết hạn</dt><dd>{formatTime(p.het_han_phien)}</dd></div>}
             {p.la_giao_dich_chot && <div><dt>Ghi nhận</dt><dd>Lần thu được chốt cho đơn</dd></div>}
+            {!p.la_giao_dich_chot && p.trang_thai_thanh_toan === 'da_thanh_toan' && <div><dt>Ghi nhận</dt><dd>Không tính cho đơn, chờ cửa hàng hoàn</dd></div>}
           </dl>
           {(p.hoan_tien ?? []).length > 0 && (
             <ul className="refund-list">
@@ -170,13 +170,14 @@ export function PaymentLayout({ crumbs, children }: { crumbs: ReactNode; childre
 
 /** Ba bước của một lần thanh toán, đọc từ trạng thái BE (không từ URL quay về). */
 export function PaymentSteps({ state }: { state: CustomerState }) {
-  const paid = ['paid', 'refunding', 'refunded'].includes(state)
+  const received = isMoneyReceived(state)
+  const recorded = received && state !== 'late'
   const paying = ['open', 'creating', 'processing'].includes(state)
-  const stopped = ['failed', 'expired', 'order_expired', 'cancelled'].includes(state)
+  const stopped = ['failed', 'expired', 'order_expired', 'cancelled', 'late'].includes(state)
   const steps = [
     { label: 'Đặt hàng', done: true },
-    { label: 'Thanh toán qua Stripe', done: paid, current: !paid },
-    { label: 'Cửa hàng ghi nhận', done: paid },
+    { label: 'Thanh toán qua Stripe', done: received, current: !received },
+    { label: 'Cửa hàng ghi nhận', done: recorded, current: received && !recorded },
   ]
   return (
     <ol className={'pay-steps' + (stopped ? ' is-stopped' : paying ? ' is-paying' : '')} aria-label="Tiến trình thanh toán">

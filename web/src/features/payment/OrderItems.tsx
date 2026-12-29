@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bike } from 'lucide-react'
 import { fetchLinePhoto } from './api.ts'
-import { itemCount, type OrderDetail, type OrderLine } from './orderItems.ts'
+import { itemCount, variantText, type OrderDetail, type OrderLine } from './orderItems.ts'
 import { formatMoney } from './status.ts'
 
 export function LinePhoto({ line, size = 'md' }: { line: Pick<OrderLine, 'ten_san_pham_luc_mua' | 'ma_bien_the'>; size?: 'sm' | 'md' }) {
@@ -46,7 +46,7 @@ export function OrderItemList({ order }: { order: OrderDetail }) {
             <LinePhoto line={l} />
             <div className="pay-item-main">
               <h3>{l.ten_san_pham_luc_mua}</h3>
-              {l.thong_tin_bien_the_luc_mua && <span className="muted">{l.thong_tin_bien_the_luc_mua}</span>}
+              {variantText(l.thong_tin_bien_the_luc_mua) && <span className="muted">{variantText(l.thong_tin_bien_the_luc_mua)}</span>}
               <span className="pay-item-qty">Số lượng: <b>{l.so_luong}</b> × {formatMoney(Number(l.don_gia_luc_mua))}</span>
             </div>
             <strong className="pay-item-total">{formatMoney(Number(l.thanh_tien))}</strong>

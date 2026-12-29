@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { CreditCard, Loader2, RotateCcw, ShieldCheck } from 'lucide-react'
 import { paymentKey, readPrivate, savePrivate } from '../auth/privateStorage'
 import { useAuth } from '../auth/useAuth'
 import { paymentApi } from './api.ts'
-import { deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, payButtonLabel, type CustomerView } from './status.ts'
+import { deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, payButtonLabel, sendUntilReady, type CustomerView } from './status.ts'
 import { ApiError, type OrderPayments } from './types.ts'
 import { ErrorNotice, Notice } from './ui.tsx'
 
@@ -28,22 +28,40 @@ type Props = {
   refresh: () => Promise<OrderPayments | undefined>
   /** Gọi khi BE trả 202 hoặc lỗi để trang cha bắt đầu theo dõi. */
   onPending?: () => void
+  /** Gọi khi đã có phiên, ngay trước khi chuyển sang Stripe, để tab khác đọc lại. */
+  onReady?: () => void
 }
 
 /**
  * FE-DQ-1: chỉ nhận URL phiên từ BE, không thu dữ liệu thẻ trong React.
  * Chặn bấm lặp bằng cờ đồng bộ (ref) cộng trạng thái disabled.
  */
-export function CheckoutButton({ orderCode, view, refresh, onPending }: Props) {
+export function CheckoutButton({ orderCode, view, refresh, onPending, onReady }: Props) {
   const { user, isCurrentSession } = useAuth()
   const owner = user?.ma_nguoi_dung
   const busy = useRef(false)
+  const mounted = useRef(true)
   const [redirecting, setRedirecting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [hasPendingKey, setHasPendingKey] = useState(() => readPendingKey(orderCode, owner) !== null)
   const mutation = useMutation({
-    mutationFn: (key: string) => paymentApi.createCheckoutSession(orderCode, key),
+    mutationFn: (key: string) => sendUntilReady(() => paymentApi.createCheckoutSession(orderCode, key), {
+      wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
+      alive: () => mounted.current,
+    }),
   })
+
+  useEffect(() => {
+    mounted.current = true
+    // Bấm Back từ Stripe: trình duyệt có thể dựng lại nguyên trang cũ (bfcache) với nút còn khóa.
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setRedirecting(false)
+      void refresh()
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => { mounted.current = false; window.removeEventListener('pageshow', onShow) }
+  }, [refresh])
 
   const go = (url: string | null | undefined) => {
     if (!isTrustedCheckoutUrl(url, paymentApi.mode === 'mock', window.location.origin)) {
@@ -74,6 +92,8 @@ export function CheckoutButton({ orderCode, view, refresh, onPending }: Props) {
       savePrivate(paymentKey(orderCode), owner, { key, at: Date.now() })
       setHasPendingKey(true)
       const result = await mutation.mutateAsync(key)
+      // Khách đã rời trang trong lúc chờ: giữ khóa, không tự kéo khách sang Stripe.
+      if (!mounted.current) return
       if (!isCurrentSession()) return
 
       if (result.http === 202) {
@@ -86,6 +106,13 @@ export function CheckoutButton({ orderCode, view, refresh, onPending }: Props) {
       }
       savePrivate(paymentKey(orderCode), owner, null)
       setHasPendingKey(false)
+      if (!result.data.url) {
+        // Khóa cũ trỏ tới lần thử đã kết thúc (đã trả, hết hạn...): đọc lại thay vì báo sai địa chỉ.
+        setMessage('Lần thanh toán trước đã kết thúc. Trạng thái mới nhất hiện ở trang này.')
+        onPending?.()
+        return
+      }
+      onReady?.()
       if (!go(result.data.url)) onPending?.()
     } catch (error) {
       if (!isCurrentSession()) return

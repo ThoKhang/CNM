@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, Package, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
-import { paymentKeys, useBoundedPolling, useNow, useOrderDetail } from './hooks.ts'
-import { deriveCustomerView, formatMoney, formatRemaining, formatTime, orderStatusLabel, type CustomerView, type Tone } from './status.ts'
+import { paymentKeys, useBoundedPolling, useCrossTabSync, useNow, useOrderDetail } from './hooks.ts'
+import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderDetailPath, orderFingerprint, orderStatusLabel, placedNotice, returnNotice, shouldAutoCheck, type CustomerView, type ReturnMode, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
 import { OrderItemList, OrderThumbs } from './OrderItems.tsx'
 import { itemCount, orderTitle, type OrderDetail } from './orderItems.ts'
@@ -50,6 +50,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
   const order = data.don_hang
   const due = order.han_thanh_toan ? Date.parse(order.han_thanh_toan) : null
   const amount = view.current?.so_tien ?? data.data[0]?.so_tien
+  const received = isMoneyReceived(view.state)
   const status = orderStatusLabel[order.trang_thai_don_hang] ?? order.trang_thai_don_hang
   return (
     <aside className="panel summary pay-aside" aria-labelledby="tom-tat">
@@ -58,7 +59,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
         {detail && <div><dt>Sản phẩm</dt><dd>{itemCount(detail.dong)} sản phẩm</dd></div>}
         <div><dt>Trạng thái đơn</dt><dd><Status>{status}</Status></dd></div>
         <div><dt>Phương thức</dt><dd>Thẻ qua Stripe</dd></div>
-        {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !view.settled && (
+        {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !received && (
           <div>
             <dt>Hạn thanh toán</dt>
             <dd>{formatTime(order.han_thanh_toan)}<small className={due - now < 10 * 60_000 ? 'danger' : undefined}>còn {formatRemaining(due - now)}</small></dd>
@@ -67,11 +68,11 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
         {view.state === 'open' && view.current?.het_han_phien && (
           <div><dt>Phiên Stripe đóng lúc</dt><dd>{formatTime(view.current.het_han_phien)}</dd></div>
         )}
-        {view.settled?.thoi_gian_thanh_toan && <div><dt>Thanh toán lúc</dt><dd>{formatTime(view.settled.thoi_gian_thanh_toan)}</dd></div>}
+        {received && view.current?.thoi_gian_thanh_toan && <div><dt>Thanh toán lúc</dt><dd>{formatTime(view.current.thoi_gian_thanh_toan)}</dd></div>}
         {detail && <div className="pay-summary-split"><dt>Tạm tính</dt><dd>{formatMoney(Number(detail.tam_tinh))}</dd></div>}
         {detail && <div><dt>Vận chuyển</dt><dd>{Number(detail.phi_van_chuyen) ? formatMoney(Number(detail.phi_van_chuyen)) : 'Miễn phí'}</dd></div>}
         {amount != null && (
-          <div className="pay-summary-total"><dt>{view.settled ? 'Đã thanh toán' : 'Cần thanh toán'}</dt><dd>{formatMoney(amount)}</dd></div>
+          <div className="pay-summary-total"><dt>{received ? 'Đã thanh toán' : 'Cần thanh toán'}</dt><dd>{formatMoney(amount)}</dd></div>
         )}
       </dl>
       {children}
@@ -80,7 +81,8 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
 }
 
 /** Dùng chung cho trang đơn và trang quay về từ Stripe. */
-export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' | 'return-success' | 'return-cancel' }) {
+export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMode }) {
+  const notifyTabs = useCrossTabSync()
   const query = useOrderPayments(code)
   const detail = useOrderDetail(code)
   const now = useNow()
@@ -89,11 +91,26 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
   const [watch, setWatch] = useState(mode === 'return-success')
   const view = query.data ? deriveCustomerView(query.data, now) : null
 
-  // Trang đơn: theo dõi khi đang tạo phiên hoặc đang xử lý. Trang quay về thành công: theo dõi tới khi có kết quả cuối.
-  const shouldPoll = !!view && (['creating', 'processing'].includes(view.state) || watch && !view.final)
+  const placed = !!(useLocation().state as { placed?: boolean } | null)?.placed
+  const notice = view && query.data
+    ? returnNotice(mode, view) ?? placedNotice(placed, view, query.data.don_hang.han_thanh_toan)
+    : null
+
+  const shouldPoll = !!view && shouldAutoCheck(view, watch)
   const poll = useBoundedPolling(query.refetch, !shouldPoll, !!view)
 
-  const refresh = async () => (await query.refetch()).data
+  const { refetch } = query
+  const refresh = useCallback(async () => (await refetch()).data, [refetch])
+
+  // Trạng thái BE vừa đổi ở tab này (đã trả, hết hạn, đã hoàn): báo tab khác đang mở cùng đơn.
+  // Vừa rời Stripe thì báo ngay lần đọc đầu, vì webhook có thể tới trước khi trang này mở.
+  const fingerprint = query.data ? orderFingerprint(query.data) : null
+  const lastFingerprint = useRef<string | null>(null)
+  useEffect(() => {
+    const changed = lastFingerprint.current ? fingerprint !== lastFingerprint.current : mode !== 'order'
+    if (fingerprint && changed) notifyTabs()
+    lastFingerprint.current = fingerprint
+  }, [fingerprint, mode, notifyTabs])
 
   return (
     <PaymentLayout crumbs={<><Link to="/thanh-toan/stripe">Thanh toán</Link><span>/</span>{title ?? 'Đơn hàng'}</>}>
@@ -113,16 +130,7 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
         <Link className="link" to="/thanh-toan/stripe"><ArrowLeft size={18} /> Đơn chờ thanh toán</Link>
       </div>
 
-      {mode === 'return-success' && (
-        <Notice tone="info" title="Bạn vừa quay lại từ Stripe">
-          Kết quả bên dưới được đọc từ máy chủ, không dựa vào đường dẫn quay về. Đơn chỉ được ghi nhận đã thanh toán khi Laravel nhận xác nhận đã ký từ Stripe.
-        </Notice>
-      )}
-      {mode === 'return-cancel' && (
-        <Notice tone="warning" title="Bạn đã rời trang Stripe khi chưa hoàn tất">
-          Đơn chưa bị hủy. Nếu phiên còn mở, bạn có thể tiếp tục thanh toán trước khi hết hạn.
-        </Notice>
-      )}
+      {notice && <Notice tone={notice.tone} title={notice.title}>{notice.text}</Notice>}
 
       {query.isPending && <p className="panel pay-empty" role="status">Đang tải trạng thái thanh toán…</p>}
       {query.isError && !query.data && (
@@ -149,17 +157,21 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
             {detail.data && detail.data.dong.length > 0 && <OrderItemList order={detail.data} />}
 
             <section className="panel pay-history" aria-labelledby="lich-su">
-              <div className="row">
-                <h2 id="lich-su">Lịch sử thanh toán</h2>
-                <small>{query.data.data.length} lần thử</small>
-              </div>
+              <h2 id="lich-su">Lịch sử thanh toán</h2>
               <AttemptHistory payments={query.data.data} />
             </section>
           </div>
 
           <PaymentSummary view={view} data={query.data} detail={detail.data} now={now}>
             {view.canPay && (
-              <CheckoutButton orderCode={code} view={view} refresh={refresh} onPending={() => setWatch(true)} />
+              <CheckoutButton orderCode={code} view={view} refresh={refresh} onReady={notifyTabs}
+                onPending={() => { setWatch(true); void poll.restart() }} />
+            )}
+            {/* Đơn mô phỏng không có trong Laravel nên không có trang chi tiết để mở. */}
+            {paymentApi.mode === 'api' && (
+              <Link className={`${isMoneyReceived(view.state) ? 'primary' : 'secondary'} pay-order-link`} to={orderDetailPath(code)}>
+                <Package size={18} /> Xem đơn hàng
+              </Link>
             )}
             <div className="check-again">
               <button className="secondary" onClick={() => { setWatch(true); void poll.restart() }} disabled={query.isFetching}>

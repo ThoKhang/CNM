@@ -36,7 +36,7 @@ Mở [thư viện giao diện](http://localhost:5173/giao-dien) và gõ tên ho�
 | Trò chuyện, xem gợi ý xe và chuyển cho nhân viên | [Tư vấn](http://localhost:5173/tu-van) |
 | Xem biểu đồ, quản lý sản phẩm, kho, đơn hàng và thanh toán | [Quản trị](http://localhost:5173/admin) |
 
-Giỏ hàng và đặt hàng mặc định dùng API Laravel với phiên khách hàng Sanctum. Chọn sản phẩm trong giỏ, chọn hoặc thêm địa chỉ ở `/thanh-toan`, xem báo giá rồi xác nhận đặt hàng. Sau khi tạo đơn, `/don-hang` hiển thị các đơn của khách hàng. Đặt `VITE_PAYMENT_MODE=api` để mở luồng Stripe thật từ chi tiết đơn.
+Giỏ hàng và đặt hàng mặc định dùng API Laravel với phiên khách hàng Sanctum. Chọn sản phẩm trong giỏ, chọn hoặc thêm địa chỉ ở `/thanh-toan`, xem báo giá rồi xác nhận đặt hàng. Đặt xong, khách tới thẳng `/orders/{mã}/payment` để trả tiền, còn `/don-hang` hiển thị các đơn của khách hàng. Luồng Stripe thật từ chi tiết đơn dùng chế độ `api`, là mặc định khi bỏ trống `VITE_PAYMENT_MODE`.
 
 Trang đăng nhập mẫu hiện chưa tạo phiên. Để thử API bằng token phát triển, cấp quyền `cart` và `orders` cho tài khoản khách hàng mẫu theo mục chạy Postman trong `CNM-be/docs/cart/CART_API_DOCUMENTATION.md`. Để xem giao diện mô phỏng, đặt `VITE_CART_MODE=mock` trong `.env.local` và khởi động lại Vite.
 

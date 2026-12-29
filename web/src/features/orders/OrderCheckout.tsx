@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, CreditCard, MapPin, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Empty, Field } from '../../components/UI'
+import { PaymentMethods } from '../payment/PaymentMethods'
+import { paymentMode } from '../payment/mode'
+import { orderPaymentPath, shouldPayNow } from '../payment/status'
 import type { Address } from '../../demo'
 import { AddressForm } from '../account/AddressBook'
 import { AddressApiError, fetchAddresses } from '../account/addressApi'
@@ -110,7 +113,8 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
       savePrivate(pendingOrderKey, ownerUserId, null)
       void client.invalidateQueries({ queryKey: orderListKey })
       void refreshCart()
-      navigate(orderPath(order.ma_hien_thi_don_hang), { replace: true, state: { placed: true } })
+      const code = order.ma_hien_thi_don_hang
+      navigate(shouldPayNow(order, paymentMode) ? orderPaymentPath(code) : orderPath(code), { replace: true, state: { placed: true } })
     } catch (error) {
       if (!isCurrentSession()) return
       if (error instanceof OrderApiError) {
@@ -203,7 +207,7 @@ export function OrderCheckout({ ownerUserId, lines, children }: {
           {children(currentQuote)}
           <section className="panel">
             <h2><CreditCard size={20} /> Phương thức thanh toán</h2>
-            <p>Thanh toán trực tuyến qua Stripe sau khi đặt đơn.</p>
+            <PaymentMethods />
             <Field title="Ghi chú giao hàng (không bắt buộc)">
               <textarea rows={3} value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
             </Field>
