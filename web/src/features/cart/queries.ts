@@ -36,6 +36,7 @@ export function useCartSummary(enabled: boolean) {
 }
 
 export function useCartMutation() {
+  const { isCurrentSession } = useAuth()
   const client = useQueryClient()
   const refresh = useRefreshCart()
   async function update(cart: CartResponse['data'], epoch: number) {
@@ -48,8 +49,15 @@ export function useCartMutation() {
   return useMutation({
     scope: { id: 'cart' },
     onMutate: () => getSessionEpoch(),
-    mutationFn: (request: () => Promise<CartResponse>) => request(),
-    onSuccess: ({ data }, _, epoch) => update(data, epoch),
+    mutationFn: (request: () => Promise<CartResponse>) => {
+      // Mutation có thể còn xếp sau một lần cập nhật giỏ của phiên cũ.
+      if (!isCurrentSession()) throw new DOMException('Phiên đã thay đổi.', 'AbortError')
+      return request()
+    },
+    onSuccess: async ({ data }, _, epoch) => {
+      await update(data, epoch)
+      if (epoch !== getSessionEpoch()) throw new DOMException('Phiên đã thay đổi.', 'AbortError')
+    },
     onError: async (error, _, epoch) => {
       if (epoch !== getSessionEpoch()) return
       if (error instanceof CartApiError && error.cart) {

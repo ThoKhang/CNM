@@ -11,6 +11,20 @@ export type BrandOption = {
   ma_thuong_hieu: string
   ten_thuong_hieu: string
   duong_dan_tinh: string
+  logo_url?: string | null
+  trang_thai_hien_thi?: boolean | number
+}
+
+export function brandParams(search: URLSearchParams) {
+  const params = new URLSearchParams(search)
+  const slugs = [...search.getAll('thuong_hieu'), ...search.getAll('thuong_hieu[]'), ...search.getAll('hang')]
+  params.delete('hang')
+  params.delete('thuong_hieu[]')
+  params.delete('thuong_hieu')
+  for (const slug of new Set(slugs.map((value) => value.trim().toLowerCase()))) {
+    if (slug) params.append('thuong_hieu', slug)
+  }
+  return params
 }
 
 export type ProductList = {
@@ -40,9 +54,7 @@ export function catalogRequest(params: URLSearchParams, accessories: boolean, ch
       else if (accessories || values.includes('phu-kien')) values = []
       if (!values.length) values = [root]
     }
-    if (key === 'thuong_hieu' && !values.length) {
-      values = params.getAll('hang').map((brand) => brand.toLowerCase())
-    }
+    if (key === 'thuong_hieu') values = brandParams(params).getAll(key)
     for (const value of [...new Set(values)].sort()) query.append(key + '[]', value)
   }
 

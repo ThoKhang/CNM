@@ -1,34 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { CreditCard, Loader2, RotateCcw, ShieldCheck } from 'lucide-react'
+import { paymentKey, readPrivate, savePrivate } from '../auth/privateStorage'
+import { useAuth } from '../auth/useAuth'
 import { paymentApi } from './api.ts'
 import { deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, payButtonLabel, sendUntilReady, type CustomerView } from './status.ts'
 import { ApiError, type OrderPayments } from './types.ts'
 import { ErrorNotice, Notice } from './ui.tsx'
 
 const KEY_TTL_MS = 24 * 3600_000
-const storageKey = (code: string) => `cnm.khoa-thanh-toan.${code}`
 
-/**
- * Khóa chống lặp của lần bấm đang dở. Lưu localStorage để mất mạng, tải lại hoặc đóng tab
- * rồi mở lại vẫn gửi lại đúng khóa cũ, BE trả đúng phiên cũ thay vì tạo phiên thứ hai.
- */
-function readPendingKey(code: string) {
-  try {
-    const raw = localStorage.getItem(storageKey(code))
-    if (!raw) return null
-    const { key, at } = JSON.parse(raw) as { key: string; at: number }
-    if (Date.now() - at > KEY_TTL_MS) { localStorage.removeItem(storageKey(code)); return null }
-    return key
-  } catch {
+// Chỉ dùng lại khóa chống lặp sau khi xác nhận đúng người đặt đơn.
+function readPendingKey(code: string, ownerUserId?: string) {
+  const saved = readPrivate<{ key: string; at: number }>(paymentKey(code), ownerUserId)
+  if (!saved || typeof saved.key !== 'string' || !Number.isFinite(saved.at)) return null
+  if (ownerUserId && Date.now() - saved.at > KEY_TTL_MS) {
+    savePrivate(paymentKey(code), ownerUserId, null)
     return null
   }
-}
-const savePendingKey = (code: string, key: string) => {
-  try { localStorage.setItem(storageKey(code), JSON.stringify({ key, at: Date.now() })) } catch { /* bộ nhớ đầy hoặc bị chặn */ }
-}
-const clearPendingKey = (code: string) => {
-  try { localStorage.removeItem(storageKey(code)) } catch { /* bỏ qua */ }
+  return saved.key
 }
 
 type Props = {
@@ -47,11 +37,13 @@ type Props = {
  * Chặn bấm lặp bằng cờ đồng bộ (ref) cộng trạng thái disabled.
  */
 export function CheckoutButton({ orderCode, view, refresh, onPending, onReady }: Props) {
+  const { user, isCurrentSession } = useAuth()
+  const owner = user?.ma_nguoi_dung
   const busy = useRef(false)
   const mounted = useRef(true)
   const [redirecting, setRedirecting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [hasPendingKey, setHasPendingKey] = useState(() => readPendingKey(orderCode) !== null)
+  const [hasPendingKey, setHasPendingKey] = useState(() => readPendingKey(orderCode, owner) !== null)
   const mutation = useMutation({
     mutationFn: (key: string) => sendUntilReady(() => paymentApi.createCheckoutSession(orderCode, key), {
       wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -82,26 +74,27 @@ export function CheckoutButton({ orderCode, view, refresh, onPending, onReady }:
   }
 
   async function start() {
-    if (busy.current) return
+    if (busy.current || !owner || !isCurrentSession()) return
     busy.current = true
     setMessage(null)
     mutation.reset()
     try {
       // Đọc trạng thái mới trước khi cho trả (quay lại tab, tab khác đã trả...).
       const fresh = await refresh()
-      if (!fresh) return
+      if (!fresh || !isCurrentSession()) return
       const freshView = deriveCustomerView(fresh)
       if (!freshView.canPay) {
         setMessage(`Trạng thái vừa cập nhật: ${freshView.title.toLowerCase()}. Không tạo phiên mới.`)
         return
       }
 
-      const key = readPendingKey(orderCode) ?? newRequestKey('tra')
-      savePendingKey(orderCode, key)
+      const key = readPendingKey(orderCode, owner) ?? newRequestKey('tra')
+      savePrivate(paymentKey(orderCode), owner, { key, at: Date.now() })
       setHasPendingKey(true)
       const result = await mutation.mutateAsync(key)
       // Khách đã rời trang trong lúc chờ: giữ khóa, không tự kéo khách sang Stripe.
       if (!mounted.current) return
+      if (!isCurrentSession()) return
 
       if (result.http === 202) {
         // BE chưa có kết quả từ Stripe: giữ khóa, gọi lại với cùng khóa sau.
@@ -111,7 +104,7 @@ export function CheckoutButton({ orderCode, view, refresh, onPending, onReady }:
         onPending?.()
         return
       }
-      clearPendingKey(orderCode)
+      savePrivate(paymentKey(orderCode), owner, null)
       setHasPendingKey(false)
       if (!result.data.url) {
         // Khóa cũ trỏ tới lần thử đã kết thúc (đã trả, hết hạn...): đọc lại thay vì báo sai địa chỉ.
@@ -122,9 +115,10 @@ export function CheckoutButton({ orderCode, view, refresh, onPending, onReady }:
       onReady?.()
       if (!go(result.data.url)) onPending?.()
     } catch (error) {
+      if (!isCurrentSession()) return
       if (error instanceof ApiError && !error.uncertain) {
         // BE đã trả lời rõ ràng (409, 404, 502...): khóa này xong, lần bấm sau dùng khóa mới.
-        clearPendingKey(orderCode)
+        savePrivate(paymentKey(orderCode), owner, null)
         setHasPendingKey(false)
       }
       onPending?.()

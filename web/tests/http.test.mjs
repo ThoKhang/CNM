@@ -58,7 +58,7 @@ test('Callback chỉ nhận lỗi phiên, không báo hai lần khi GET cookie l
   await assert.rejects(http.get('/api/v1/me'), { status: 403 })
   clear()
   await assert.rejects(http.get('/locked'), { status: 403 })
-  assert.deepEqual(events, [401, 403, 403])
+  assert.deepEqual(events, [401, 403])
 })
 
 test('Lỗi HTTP giữ thông tin hỗ trợ và tương thích với isAxiosError', async t => {

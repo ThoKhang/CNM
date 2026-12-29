@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
+import { getSessionEpoch } from '../../lib/http'
 import { loginRedirect } from './loginRedirect'
 import { oauthResult } from './oauth'
 import { createSessionManager, type Session, type SessionFailure } from './sessionManager'
@@ -40,6 +41,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const { refreshMe, logout, setAuthenticatedUser, clearSessionLocally } = manager
   const { user, status } = session
+  // Callback của cây React cũ vẫn giữ thế hệ đã khởi tạo thao tác.
+  const epoch = getSessionEpoch()
+  const isCurrentSession = useCallback(() => epoch === getSessionEpoch(), [epoch])
   const ended = status === 'expired' || status === 'locked'
   return (
     <AuthContext.Provider value={{
@@ -53,7 +57,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionCheckFailed: failure === 'me',
       sessionRequestId: ended ? session.requestId ?? null : null,
       sessionNotice: ended && !session.silent ? status : null,
-      refreshMe, setAuthenticatedUser, logout, clearSessionLocally,
+      sessionMessage: status === 'locked' ? session.message ?? null : null,
+      isCurrentSession, refreshMe, logout,
+      setAuthenticatedUser: account => {
+        if (isCurrentSession()) setAuthenticatedUser(account)
+      },
+      clearSessionLocally: (reason, broadcast) => {
+        if (isCurrentSession()) clearSessionLocally(reason, broadcast)
+      },
     }}>
       {failure && (
         <div role="alert">

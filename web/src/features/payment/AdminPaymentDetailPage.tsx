@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, Loader2, RefreshCw, Scale, Undo2 } from 'lucide-react'
+import { readPrivate, reconcileKey, savePrivate } from '../auth/privateStorage'
+import { useAuth } from '../auth/useAuth'
 import { paymentApi } from './api.ts'
 import { paymentKeys, useBoundedPolling, useCrossTabSync } from './hooks.ts'
 import {
@@ -15,26 +17,14 @@ import { Badge, ErrorNotice, Notice, PaymentBadge, AdminPaymentShell, StripeId, 
 
 const REASON_MIN = 5
 
-/** sessionStorage: giữ qua tải lại trong cùng tab, mỗi tab có bản riêng. */
-const reconcileStorageKey = (id: string) => `cnm.doi-soat.${id}`
-function readSavedReconcile(id: string): SavedReconcile | null {
-  try {
-    const raw = sessionStorage.getItem(reconcileStorageKey(id))
-    return raw ? JSON.parse(raw) as SavedReconcile : null
-  } catch {
-    return null
-  }
-}
-function writeSavedReconcile(id: string, value: SavedReconcile) {
-  try { sessionStorage.setItem(reconcileStorageKey(id), JSON.stringify(value)) } catch { /* bộ nhớ bị chặn */ }
-}
-
 export function AdminPaymentDetailPage() {
   const { id = '' } = useParams()
   return <PaymentDetail key={id} id={id} />
 }
 
 function PaymentDetail({ id }: { id: string }) {
+  const { user, isCurrentSession } = useAuth()
+  const owner = user?.ma_nguoi_dung
   const client = useQueryClient()
   const notifyTabs = useCrossTabSync()
   const query = useQuery({
@@ -43,7 +33,7 @@ function PaymentDetail({ id }: { id: string }) {
     retry: false,
     refetchOnWindowFocus: 'always',
   })
-  const [saved, setSaved] = useState<SavedReconcile | null>(() => readSavedReconcile(id))
+  const [saved, setSaved] = useState(() => readPrivate<SavedReconcile>(reconcileKey(id), owner))
   const [refundOpen, setRefundOpen] = useState(false)
   const [refundNotice, setRefundNotice] = useState<{ tone: 'info' | 'warning' | 'success'; text: string } | null>(null)
   const [checking, setChecking] = useState(false)
@@ -51,11 +41,13 @@ function PaymentDetail({ id }: { id: string }) {
   const reconcile = useMutation({
     mutationFn: () => paymentApi.reconcile(id),
     onSuccess: async result => {
+      if (!owner || !isCurrentSession()) return
       await client.invalidateQueries({ queryKey: ['payments'] })
+      if (!isCurrentSession()) return
       // Ghi kèm ngay_doi_soat BE vừa đặt để biết về sau bản này còn là lần đối soát mới nhất không.
       const fresh = client.getQueryData<AdminPaymentDetail>(paymentKeys.adminDetail(id))
       const value: SavedReconcile = { result, ngay_doi_soat: fresh?.ngay_doi_soat ?? null, at: Date.now() }
-      writeSavedReconcile(id, value)
+      savePrivate(reconcileKey(id), owner, value)
       setSaved(value)
       notifyTabs()
     },
