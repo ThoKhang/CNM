@@ -15,6 +15,17 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
+// Chỉ dùng thông báo khẳng định trạng thái tài khoản, tránh nhầm với lỗi quyền khóa người khác.
+const lockedAccount = /^tài khoản(?: của bạn)? (?:hiện )?(?:(?:đã |đang )?bị |đã )(?:khóa|khoá|vô hiệu hóa|vô hiệu hoá)(?=[\s.,!]|$)/iu
+
+function sessionIssue(status: number, code: string | null, confirmsLock: boolean) {
+  if (status === 401) return 'expired'
+  if (status !== 403) return null
+  if (code === 'TAI_KHOAN_BI_KHOA' || code === 'TAI_KHOAN_BI_VO_HIEU_HOA' || confirmsLock) return 'locked'
+  if (code === 'KHONG_CO_QUYEN') return null
+  return 'check'
+}
+
 function retryAfter(value: unknown): number | null {
   const raw = typeof value === 'number' ? String(value) : text(value)
   if (!raw) return null
@@ -37,7 +48,9 @@ function fieldErrors(value: unknown): Record<string, string[]> {
 }
 
 export class ApiError extends Error {
+  static readonly lockedMessage = 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.'
   readonly status: number
+  readonly sessionIssue: 'expired' | 'locked' | 'check' | null
   readonly code: string | null
   readonly errors: Record<string, string[]>
   readonly requestId: string | null
@@ -59,13 +72,22 @@ export class ApiError extends Error {
     const header = (name: string) =>
       Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === name)?.[1]
     const fallback = messages[status] ?? 'Không thể xử lý yêu cầu lúc này.'
+    const code = text(body?.code) ?? (error.code === 'ECONNABORTED' ? error.code : null)
+    const message = text(body?.message)
+    const confirmsLock = lockedAccount.test(message ?? '')
+    const issue = sessionIssue(status, code, confirmsLock)
     // Không hiển thị chi tiết ngoại lệ máy chủ (mục 4 hợp đồng API).
-    super(canceled ? 'Yêu cầu đã bị hủy.' : status >= 500 ? fallback : text(body?.message) ?? fallback)
+    let detail = message ?? fallback
+    if (canceled) detail = 'Yêu cầu đã bị hủy.'
+    else if (status >= 500 || (status === 401 && confirmsLock)) detail = fallback
+    else if (issue === 'locked' && !confirmsLock) detail = ApiError.lockedMessage
+    super(detail)
     this.name = 'ApiError'
     this.#response = response
     this.status = status
     this.isCanceled = canceled
-    this.code = text(body?.code) ?? (error.code === 'ECONNABORTED' ? error.code : null)
+    this.code = code
+    this.sessionIssue = issue
     this.errors = fieldErrors(body?.errors)
     this.requestId = text(body?.request_id) ?? text(header('x-request-id'))
     this.retryAfterSeconds = status === 429 ? retryAfter(header('retry-after')) : null

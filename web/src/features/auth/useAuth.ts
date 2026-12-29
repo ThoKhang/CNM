@@ -6,6 +6,7 @@ type AuthValue = {
   status: SessionStatus
   isCheckingSession: boolean
   sessionNotice: SessionEnd | null
+  sessionMessage: string | null
   isAuthenticated: boolean
   isAdmin: boolean
   isUser: boolean

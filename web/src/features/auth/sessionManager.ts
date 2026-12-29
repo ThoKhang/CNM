@@ -1,12 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { abortSessionRequests, ApiError, getSessionEpoch, http, setUnauthorizedHandler } from '../../lib/http'
+import { abortSessionRequests, ApiError, getSessionEpoch, setUnauthorizedHandler } from '../../lib/http'
 import { getMe, logoutSession } from './api'
 import { createSessionSync } from './sessionSync'
 import type { AuthUser, SessionEnd } from './types'
 
 export type Session =
   | { status: 'unknown' | 'checking'; user: null }
-  | { status: SessionEnd; user: null; requestId?: string | null; silent?: boolean }
+  | { status: SessionEnd; user: null; requestId?: string | null; silent?: boolean; message?: string }
   | { status: 'authenticated'; user: AuthUser }
 
 export type SessionFailure = 'me' | 'logout' | null
@@ -18,6 +18,7 @@ type Callbacks = {
 }
 
 const publicKeys = new Set(['products', 'health', 'catalog', 'catalog-brands', 'catalog-categories'])
+const endSignals = { logout: 'LOGOUT', expired: 'EXPIRED', locked: 'LOCKED' } as const
 const privateQueries = {
   predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => !publicKeys.has(String(queryKey[0])),
 }
@@ -47,11 +48,22 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
     client.getMutationCache().clear()
   }
 
-  function clear(reason: SessionEnd, broadcast = true, redirect = true, requestId?: string | null) {
+  function clear(reason: keyof typeof endSignals, options: {
+    broadcast?: boolean
+    redirect?: boolean
+    error?: ApiError
+  } = {}) {
+    const { broadcast = true, redirect = true, error } = options
     discardPrivateData()
-    callbacks.setSession({ status: reason, user: null, requestId })
+    callbacks.setSession({
+      status: reason === 'logout' ? 'expired' : reason,
+      user: null,
+      silent: reason === 'logout',
+      requestId: error?.requestId,
+      message: error?.sessionIssue === 'locked' ? error.message : undefined,
+    })
     callbacks.setFailure(null)
-    if (broadcast) sync?.send(reason === 'locked' ? 'LOCKED' : 'LOGOUT')
+    if (broadcast) sync?.send(endSignals[reason])
     if (redirect) redirectToLogin?.()
   }
 
@@ -71,7 +83,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
   }
 
   async function refreshMe(broadcast = false, cause?: ApiError | 'SESSION_UPDATED') {
-    if (signingOut) return
+    if (signingOut && !(cause instanceof ApiError)) return
     me?.abort()
     const request = new AbortController()
     me = request
@@ -82,9 +94,17 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
     try {
       const account = await getMe(request.signal)
       if (stale()) return
-      if (cause instanceof ApiError && (account.vai_tro !== user?.vai_tro || account.ma_nguoi_dung !== user.ma_nguoi_dung ||
-          !account.trang_thai_hoat_dong)) {
-        clear(account.trang_thai_hoat_dong ? 'expired' : 'locked', true, true, cause.requestId)
+      if (typeof account?.trang_thai_hoat_dong !== 'boolean') {
+        callbacks.setFailure('me')
+        return
+      }
+      if (cause instanceof ApiError) {
+        // Đối chiếu quyền không thay hồ sơ hoặc xóa cache của phiên còn hợp lệ.
+        if (account.ma_nguoi_dung !== user?.ma_nguoi_dung || account.vai_tro !== user.vai_tro) {
+          clear('expired', { error: cause })
+        } else if (!account.trang_thai_hoat_dong) {
+          clear('locked', { error: cause })
+        }
         return
       }
       authenticate(account, broadcast)
@@ -92,7 +112,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       if (stale()) return
       if (error instanceof ApiError && error.status === 401 && !user) {
         if (cause === 'SESSION_UPDATED') {
-          clear('expired', true, true, error.requestId)
+          clear('expired', { error })
           return
         }
         // Khách mở trang lần đầu chưa có phiên. Không đẩy các tab công khai về đăng nhập.
@@ -114,25 +134,29 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
         discardPrivateData()
         void refreshMe(false, event.type)
       } else {
-        clear(event.type === 'LOCKED' ? 'locked' : 'expired', false)
+        const reason = event.type === 'LOGOUT' ? 'logout' : event.type === 'LOCKED' ? 'locked' : 'expired'
+        clear(reason, { broadcast: false })
       }
     })
     sync = channel
     const unsubscribe = setUnauthorizedHandler(error => {
-      const path = error.response?.config.url
-      if (path === '/api/v1/auth/login') return
-      if (user || error.status === 403) {
-        clear(error.status === 401 ? 'expired' : 'locked', true, true, error.requestId)
+      const config = error.response?.config
+      const path = config?.url?.split('?')[0].replace(/\/$/, '')
+      const issue = error.sessionIssue
+      // Lỗi thông tin đăng nhập thuộc về biểu mẫu, không thu hồi phiên ở các tab khác.
+      if (path === '/api/v1/auth/login') {
+        if (!user && issue === 'locked') clear('locked', { broadcast: false, redirect: false, error })
+        return
       }
-    })
-    // 403 của tài nguyên (đơn, giỏ, B02…) có thể chỉ từ chối một thao tác.
-    const checkPermission = http.interceptors.response.use(undefined, (error: unknown) => {
-      if (error instanceof ApiError && error.status === 403 && user &&
-          error.response?.config.sessionEpoch === getSessionEpoch() &&
-          /^\/api\/v1\/(?!auth\/|me(?:\/|$))/.test(error.response.config.url ?? '')) {
+      if (issue === 'locked' || (issue === 'expired' && user)) {
+        clear(issue, { error })
+        return
+      }
+      // Chỉ đối chiếu 403 chưa rõ một lần. GET /me không tự gọi lại chính nó.
+      if (issue === 'check' && user && (!me || me.signal.aborted) &&
+          !(path === '/api/v1/me' && config?.method === 'get')) {
         void refreshMe(false, error)
       }
-      throw error
     })
     // StrictMode dọn effect đầu tiên ngay khi mount. OAuthCallback tự gọi /me.
     const epoch = getSessionEpoch()
@@ -143,7 +167,6 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       me?.abort()
       signingOut?.abort()
       unsubscribe()
-      http.interceptors.response.eject(checkPermission)
       channel.close()
       sync = undefined
       redirectToLogin = undefined
@@ -159,7 +182,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
     callbacks.setLoggingOut(true)
     try {
       await logoutSession(request.signal)
-      if (!request.signal.aborted) clear('expired')
+      if (!request.signal.aborted) clear('logout')
     } catch {
       if (!request.signal.aborted) callbacks.setFailure('logout')
     } finally {
@@ -173,6 +196,6 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
   return {
     start, refreshMe, logout,
     setAuthenticatedUser: (account: AuthUser) => authenticate(account, true),
-    clearSessionLocally: (reason: SessionEnd, broadcast = true) => clear(reason, broadcast, false),
+    clearSessionLocally: (reason: SessionEnd, broadcast = true) => clear(reason, { broadcast, redirect: false }),
   }
 }

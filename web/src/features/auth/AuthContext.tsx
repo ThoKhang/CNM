@@ -53,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionCheckFailed: failure === 'me',
       sessionRequestId: ended ? session.requestId ?? null : null,
       sessionNotice: ended && !session.silent ? status : null,
+      sessionMessage: status === 'locked' ? session.message ?? null : null,
       refreshMe, setAuthenticatedUser, logout, clearSessionLocally,
     }}>
       {failure && (

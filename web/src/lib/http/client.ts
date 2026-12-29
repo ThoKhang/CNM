@@ -38,15 +38,6 @@ export function onSessionError(listener: Handler) {
   return () => { listeners.delete(listener) }
 }
 
-function isSessionError(error: ApiError, url = '') {
-  if (error.status === 401) return true
-  if (error.status !== 403) return false
-  // Laravel còn trả KHONG_CO_QUYEN khi middleware khóa phiên trên các API này.
-  // 403 trên API quản trị cũng có thể chỉ là thiếu quyền.
-  return error.code === 'TAI_KHOAN_BI_KHOA' ||
-    /^\/api\/v1\/(?:me(?:\/.*)?|auth\/(?:login|logout))\/?$/.test(url.split('?')[0])
-}
-
 export async function ensureCsrfCookie(signal?: AbortSignal): Promise<void> {
   await http.get('/sanctum/csrf-cookie', { signal })
 }
@@ -106,10 +97,14 @@ http.interceptors.response.use(response => {
     // Lượt thử lại đi qua interceptor lấy cookie mới và không được thử thêm.
     return http.request({ ...config, retryOnCsrfMismatch: false })
   }
-  if (isSessionError(normalized, config?.url) &&
+  // Mã xác minh hoặc đặt lại mật khẩu có thể thuộc tài khoản khác với phiên hiện tại.
+  const tokenAction = /^\/api\/v1\/auth\/(?:verify|reset-password)\b/.test(config?.url ?? '')
+  if (normalized.sessionIssue && !(tokenAction && normalized.status === 403) &&
       (config?.sessionEpoch === undefined || config.sessionEpoch === getSessionEpoch())) {
     unauthorizedHandler?.(normalized)
-    for (const listener of listeners) listener(normalized)
+    if (normalized.sessionIssue !== 'check') {
+      for (const listener of listeners) listener(normalized)
+    }
   }
   throw normalized
 })
