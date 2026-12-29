@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, CreditCard, MapPin, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Empty, Field } from '../../components/UI'
+import { PaymentMethods } from '../payment/PaymentMethods'
 import { paymentMode } from '../payment/mode'
 import { orderPaymentPath, shouldPayNow } from '../payment/status'
 import type { Address } from '../../demo'
@@ -207,7 +208,7 @@ export function OrderCheckout({ lines, children }: {
           {children(currentQuote)}
           <section className="panel">
             <h2><CreditCard size={20} /> Phương thức thanh toán</h2>
-            <p>Thanh toán trực tuyến qua Stripe sau khi đặt đơn.</p>
+            <PaymentMethods />
             <Field title="Ghi chú giao hàng (không bắt buộc)">
               <textarea rows={3} value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
             </Field>
