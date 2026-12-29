@@ -242,7 +242,9 @@ export function ApiCart() {
 }
 
 export function CartCheckout() {
+  const { user, isAuthenticated } = useAuth()
   const query = useCart()
+  if (!isAuthenticated || !user?.ma_nguoi_dung) return null
   const cart = query.data?.data
   const lines = cart?.dong.filter((line) => line.da_chon) ?? []
   const ready = lines.length > 0 && lines.every((line) => !availability(line) && !needsPrice(line))
@@ -250,7 +252,7 @@ export function CartCheckout() {
     <main className="container page cart-page">
       <Crumb><Link to="/gio-hang">Giỏ hàng</Link><span>/</span>Đặt hàng</Crumb>
       <h1 className="display">Đặt hàng</h1>
-      <OrderCheckout lines={!query.isError && ready ? lines : []}>
+      <OrderCheckout ownerUserId={user.ma_nguoi_dung} lines={!query.isError && ready ? lines : []}>
         {(quote) => {
           if (query.isError) return <CartError error={query.error} retry={() => query.refetch()} busy={query.isFetching} />
           if (!cart) return <p role="status" className="panel">Đang tải sản phẩm đã chọn…</p>

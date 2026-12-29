@@ -78,6 +78,7 @@ http.interceptors.request.use(async config => {
   }
   if (writes.has(config.method ?? '')) {
     await ensureCsrfCookie(config.signal as AbortSignal | undefined)
+    checkSession(config)
   }
   return config
 })

@@ -1,4 +1,4 @@
-import { ApiError, http } from '../../lib/http'
+import { ApiError, getSessionEpoch, http } from '../../lib/http'
 import { redirectToSocialLink } from './oauth'
 import type {
   AuthUser, ForgotPasswordPayload, RegisterPayload, ResendEmailPayload, ResetPasswordPayload, VerifyEmailPayload,
@@ -29,8 +29,8 @@ export async function resetPassword(payload: ResetPasswordPayload, signal?: Abor
   if (response.status !== 200) throw new Error('Chưa xác nhận được kết quả đặt lại mật khẩu.')
 }
 
-export async function getMe(signal?: AbortSignal): Promise<AuthUser> {
-  const response = await http.get<{ data: AuthUser }>('/api/v1/me', { signal })
+export async function getMe(signal?: AbortSignal, sessionEpoch = getSessionEpoch()): Promise<AuthUser> {
+  const response = await http.get<{ data: AuthUser }>('/api/v1/me', { signal, sessionEpoch })
   return response.data.data
 }
 
@@ -73,24 +73,18 @@ function hasIdentity(user: Partial<AuthUser> | undefined) {
     (user.vai_tro === 'user' || user.vai_tro === 'admin')
 }
 
-function hasProfile(user: Partial<AuthUser> | undefined): user is AuthUser {
-  return !!user && hasIdentity(user) &&
-    [user.so_dien_thoai, user.anh_dai_dien, user.thoi_gian_xac_thuc_email, user.ngay_tao, user.ngay_cap_nhat]
-      .every(value => value === null || typeof value === 'string') &&
-    Array.isArray(user.nha_cung_cap_da_lien_ket) && Array.isArray(user.socialAccounts)
-}
-
 export async function loginAccount(payload: LoginPayload, signal?: AbortSignal): Promise<AuthUser> {
   // Interceptor gọi ensureCsrfCookie trước mỗi POST, kể cả lần thử lại sau 419.
   const response = await http.post<{ data?: Partial<AuthUser> }>('/api/v1/auth/login', payload, {
     signal,
     retryOnCsrfMismatch: true,
   })
-  const user = response.data?.data
-  // Laravel chỉ gửi các tài khoản liên kết khi đã tải quan hệ socialAccounts.
-  if (hasProfile(user)) return user
-  const profile = await getMe(signal)
-  if (!hasIdentity(profile)) throw new Error('Không thể xác nhận thông tin tài khoản.')
+  // Xác nhận cookie thực sự thuộc tài khoản vừa đăng nhập trước khi mở checkout.
+  const expected = response.data?.data?.ma_nguoi_dung
+  const profile = await getMe(signal, response.config.sessionEpoch)
+  if (!hasIdentity(profile) || (expected && profile.ma_nguoi_dung !== expected)) {
+    throw new Error('Không thể xác nhận thông tin tài khoản.')
+  }
   return profile
 }
 

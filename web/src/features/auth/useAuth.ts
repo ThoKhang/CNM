@@ -8,6 +8,7 @@ type AuthValue = {
   sessionNotice: SessionEnd | null
   sessionMessage: string | null
   isAuthenticated: boolean
+  isCurrentSession: () => boolean
   isAdmin: boolean
   isUser: boolean
   isLoggingOut: boolean

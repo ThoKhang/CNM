@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { abortSessionRequests, ApiError, getSessionEpoch, setUnauthorizedHandler } from '../../lib/http'
 import { getMe, logoutSession } from './api'
+import { clearOAuthIntent } from './oauth'
+import { prunePrivateStorage } from './privateStorage'
 import { createSessionSync } from './sessionSync'
 import type { AuthUser, SessionEnd } from './types'
 
@@ -17,7 +19,7 @@ type Callbacks = {
   setLoggingOut: (busy: boolean) => void
 }
 
-const publicKeys = new Set(['products', 'health', 'catalog', 'catalog-brands', 'catalog-categories'])
+const publicKeys = new Set(['products', 'health', 'store-home', 'catalog', 'catalog-brands', 'catalog-categories'])
 const endSignals = { logout: 'LOGOUT', expired: 'EXPIRED', locked: 'LOCKED' } as const
 const privateQueries = {
   predicate: ({ queryKey }: { queryKey: readonly unknown[] }) => !publicKeys.has(String(queryKey[0])),
@@ -43,9 +45,9 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       signingOut = undefined
       callbacks.setLoggingOut(false)
     }
-    user = null
     client.removeQueries(privateQueries)
     client.getMutationCache().clear()
+    user = null
   }
 
   function clear(reason: keyof typeof endSignals, options: {
@@ -55,6 +57,8 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
   } = {}) {
     const { broadcast = true, redirect = true, error } = options
     discardPrivateData()
+    prunePrivateStorage()
+    clearOAuthIntent()
     callbacks.setSession({
       status: reason === 'logout' ? 'expired' : reason,
       user: null,
@@ -73,13 +77,18 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       return
     }
     me?.abort()
-    if (user?.ma_nguoi_dung !== account.ma_nguoi_dung || user.vai_tro !== account.vai_tro) {
+    const changed = user?.ma_nguoi_dung !== account.ma_nguoi_dung || user.vai_tro !== account.vai_tro
+    const replacingUser = changed && user !== null
+    if (changed) {
       discardPrivateData()
+      if (replacingUser) clearOAuthIntent()
+      // Khi tải lại hoặc nhận SESSION_UPDATED, giữ yêu cầu chờ nếu /me xác nhận cùng chủ.
+      prunePrivateStorage(account.ma_nguoi_dung)
     }
     user = account
     callbacks.setSession({ status: 'authenticated', user })
     callbacks.setFailure(null)
-    if (broadcast) sync?.send('SESSION_UPDATED')
+    if (broadcast || replacingUser) sync?.send('SESSION_UPDATED')
   }
 
   async function refreshMe(broadcast = false, cause?: ApiError | 'SESSION_UPDATED') {
@@ -94,7 +103,8 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
     try {
       const account = await getMe(request.signal)
       if (stale()) return
-      if (typeof account?.trang_thai_hoat_dong !== 'boolean') {
+      if (typeof account?.ma_nguoi_dung !== 'string' || !account.ma_nguoi_dung ||
+          typeof account.trang_thai_hoat_dong !== 'boolean') {
         callbacks.setFailure('me')
         return
       }
@@ -117,6 +127,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
         }
         // Khách mở trang lần đầu chưa có phiên. Không đẩy các tab công khai về đăng nhập.
         discardPrivateData()
+        prunePrivateStorage()
         callbacks.setSession({ status: 'expired', user: null, silent: true })
       } else {
         callbacks.setFailure('me')
@@ -132,6 +143,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       if (event.type === 'SESSION_UPDATED') {
         // Cookie có thể đã đổi chủ. Ẩn ngay dữ liệu cũ trước khi xác minh lại.
         discardPrivateData()
+        clearOAuthIntent()
         void refreshMe(false, event.type)
       } else {
         const reason = event.type === 'LOGOUT' ? 'logout' : event.type === 'LOCKED' ? 'locked' : 'expired'

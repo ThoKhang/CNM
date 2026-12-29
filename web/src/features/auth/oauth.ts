@@ -82,11 +82,19 @@ function safeDestination(value: unknown, search = '') {
   return url.pathname + url.search
 }
 
-export function startOAuth(provider: SocialProvider, from: unknown, search: string) {
-  const target = safeDestination(from, search)
+export function clearOAuthIntent() {
   try {
     sessionStorage.removeItem(linkKey)
     sessionStorage.removeItem(key)
+  } catch {
+    // Trình duyệt có thể chặn lưu trữ.
+  }
+}
+
+export function startOAuth(provider: SocialProvider, from: unknown, search: string) {
+  const target = safeDestination(from, search)
+  clearOAuthIntent()
+  try {
     if (target) sessionStorage.setItem(key, target)
   } catch {
     // Nếu trình duyệt chặn lưu trữ, dùng trang mặc định theo vai trò.
