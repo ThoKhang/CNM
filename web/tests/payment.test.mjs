@@ -6,6 +6,7 @@ import {
   returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
+import { responseMessage } from '../src/features/payment/errors.ts'
 import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage, variantText } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
@@ -385,6 +386,46 @@ describe('Sau 6 PR: một lối vào quản trị, đơn thật và đối soát
     await tabB.reconcile(id)
     // Tab A đọc lại: bản đã lưu bị đánh dấu cũ, không dùng để cảnh báo lệch tiền.
     assert.equal(savedReconcileState(saved, await tabA.getPayment(id)), 'stale')
+  })
+})
+
+describe('Đối soát và hoàn khoản tiền đến muộn', () => {
+  const LATE = 'XD-20261226-0004'
+
+  test('Hiện lý do BE đưa ra khi Stripe từ chối, lỗi 5xx khác dùng câu chung', () => {
+    assert.equal(responseMessage(502, 'STRIPE_TU_CHOI', 'Stripe từ chối tra cứu.', 'Chung'), 'Stripe từ chối tra cứu.')
+    assert.equal(responseMessage(500, undefined, 'SQLSTATE[42S02]', 'Chung'), 'Chung')
+    assert.equal(responseMessage(409, 'SAI_TRANG_THAI', 'Đơn không còn chờ.', 'Chung'), 'Đơn không còn chờ.')
+    assert.equal(responseMessage(409, 'SAI_TRANG_THAI', undefined, 'Chung'), 'Chung')
+  })
+
+  test('Stripe không trả lời không làm mất dấu lệch của khoản cần hoàn', async () => {
+    const { server } = setup()
+    const id = (await server.listPayments({ q: LATE })).data[0].ma_thanh_toan
+    server.demo('stripe_unreachable', LATE)
+    assert.equal((await server.reconcile(id)).sau.trang_thai_doi_soat, 'lech')
+  })
+
+  test('Hoàn xong: cảnh báo khép, rời danh sách bất thường, bản đối soát trước đó thành cũ', async () => {
+    const { server, clock } = setup()
+    const id = (await server.listPayments({ q: LATE })).data[0].ma_thanh_toan
+    const result = await server.reconcile(id)
+    let detail = await server.getPayment(id)
+    const saved = { result, ngay_doi_soat: detail.ngay_doi_soat, at: clock.now }
+    assert.equal(savedReconcileState(saved, detail), 'fresh')
+    assert.equal(reconcileBucket(detail), 'mismatch')
+
+    await server.refund(id, newRequestKey('hoan'), 'Tiền đến muộn')
+    detail = await server.getPayment(id)
+    assert.equal(savedReconcileState(saved, detail), 'stale', 'Stripe đã có khoản hoàn mà bản lưu chưa thấy')
+    clock.now += 5000
+    detail = await server.getPayment(id)
+    assert.equal(detail.trang_thai_thanh_toan, 'hoan_tien')
+    assert.equal(detail.ngay_doi_soat, saved.ngay_doi_soat, 'hoàn tiền không đổi thời điểm đối soát')
+    assert.equal(savedReconcileState(saved, detail), 'stale')
+    assert.ok(detail.canh_bao.every(c => c.da_xu_ly))
+    assert.equal(reconcileBucket(detail), 'resolved')
+    assert.ok(!(await server.listPayments({ bat_thuong: true })).data.some(p => p.ma_thanh_toan === id))
   })
 })
 

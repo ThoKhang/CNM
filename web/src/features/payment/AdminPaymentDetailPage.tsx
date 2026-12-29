@@ -59,6 +59,8 @@ function PaymentDetail({ id }: { id: string }) {
       setSaved(value)
       notifyTabs()
     },
+    // BE vẫn ghi thời điểm đã thử khi Stripe từ chối tra cứu: đọc lại để bản cũ không hiện như mới.
+    onError: () => client.invalidateQueries({ queryKey: ['payments'] }),
   })
 
   const detail = query.data
@@ -152,7 +154,7 @@ function PaymentDetail({ id }: { id: string }) {
             {saved && (
               <p className="muted small">
                 Đọc Stripe lúc {formatTime(new Date(saved.at).toISOString())}
-                {savedState === 'stale' && <> · <Badge tone="warning">Đã cũ</Badge> Có lần đối soát hoặc sự kiện mới hơn (tab khác, lệnh quét). Bấm đối soát để đọc lại.</>}
+                {savedState === 'stale' && <> · <Badge tone="warning">Đã cũ</Badge> Có hoàn tiền, đối soát hoặc sự kiện mới hơn. Bấm đối soát để đọc lại.</>}
               </p>
             )}
             <div className={savedState === 'stale' ? 'stale' : undefined}>
@@ -167,7 +169,9 @@ function PaymentDetail({ id }: { id: string }) {
                     <div><dt>Kết quả</dt><dd><code>{lastReconcile.ket_qua}</code></dd></div>
                   </dl>
                 )
-                : <p className="muted small">Không đọc được Stripe (kết quả <code>{lastReconcile.ket_qua}</code>). Giao dịch giữ trạng thái chưa rõ.</p>
+                : lastReconcile.ket_qua === 'da_lay_lai_phien'
+                  ? <p className="muted small">Đã lấy lại phiên Stripe bị mất phản hồi khi tạo. Bấm đối soát lần nữa để đọc trạng thái phiên.</p>
+                  : <p className="muted small">Không đọc được Stripe (kết quả <code>{lastReconcile.ket_qua}</code>). Kiểm tra lại sau.</p>
               : <p className="muted small">Bấm "Đối soát với Stripe" để đọc trạng thái thật theo mã phiên.</p>}
             </div>
           </div>
@@ -242,6 +246,11 @@ function PaymentDetail({ id }: { id: string }) {
         </div>
         {!refundCheck.allowed && <p className="muted small">{refundCheck.reason}</p>}
         {query.isFetching && refundCheck.allowed && <p className="muted small">Đang đọc trạng thái mới trước khi cho hoàn…</p>}
+        {detail.trang_thai_thanh_toan === 'da_thanh_toan' && !detail.la_giao_dich_chot && refundCheck.allowed && (
+          <Notice tone="warning" title="Khoản thu này không được tính cho đơn">
+            Tiền đến muộn, thu trùng hoặc không khớp đơn. Hoàn toàn phần sẽ khép cảnh báo và đưa giao dịch ra khỏi danh sách bất thường. Đơn không được mở lại.
+          </Notice>
+        )}
         {refundNotice && <Notice tone={refundNotice.tone} live>{refundNotice.text}</Notice>}
         {refundPending && (
           <Notice tone="info" title="Đang chờ Stripe xác nhận hoàn">

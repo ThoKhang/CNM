@@ -333,13 +333,20 @@ export function reconcileBucket(detail: Pick<AdminPaymentDetail, 'trang_thai_doi
 /**
  * Kết quả Stripe của lần đối soát gần nhất, lưu theo tab để tải lại vẫn thấy (FE-DQ-6).
  * `ngay_doi_soat` là giá trị BE ghi ngay sau lần đối soát đó: BE cập nhật cột này mỗi lần đối soát
- * hoặc xử lý webhook, nên khi giá trị hiện tại khác thì bản đã lưu đã cũ (tab khác, lệnh quét, webhook).
+ * hoặc xử lý webhook thu, nên khi giá trị hiện tại khác thì bản đã lưu đã cũ (tab khác, lệnh quét, webhook).
+ * Hoàn tiền không đổi cột này, vì vậy so thêm trạng thái và số khoản hoàn đã có mã Stripe.
  */
 export type SavedReconcile = { result: ReconcileResult; ngay_doi_soat: string | null; at: number }
 
-export function savedReconcileState(saved: SavedReconcile | null, detail: Pick<AdminPaymentDetail, 'ngay_doi_soat'>): 'none' | 'fresh' | 'stale' {
+export function savedReconcileState(saved: SavedReconcile | null, detail: Pick<AdminPaymentDetail, 'ngay_doi_soat' | 'trang_thai_thanh_toan' | 'trang_thai_doi_soat' | 'hoan_tien'>): 'none' | 'fresh' | 'stale' {
   if (!saved) return 'none'
-  return saved.ngay_doi_soat === detail.ngay_doi_soat ? 'fresh' : 'stale'
+  const { sau, stripe } = saved.result
+  const refunds = (detail.hoan_tien ?? []).filter(r => r.ma_hoan_stripe).length
+  const same = saved.ngay_doi_soat === detail.ngay_doi_soat
+    && sau.trang_thai_thanh_toan === detail.trang_thai_thanh_toan
+    && sau.trang_thai_doi_soat === detail.trang_thai_doi_soat
+    && (!stripe || refunds <= stripe.so_khoan_hoan)
+  return same ? 'fresh' : 'stale'
 }
 
 // ---------------------------------------------------------------------------

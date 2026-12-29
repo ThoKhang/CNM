@@ -1,5 +1,14 @@
 import { ApiError } from './types.ts'
 
+/** Lỗi 5xx do BE chủ động báo, `message` đã viết cho người dùng nên hiển thị được. */
+const SAFE_SERVER_CODES = ['STRIPE_TU_CHOI']
+
+/** Chọn thông điệp hiển thị: 5xx khác có thể lộ chi tiết máy chủ nên dùng câu chung. */
+export function responseMessage(status: number, code: unknown, message: unknown, fallback: string) {
+  if (typeof message !== 'string' || !message) return fallback
+  return status < 500 || SAFE_SERVER_CODES.includes(String(code)) ? message : fallback
+}
+
 /** Thông điệp lỗi an toàn cho người dùng: dùng message của BE, thêm hướng xử lý theo mã HTTP. */
 export function errorHint(error: unknown): { title: string; hint?: string } {
   if (!(error instanceof ApiError)) return { title: 'Đã xảy ra lỗi không xác định.' }
