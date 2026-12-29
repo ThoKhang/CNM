@@ -7,7 +7,7 @@ import { useCrossTabSync, useNow, useOrderDetail } from './hooks.ts'
 import { formatMoney, formatRemaining, formatTime, orderPaymentPath, orderStatusLabel, paymentStatusLabel } from './status.ts'
 import type { OrderLink } from './types.ts'
 import { OrderThumbs } from './OrderItems.tsx'
-import { itemCount, orderTitle } from './orderItems.ts'
+import { itemCount, orderTitle, variantText } from './orderItems.ts'
 import { Badge, ErrorNotice, Notice, PaymentLayout, StatusPill, UpdatedAt } from './ui.tsx'
 
 /** Một đơn chờ trả: ảnh, tên xe và số lượng (đọc chi tiết đơn), hạn còn lại và số tiền. */
@@ -31,7 +31,7 @@ function PendingOrder({ order, now }: { order: OrderLink; now: number }) {
         </div>
         {first && (
           <p className="pay-order-spec">
-            {lines.length === 1 && first.thong_tin_bien_the_luc_mua && <>{first.thong_tin_bien_the_luc_mua} · </>}
+            {lines.length === 1 && variantText(first.thong_tin_bien_the_luc_mua) && <>{variantText(first.thong_tin_bien_the_luc_mua)} · </>}
             Số lượng: <b>{itemCount(lines)}</b>
           </p>
         )}

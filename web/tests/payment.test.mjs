@@ -6,7 +6,7 @@ import {
   returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
-import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage } from '../src/features/payment/orderItems.ts'
+import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage, variantText } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
   const map = new Map()
@@ -431,6 +431,15 @@ describe('Trang Stripe đồng bộ với BE', () => {
     assert.deepEqual(stripeProduct({ ma_hien_thi_don_hang: 'XD-2', phi_van_chuyen: 0, dong: [] }), { name: 'Đơn hàng XD-2', description: null })
     const many = stripeProduct({ ma_hien_thi_don_hang: 'XD-3', phi_van_chuyen: 0, dong: [1, 2, 3, 4, 5].map(n => line('Xe ' + n, null, 1)) })
     assert.equal(many.description, 'Xe 1 × 1 · Xe 2 × 1 · Xe 3 × 1 · và 2 sản phẩm khác · Miễn phí vận chuyển · Mã đơn XD-3')
+  })
+
+  test('phụ kiện không lộ mã khong_ap_dung, giống BE', () => {
+    assert.equal(variantText('Đen / khong_ap_dung / khong_ap_dung'), 'Đen')
+    assert.equal(variantText('khong_ap_dung / khong_ap_dung'), '')
+    assert.equal(variantText(null), '')
+    assert.equal(variantText('Đen / S / 700C'), 'Đen / S / 700C')
+    const p = stripeProduct({ ma_hien_thi_don_hang: 'XD-1', phi_van_chuyen: 0, dong: [line('Mũ V1', 'Đen / khong_ap_dung / khong_ap_dung', 1), line('Bình nước', 'khong_ap_dung', 2)] })
+    assert.equal(p.description, 'Mũ V1 (Đen) × 1 · Bình nước × 2 · Miễn phí vận chuyển · Mã đơn XD-1')
   })
 
   test('lời nhắc dùng giờ Việt Nam', () => {
