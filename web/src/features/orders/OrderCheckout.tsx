@@ -28,10 +28,14 @@ type CheckoutProps = {
 export function OrderCheckout(props: CheckoutProps) {
   const { user, isUser } = useAuth()
   if (!user || !isUser) return <Empty>Vui lòng dùng tài khoản khách hàng để đặt đơn.</Empty>
-  return <CheckoutSession key={user.ma_nguoi_dung} owner={user.ma_nguoi_dung} {...props} />
+  return <CheckoutSession key={user.ma_nguoi_dung} owner={user.ma_nguoi_dung}
+    recipient={{ name: user.ho_ten, phone: user.so_dien_thoai }} {...props} />
 }
 
-function CheckoutSession({ owner, selection, back, children }: CheckoutProps & { owner: string }) {
+function CheckoutSession({ owner, recipient, selection, back, children }: CheckoutProps & {
+  owner: string
+  recipient: { name?: string | null; phone?: string | null }
+}) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const refreshCart = useRefreshCart()
@@ -252,7 +256,8 @@ function CheckoutSession({ owner, selection, back, children }: CheckoutProps & {
           <Link className="secondary" to={back.to}>{back.label}</Link>
         </aside>
       </div>
-      {addingAddress && <AddressForm allowPreview={false} finish={finishAddress} />}
+      {addingAddress && <AddressForm allowPreview={false} finish={finishAddress}
+        checkout={{ ...recipient, hasSavedAddresses: Boolean(addresses.data?.length) }} />}
     </>
   )
 }

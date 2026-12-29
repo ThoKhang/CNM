@@ -1,0 +1,122 @@
+.checkout-address-dialog {
+  width: min(calc(100% - 2rem), 680px);
+}
+
+.checkout-address-form,
+.checkout-address-group {
+  display: grid;
+  gap: 16px;
+}
+
+.checkout-address-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.checkout-address-group legend {
+  padding-inline: 6px;
+  font-weight: 600;
+}
+
+.checkout-address-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.checkout-address-preview {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.checkout-address-default,
+.checkout-address-footer {
+  display: flex;
+  gap: 12px;
+}
+
+.checkout-address-default {
+  align-items: flex-start;
+}
+
+.checkout-address-default small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.checkout-address-footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.address-place-control {
+  position: relative;
+}
+
+.address-place-control input {
+  width: 100%;
+  padding-inline-end: 42px;
+}
+
+.address-place-control > button {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  display: grid;
+  width: 38px;
+  padding: 0;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+
+.address-place-dropdown {
+  position: absolute;
+  z-index: 1;
+  inset: calc(100% + 4px) 0 auto;
+  padding: 4px;
+  background: var(--bg-surface, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+}
+
+.address-place-dropdown ul {
+  max-height: min(14rem, 30dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.address-place-dropdown li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.address-place-dropdown li:is(:hover, [data-active='true'], [aria-selected='true']) {
+  background: var(--ice);
+}
+
+.address-place-dropdown p {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--muted);
+}
+
+@media (max-width: 540px) {
+  .checkout-address-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

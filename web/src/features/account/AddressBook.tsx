@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { Field, Status, Empty } from '../../components/UI'
 import { Modal } from '../../components/Modal'
 import { useDemo, type Address, addressLine } from '../../demo'
 import { Account } from './Account'
+import { CheckoutAddressRegion } from './CheckoutAddressRegion'
 import {
   AddressApiError,
   createAddress,
@@ -19,42 +20,59 @@ import {
   type AddressFieldKey,
   type AddressInput,
   applyDefaultAddress,
+  formatAddressLine,
   removeAddressFromList,
   upsertAddressList,
   validateAddressInput,
 } from './addressModel'
+import './checkout-address.css'
 
-const ADDRESS_FIELDS: Array<{
+type TextField = {
   key: Exclude<AddressFieldKey, 'isDefault'>
   label: string
   placeholder?: string
-}> = [
-  { key: 'name', label: 'Người nhận', placeholder: 'Nguyễn Văn A' },
-  { key: 'phone', label: 'Số điện thoại', placeholder: '0901234567' },
+  type?: 'tel'
+  autoComplete?: string
+  maxLength?: number
+}
+
+const addressFields = {
+  name: { key: 'name', label: 'Người nhận', placeholder: 'Họ và tên người nhận', autoComplete: 'shipping name', maxLength: 150 },
+  phone: { key: 'phone', label: 'Số điện thoại', placeholder: 'Ví dụ 0901234567', type: 'tel', autoComplete: 'shipping tel', maxLength: 16 },
+  street: { key: 'street', label: 'Số nhà, tên đường', placeholder: 'Ví dụ 12 Lê Lợi, căn hộ A12', autoComplete: 'shipping address-line1', maxLength: 255 },
+} satisfies Record<string, TextField>
+
+const basicFields: TextField[] = [
+  addressFields.name,
+  addressFields.phone,
   { key: 'city', label: 'Tỉnh / thành phố', placeholder: 'TP. Hồ Chí Minh' },
   { key: 'area', label: 'Phường / xã', placeholder: 'Phường Bến Nghé' },
-  { key: 'street', label: 'Số nhà, tên đường', placeholder: '12 Lê Lợi' },
+  addressFields.street,
 ]
 
 export function AddressForm({
   address,
   finish,
   allowPreview = true,
+  checkout,
 }: {
   address?: Address
   finish: (a?: Address) => void
   allowPreview?: boolean
+  checkout?: { name?: string | null; phone?: string | null; hasSavedAddresses: boolean }
 }) {
   const { addresses, setAddresses, notify } = useDemo()
-  const isEditingDefault = Boolean(address?.isDefault || addresses[0]?.id === address?.id)
+  const fieldId = useId()
+  const hasAddresses = checkout?.hasSavedAddresses ?? addresses.length > 0
+  const isEditingDefault = Boolean(address && (address.isDefault || addresses[0]?.id === address.id))
   const [values, setValues] = useState<AddressInput>({
-    name: address?.name ?? '',
-    phone: address?.phone ?? '',
+    name: address?.name ?? checkout?.name?.trim() ?? '',
+    phone: address?.phone ?? checkout?.phone?.trim() ?? '',
     city: address?.city ?? '',
     district: address?.district ?? '',
     area: address?.area ?? '',
     street: address?.street ?? '',
-    isDefault: !addresses.length || Boolean(address?.isDefault),
+    isDefault: !hasAddresses || Boolean(address?.isDefault),
   })
   const [fieldErrors, setFieldErrors] = useState<AddressFieldErrors>({})
   const [formError, setFormError] = useState('')
@@ -68,12 +86,34 @@ export function AddressForm({
     if (formError) setFormError('')
   }
 
+  function updateRegion(city: string, area: string) {
+    setValues((prev) => ({ ...prev, city, area, district: '' }))
+    setFieldErrors((prev) => ({ ...prev, city: undefined, area: undefined, district: undefined }))
+    setFormError('')
+  }
+
+  function renderField({ key, label, placeholder, type, autoComplete, maxLength }: TextField) {
+    const errorId = `${fieldId}-${key}-error`
+    return (
+      <Field key={key} title={label}>
+        <input name={key} type={type} value={values[key]} placeholder={placeholder} autoComplete={autoComplete}
+          maxLength={maxLength} disabled={saving} aria-invalid={Boolean(fieldErrors[key])}
+          aria-describedby={fieldErrors[key] ? errorId : undefined} onChange={(event) => updateField(key, event.target.value)} />
+        {fieldErrors[key] && <small className="field-error" role="alert" id={errorId}>{fieldErrors[key]}</small>}
+      </Field>
+    )
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (saving) return
     const clientErrors = validateAddressInput(values)
+    if (checkout && !values.city) clientErrors.city = 'Vui lòng chọn tỉnh/thành phố.'
+    if (checkout && !values.area) clientErrors.area = 'Vui lòng chọn phường, xã hoặc đặc khu.'
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors)
       setFormError('Vui lòng kiểm tra lại các trường thông tin địa chỉ.')
+      if (checkout) e.currentTarget.querySelector<HTMLElement>(`[name="${Object.keys(clientErrors)[0]}"]`)?.focus()
       return
     }
 
@@ -120,44 +160,43 @@ export function AddressForm({
     }
   }
 
+  const deliveryAddress = values.street.trim() && values.city && values.area
+    ? formatAddressLine({ ...values, street: values.street.trim() }) : ''
+
   return (
-    <Modal title={address ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ giao hàng'} onClose={() => finish()}>
-      <form className="stack" noValidate onSubmit={handleSubmit}>
+    <Modal title={address ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ giao hàng'} onClose={() => finish()}
+      busy={saving} className={checkout ? 'checkout-address-dialog' : undefined}>
+      <form className={checkout ? 'checkout-address-form' : 'stack'} noValidate onSubmit={handleSubmit}>
         {formError && (
           <p className="form-error" role="alert">
             {formError}
           </p>
         )}
-        <div className="pair">
-          {ADDRESS_FIELDS.map(({ key, label, placeholder }) => (
-            <Field key={key} title={label}>
-              <input
-                name={key}
-                value={values[key]}
-                placeholder={placeholder}
-                aria-invalid={Boolean(fieldErrors[key])}
-                onChange={(e) => updateField(key, e.target.value)}
-              />
-              {fieldErrors[key] && (
-                <small className="field-error" role="alert">
-                  {fieldErrors[key]}
-                </small>
-              )}
-            </Field>
-          ))}
-        </div>
-        <label className="actions">
+        {checkout ? <>
+          <fieldset className="checkout-address-group">
+            <legend>Thông tin người nhận</legend>
+            <div className="checkout-address-fields">{renderField(addressFields.name)}{renderField(addressFields.phone)}</div>
+          </fieldset>
+          <fieldset className="checkout-address-group">
+            <legend>Địa chỉ giao hàng</legend>
+            <CheckoutAddressRegion change={updateRegion} errors={fieldErrors} disabled={saving} />
+            {renderField(addressFields.street)}
+            {deliveryAddress && <p className="checkout-address-preview">{deliveryAddress}</p>}
+          </fieldset>
+        </> : <div className="pair">{basicFields.map(renderField)}</div>}
+        <label className={checkout ? 'checkout-address-default' : 'actions'}>
           <input
             type="checkbox"
             checked={values.isDefault}
             onChange={() =>
               setValues((prev) => ({ ...prev, isDefault: !prev.isDefault }))
             }
-            disabled={!addresses.length || isEditingDefault}
+            disabled={!hasAddresses || isEditingDefault || saving}
           />
-          Dùng làm địa chỉ mặc định
+          {checkout ? <span>Dùng làm địa chỉ mặc định{!hasAddresses && <small>Địa chỉ đầu tiên được đặt mặc định.</small>}</span>
+            : 'Dùng làm địa chỉ mặc định'}
         </label>
-        <div className="row">
+        <div className={checkout ? 'checkout-address-footer' : 'row'}>
           <button type="button" className="secondary" disabled={saving} onClick={() => finish()}>
             Hủy
           </button>

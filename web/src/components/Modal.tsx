@@ -6,9 +6,10 @@ type Props = {
   onClose: () => void
   children: ReactNode
   busy?: boolean
+  className?: string
 }
 
-export function Modal({ title, onClose, children, busy = false }: Props) {
+export function Modal({ title, onClose, children, busy = false, className }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -22,6 +23,7 @@ export function Modal({ title, onClose, children, busy = false }: Props) {
   return (
     <dialog
       ref={ref}
+      className={className}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
