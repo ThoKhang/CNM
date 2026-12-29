@@ -6,7 +6,7 @@ import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
 import { paymentKeys, useBoundedPolling, useNow, useOrderDetail } from './hooks.ts'
-import { deriveCustomerView, formatMoney, formatRemaining, formatTime, orderStatusLabel, type CustomerView, type Tone } from './status.ts'
+import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderStatusLabel, returnNotice, type CustomerView, type ReturnMode, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
 import { OrderItemList, OrderThumbs } from './OrderItems.tsx'
 import { itemCount, orderTitle, type OrderDetail } from './orderItems.ts'
@@ -50,6 +50,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
   const order = data.don_hang
   const due = order.han_thanh_toan ? Date.parse(order.han_thanh_toan) : null
   const amount = view.current?.so_tien ?? data.data[0]?.so_tien
+  const received = isMoneyReceived(view.state)
   const status = orderStatusLabel[order.trang_thai_don_hang] ?? order.trang_thai_don_hang
   return (
     <aside className="panel summary pay-aside" aria-labelledby="tom-tat">
@@ -58,7 +59,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
         {detail && <div><dt>Sản phẩm</dt><dd>{itemCount(detail.dong)} sản phẩm</dd></div>}
         <div><dt>Trạng thái đơn</dt><dd><Status>{status}</Status></dd></div>
         <div><dt>Phương thức</dt><dd>Thẻ qua Stripe</dd></div>
-        {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !view.settled && (
+        {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !received && (
           <div>
             <dt>Hạn thanh toán</dt>
             <dd>{formatTime(order.han_thanh_toan)}<small className={due - now < 10 * 60_000 ? 'danger' : undefined}>còn {formatRemaining(due - now)}</small></dd>
@@ -67,11 +68,11 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
         {view.state === 'open' && view.current?.het_han_phien && (
           <div><dt>Phiên Stripe đóng lúc</dt><dd>{formatTime(view.current.het_han_phien)}</dd></div>
         )}
-        {view.settled?.thoi_gian_thanh_toan && <div><dt>Thanh toán lúc</dt><dd>{formatTime(view.settled.thoi_gian_thanh_toan)}</dd></div>}
+        {received && view.current?.thoi_gian_thanh_toan && <div><dt>Thanh toán lúc</dt><dd>{formatTime(view.current.thoi_gian_thanh_toan)}</dd></div>}
         {detail && <div className="pay-summary-split"><dt>Tạm tính</dt><dd>{formatMoney(Number(detail.tam_tinh))}</dd></div>}
         {detail && <div><dt>Vận chuyển</dt><dd>{Number(detail.phi_van_chuyen) ? formatMoney(Number(detail.phi_van_chuyen)) : 'Miễn phí'}</dd></div>}
         {amount != null && (
-          <div className="pay-summary-total"><dt>{view.settled ? 'Đã thanh toán' : 'Cần thanh toán'}</dt><dd>{formatMoney(amount)}</dd></div>
+          <div className="pay-summary-total"><dt>{received ? 'Đã thanh toán' : 'Cần thanh toán'}</dt><dd>{formatMoney(amount)}</dd></div>
         )}
       </dl>
       {children}
@@ -80,7 +81,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
 }
 
 /** Dùng chung cho trang đơn và trang quay về từ Stripe. */
-export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' | 'return-success' | 'return-cancel' }) {
+export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMode }) {
   const query = useOrderPayments(code)
   const detail = useOrderDetail(code)
   const now = useNow()
@@ -88,6 +89,8 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
   const title = orderTitle(lines)
   const [watch, setWatch] = useState(mode === 'return-success')
   const view = query.data ? deriveCustomerView(query.data, now) : null
+
+  const notice = view ? returnNotice(mode, view) : null
 
   // Trang đơn: theo dõi khi đang tạo phiên hoặc đang xử lý. Trang quay về thành công: theo dõi tới khi có kết quả cuối.
   const shouldPoll = !!view && (['creating', 'processing'].includes(view.state) || watch && !view.final)
@@ -113,16 +116,7 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: 'order' |
         <Link className="link" to="/thanh-toan/stripe"><ArrowLeft size={18} /> Đơn chờ thanh toán</Link>
       </div>
 
-      {mode === 'return-success' && (
-        <Notice tone="info" title="Bạn vừa quay lại từ Stripe">
-          Kết quả bên dưới được đọc từ máy chủ, không dựa vào đường dẫn quay về. Đơn chỉ được ghi nhận đã thanh toán khi Laravel nhận xác nhận đã ký từ Stripe.
-        </Notice>
-      )}
-      {mode === 'return-cancel' && (
-        <Notice tone="warning" title="Bạn đã rời trang Stripe khi chưa hoàn tất">
-          Đơn chưa bị hủy. Nếu phiên còn mở, bạn có thể tiếp tục thanh toán trước khi hết hạn.
-        </Notice>
-      )}
+      {notice && <Notice tone={notice.tone} title={notice.title}>{notice.text}</Notice>}
 
       {query.isPending && <p className="panel pay-empty" role="status">Đang tải trạng thái thanh toán…</p>}
       {query.isError && !query.data && (

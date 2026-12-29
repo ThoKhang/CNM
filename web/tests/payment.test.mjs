@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
+  returnNotice,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
 import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage } from '../src/features/payment/orderItems.ts'
@@ -78,6 +79,47 @@ describe('Màn hình khách suy ra từ dữ liệu BE', () => {
     const cancelled = deriveCustomerView({ data: [], don_hang: order('da_huy') }, NOW)
     assert.equal(cancelled.state, 'cancelled')
     assert.equal(cancelled.canPay, false)
+  })
+})
+
+describe('Tiền đến muộn và lời nhắn khi quay về từ Stripe', () => {
+  const late = over => attempt({ trang_thai_thanh_toan: 'da_thanh_toan', la_giao_dich_chot: false, ...over })
+  const refund = trang_thai_hoan => [{ ma_yeu_cau_hoan: '1', trang_thai_hoan }]
+
+  test('Đơn đã hủy nhưng tiền đã thu: báo đã nhận tiền, không chỉ báo đơn đã hủy', () => {
+    const v = deriveCustomerView({ data: [late()], don_hang: order('da_huy') }, NOW)
+    assert.equal(v.state, 'late')
+    assert.equal(v.canPay, false)
+    assert.equal(v.settled, null, 'không coi là lần thu được chốt')
+  })
+
+  test('Đơn còn mở nhưng khoản thu không chốt được (lệch tiền): không cho trả lần hai', () => {
+    const v = deriveCustomerView({ data: [late()], don_hang: order() }, NOW)
+    assert.equal(v.state, 'late')
+    assert.equal(v.canPay, false)
+  })
+
+  test('Hoàn khoản đến muộn: đang hoàn rồi đã hoàn, đơn vẫn hủy', () => {
+    assert.equal(deriveCustomerView({ data: [late({ hoan_tien: refund('dang_xu_ly') })], don_hang: order('da_huy') }, NOW).state, 'refunding')
+    const done = late({ trang_thai_thanh_toan: 'hoan_tien', hoan_tien: refund('thanh_cong') })
+    assert.equal(deriveCustomerView({ data: [done], don_hang: order('da_huy') }, NOW).state, 'refunded')
+    const open = deriveCustomerView({ data: [done], don_hang: order() }, NOW)
+    assert.equal(open.canPay, true, 'đã hoàn khoản lệch, đơn còn hạn thì trả lại được')
+  })
+
+  test('Hoàn thất bại: tiền vẫn ở cửa hàng nên quay lại trạng thái chờ xử lý', () => {
+    assert.equal(deriveCustomerView({ data: [late({ hoan_tien: refund('that_bai') })], don_hang: order('da_huy') }, NOW).state, 'late')
+  })
+
+  test('Quay về thành công chỉ nhắc chờ khi BE chưa có kết quả', () => {
+    const view = (data, don = order()) => deriveCustomerView({ data, don_hang: don }, NOW)
+    assert.equal(returnNotice('return-success', view([])).tone, 'info')
+    const paid = view([attempt({ trang_thai_thanh_toan: 'da_thanh_toan', la_giao_dich_chot: true })], order('cho_xac_nhan'))
+    assert.equal(returnNotice('return-success', paid), null)
+    assert.equal(returnNotice('return-cancel', paid), null, 'không báo chưa hoàn tất khi tiền đã thu')
+    assert.equal(returnNotice('return-cancel', view([], order('da_huy'))), null)
+    assert.equal(returnNotice('return-cancel', view([])).tone, 'warning')
+    assert.equal(returnNotice('order', view([])), null)
   })
 })
 
