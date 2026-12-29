@@ -84,7 +84,6 @@ export function AttemptHistory({ payments }: { payments: Payment[] }) {
       {payments.map(p => (
         <li key={p.ma_thanh_toan} className={`tone-${paymentStatusLabel[p.trang_thai_thanh_toan]?.tone ?? 'neutral'}${p.la_giao_dich_chot ? ' is-settled' : ''}`}>
           <div className="row">
-            <strong>Lần thử #{p.ma_thanh_toan}</strong>
             <StatusPill tone={paymentStatusLabel[p.trang_thai_thanh_toan]?.tone}>
               {paymentStatusLabel[p.trang_thai_thanh_toan]?.label ?? p.trang_thai_thanh_toan}
             </StatusPill>

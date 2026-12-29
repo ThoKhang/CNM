@@ -157,10 +157,7 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
             {detail.data && detail.data.dong.length > 0 && <OrderItemList order={detail.data} />}
 
             <section className="panel pay-history" aria-labelledby="lich-su">
-              <div className="row">
-                <h2 id="lich-su">Lịch sử thanh toán</h2>
-                <small>{query.data.data.length} lần thử</small>
-              </div>
+              <h2 id="lich-su">Lịch sử thanh toán</h2>
               <AttemptHistory payments={query.data.data} />
             </section>
           </div>
