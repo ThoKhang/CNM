@@ -7,24 +7,59 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **29/12** · Chi tiết và thư viện ảnh đã tải được. Đổi màu còn dùng ảnh chung, quản trị ảnh và kho còn dùng mẫu. |
+| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Chi tiết xe và quản trị SKU đã hoạt động. Cần sửa dữ liệu kiểm thử ảnh và nối quản trị ảnh, kho. |
 | Người duyệt đề xuất | Trần Công Huy (CH) |
 | Tên dùng trên nhánh | `duchuy` |
 | Nhánh FE mẫu | `featurefe/duchuy-quanlysanpham` |
 | Commit và tiêu đề PR mẫu | `featurefe/duchuy-quanlysanpham: Đọc và cập nhật sản phẩm quản trị qua API` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Giao hai SKU khác màu cho Huỳnh và Khang. Cùng Công Huy thống nhất một nơi ghi sổ kho và thử mua, hủy lặp. |
+| Phối hợp trong buổi tới | Đức Huy ghép API kho với giao diện, thử giành SKU cuối với Công Huy, kiểm danh mục với Huỳnh. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
-
-## Cập nhật ngày 29/12/2026
-
 <a id="ra-soat-2912"></a>
+
+## Sau khi ghép BE #44 · 29/12/2026
+
+**Bản develop** · FE [2c1e769](https://github.com/ThoKhang/CNM/commit/2c1e769) · BE [96a3c46](https://github.com/ThoKhang/CNM-be/commit/96a3c46) · [Sáu mã việc](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Nhật ký](#bao-cao)
+
+| Đã xong chức năng chính | Còn một phần hoặc chờ kiểm chứng | Chưa có bản tích hợp hoặc bằng chứng |
+|---|---|---|
+| `FE-DH-1`, `FE-DH-2` | `FE-DH-3` | `FE-DH-4`, `FE-DH-5`, `FE-DH-6` |
+
+**Đã làm và kiểm chứng.** Đã có trang chi tiết, chọn SKU, giá, tồn, số lượng và thao tác giỏ. Hai script kiểm danh sách lựa chọn sản phẩm và quản trị biến thể đạt trên Chrome với API mô phỏng. Thử ở 375 px trên Giant Escape 3 đã chọn được ảnh thứ hai, phóng to và đóng bằng Escape.
+
+**Lỗi và phần chưa hoàn thành.** [check-product.cjs](../../web/scripts/check-product.cjs#L30) chờ “Xem ảnh 2” cho `di-hoc-01` chỉ có một ảnh. Hai slug `mu-v1` và `xe-mau-di-hoc-01` trả 404 trong bộ catalog thử. Ảnh chưa gắn SKU, [Manage.tsx](../../web/src/features/admin/Manage.tsx) còn dùng dữ liệu mẫu cho ảnh và kho.
+
+### Việc cần làm tiếp
+
+1. **30/12 · Tách dữ liệu kiểm thử.** Dùng `di-hoc-01` để kiểm trường hợp một ảnh. Dùng `giant-escape-3` có 7 ảnh trong bộ hiện tại để kiểm ảnh 2 và phóng to. Chọn một phụ kiện đang bán từ API, kiểm trước slug và mã SKU. Tách ca cố tình dùng slug sai để thử 404. Đổi cả URL chặn mạng và kết quả mong đợi tương ứng.
+2. **30–31/12 · Nối ảnh.** Trong [Product.tsx](../../web/src/features/catalog/Product.tsx) ưu tiên ảnh SKU đang chọn rồi đến ảnh chung. Đặt lại ảnh khi đổi màu. Tại [Admin.tsx](../../web/src/features/admin/Admin.tsx) thay màn ảnh mẫu bằng danh sách và thao tác API sản phẩm. Kiểm thêm ảnh, xếp thứ tự, đặt ảnh chính, xóa và tải lại.
+3. **Đến 02/01 · Kho.** Thay các mảng mẫu bằng tồn và lịch sử từ BE. Chỉ mở nhập và điều chỉnh có lý do cho admin. Sau lưu, đọc lại số trước và sau từ API. Khi API chưa có, hiển thị rõ trạng thái chưa hỗ trợ, tránh báo đã lưu.
+4. Cùng Công Huy mở hai tài khoản mua cùng chiếc cuối. Tải lại sau xung đột. Kiểm lần giữ, trả và tên loại biến động trên màn lịch sử.
+
+### Kiểm tra trước khi báo hoàn thành
+
+FE đạt 162/162 bài Node, lint và build. Script Chrome chạy riêng. Chạy từ `CNM/web` sau khi cài thư viện. Hai script quản trị cần trình duyệt Playwright. Script chi tiết cần Vite ở cổng 5173, giỏ ở chế độ mock và API thử có dữ liệu đúng. Chuyển thư mục ảnh chụp sang vùng thử nếu cần giữ bằng chứng cũ.
+
+```powershell
+npm.cmd run build
+node scripts/check-product-options.cjs
+node scripts/check-admin-variants.cjs
+node scripts/check-product.cjs
+```
+
+**Điều kiện đạt.** Kiểm 360, 768 và 1280 px. Xe một ảnh không đòi ảnh 2, xe nhiều ảnh điều khiển được bàn phím. Đổi SKU đổi đúng giá, tồn, ảnh và số lượng tối đa. F5 vẫn thấy kết quả quản trị đã lưu.
+
+Ghi kết quả thực tế vào [nhật ký](#bao-cao) kèm hai mã commit và bằng chứng đã che dữ liệu. Gửi bản thảo cho Châu ngày 31/12, hoàn tất tự kiểm trước 05/01/2027, duyệt chéo 06/01 và chốt nội bộ 07/01.
+
+> **Lịch sử trước BE #44.** Các nhận xét và việc dự kiến trong những lần rà soát bên dưới phản ánh phiên bản khi đó. Dùng [mục hiện tại](#hien-tai) và [sáu mã việc đã cập nhật](#pham-vi) để giao việc tiếp.
+
+## Lịch sử rà soát ngày 29/12/2026 trước BE #44
 
 [Việc được giao](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Báo cáo và kiểm thử](#bao-cao) · [Cách chạy lại](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai)
 
-**Việc tiếp theo** · Nối quản trị ảnh, sửa nguồn danh mục và thử lại màu sau khi có ảnh SKU. **Mốc phối hợp dự kiến** · 30/12 · ảnh và kho.
+**Việc dự kiến ở mốc cũ** · Nối quản trị ảnh, sửa nguồn danh mục và thử lại màu sau khi có ảnh SKU. **Mốc phối hợp dự kiến** · 30/12 · ảnh và kho.
 
 | Phần rà soát | Kết quả |
 | --- | --- |
@@ -213,14 +248,14 @@ NH giao phân loại và router. CH cung cấp hai nút thêm giỏ, mua ngay. N
 
 ## Việc phải giao tại FE
 
-Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 29/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả rà soát sau [BE #44](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
 
-- [x] **FE-DH-1 · 21–23/12** — **Chi tiết và giá đổi theo SKU.** Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
-- [ ] **FE-DH-2 · 24–25/12** — **Có quản trị sản phẩm, cần sửa nguồn danh mục và hãng.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
-- [ ] **FE-DH-3 · 26–28/12** — **Ảnh chung đã lên, còn ảnh từng màu và quản trị thật.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
-- [ ] **FE-DH-4 · 29/12** — **Trang kho còn dùng mẫu.** Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
-- [ ] **FE-DH-5 · 30/12** — **Cần chạy hai tab tranh SKU cuối.** Chạy mua và hủy trên hai tab cùng CH, tải lại tồn sau thay đổi. Ghi bằng chứng màn hình cho H03.
-- [ ] **FE-DH-6 · 25–29/12** — **Chưa hiển thị sổ kho từ API.** Hiển thị tách biệt nhập, điều chỉnh thủ công và dòng giữ/trả từ đơn. Không thêm nút cho phép admin tự gửi lệnh giữ hoặc trả của đơn.
+- [x] **FE-DH-1 · 21–23/12** — **Đã có chi tiết xe, script ảnh cần sửa dữ liệu.** Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
+- [ ] **FE-DH-2 · 24–25/12** — **Đã có quản trị mẫu và SKU, đã thử lựa chọn danh mục.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
+- [ ] **FE-DH-3 · 26–28/12** — **Đã mở ảnh chung, chưa có ảnh đúng từng SKU.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
+- [ ] **FE-DH-4 · 29/12** — **Kho đang dùng mẫu, cần nối API.** Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
+- [ ] **FE-DH-5 · 30/12** — **Chưa có bằng chứng hai trình duyệt mua SKU cuối.** Chạy mua và hủy trên hai tab cùng CH, tải lại tồn sau thay đổi. Ghi bằng chứng màn hình cho H03.
+- [ ] **FE-DH-6 · 25–29/12** — **Chưa nối lịch sử biến động thật.** Hiển thị tách biệt nhập, điều chỉnh thủ công và dòng giữ/trả từ đơn. Không thêm nút cho phép admin tự gửi lệnh giữ hoặc trả của đơn.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -253,7 +288,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Đức Huy
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Đọc báo cáo ngày 29/12.** Xem [kết quả và hướng dẫn hiện tại](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và PR sau khi hoàn thành.
+**Kết quả hiện tại** · [Xem hướng dẫn sau BE #44](#hien-tai). Dòng rà soát tích hợp do người kiểm tra ghi, thành viên tự bổ sung kết quả và PR khi hoàn thành.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -269,6 +304,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 27/12/2026 22:10 | FE-DH-2 · A06-08, A07-01–10 | Sửa gợi ý phân loại và nối 5 API biến thể | `06762ed`, `d2f3c2c` và phần CRUD cục bộ | `c64a506` trên Docker thử | [Nhật ký API](dh/a07-network.txt), 89/89 test FE | Chờ API phân loại của Huỳnh và review nhóm. |
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-DH-2, 3 · A06, A07, A08 | Đối chiếu bản ghép biến thể và gợi ý, kiểm chi tiết với bộ showroom trên máy chung. | [#22](https://github.com/ThoKhang/CNM/pull/22) · `cdebafb` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Kịch bản biến thể](../../web/scripts/check-admin-variants.cjs) đạt. Còn thiếu gợi ý hãng chưa có xe và màn ảnh thật. | 29/12 ghép phân loại và ảnh. |
 | 29/12/2026 · **Kiểm tra chung** | FE-DH-1 đến FE-DH-6 · rà soát | [Product.tsx](../../web/src/features/catalog/Product.tsx) · Chi tiết và thư viện ảnh đã tải được. Đổi màu còn dùng ảnh chung, quản trị ảnh và kho còn dùng mẫu. | [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) | [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac) | [Kết quả kiểm tra](#hien-tai) · Lint không có cảnh báo, 139/139 test đạt và build thành công. | Nối quản trị ảnh, sửa nguồn danh mục và thử lại màu sau khi có ảnh SKU. 30/12 · ảnh và kho |
+| 29/12/2026 · **Rà soát sau BE #44** | FE-DH-1 đến FE-DH-6 | Chi tiết xe và quản trị SKU đã hoạt động. Cần sửa dữ liệu kiểm thử ảnh và nối quản trị ảnh, kho. | [2c1e769](https://github.com/ThoKhang/CNM/commit/2c1e769) | [96a3c46](https://github.com/ThoKhang/CNM-be/commit/96a3c46) | FE đạt 162/162 bài Node, lint và build. Script Chrome chạy riêng. [Chi tiết và cách kiểm](#hien-tai) | Đức Huy ghép API kho với giao diện, thử giành SKU cuối với Công Huy, kiểm danh mục với Huỳnh. |
 
 ### Nhật ký kiểm thử trên FE
 

@@ -7,24 +7,56 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **29/12** · Trang chủ và bộ lọc đã sửa, đã thử trên màn hình nhỏ và lớn. Cần đối soát thống kê theo kỳ. |
+| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Trang chủ, bộ lọc và dashboard đã dùng API. Cần kiểm kết quả đến trễ và đối chiếu đủ 13 tiêu chí A02. |
 | Người duyệt đề xuất | Trương Đức Huy (DH) |
 | Tên dùng trên nhánh | `nguyenhuynh` |
 | Nhánh FE mẫu | `featurefe/nguyenhuynh-timkiem` |
 | Commit và tiêu đề PR mẫu | `featurefe/nguyenhuynh-timkiem: Giữ bộ lọc xe khi chuyển trang` |
 | Giờ dự kiến | 22 giờ FE ở mức cơ sở, tổng hai repo 44–58 giờ |
-| Phối hợp trong buổi tới | Chốt dữ liệu lọc với Đức Huy, đối chiếu doanh thu với Quốc và giao bộ lọc SKU cho Khang. |
+| Phối hợp trong buổi tới | Huỳnh kiểm giao diện lọc với Đức Huy, đối chiếu biến thể với Khang và kỳ thu hoàn với Quốc. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
-
-## Cập nhật ngày 29/12/2026
-
 <a id="ra-soat-2912"></a>
+
+## Sau khi ghép BE #44 · 29/12/2026
+
+**Bản develop** · FE [2c1e769](https://github.com/ThoKhang/CNM/commit/2c1e769) · BE [96a3c46](https://github.com/ThoKhang/CNM-be/commit/96a3c46) · [Sáu mã việc](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Nhật ký](#bao-cao)
+
+| Đã xong chức năng chính | Còn một phần hoặc chờ kiểm chứng | Chưa có bản tích hợp hoặc bằng chứng |
+|---|---|---|
+| `FE-NH-1`, `FE-NH-2`, `FE-NH-3`, `FE-NH-4` | `FE-NH-5`, `FE-NH-6` | — |
+
+**Đã làm và kiểm chứng.** Đã có khung React, điều hướng, danh mục, thương hiệu, tìm kiếm, các nhóm xe trang chủ và tổng quan quản trị. Lần thử Chrome đọc thành công `/home`, `/admin/categories`, `/admin/brands` và `/admin/dashboard`. #33 đã điều chỉnh nhóm hiển thị trên trang chủ.
+
+**Lỗi và phần chưa hoàn thành.** Chưa tái hiện lỗi mới trong luồng đọc đã thử. Chưa đủ bằng chứng cho thao tác đổi bộ lọc liên tục khi mạng chậm và các chỉ số đúng ở ranh giới ngày. Xem đây là ca cần kiểm, không ghi thành lỗi đã xác nhận.
+
+### Việc cần làm tiếp
+
+1. **30/12 · Lọc.** Mở [useCatalog.ts](../../web/src/features/catalog/useCatalog.ts) và [catalogApi.ts](../../web/src/features/catalog/catalogApi.ts). Làm chậm truy vấn đầu, đổi hãng, màu, cỡ, giá liên tiếp rồi bấm Back. Đối chiếu URL, trang hiện tại, giá và SKU. Tạo ca màu đen chỉ ở M, màu trắng chỉ ở L. Lọc đen và L phải rỗng.
+2. Nếu danh sách cũ ghi đè, đưa đủ điều kiện và trang vào khóa truy vấn, truyền tín hiệu hủy đến HTTP và bỏ kết quả cũ. Đợi khoảng 250 ms khi gõ, đưa phân trang về đầu lúc đổi điều kiện. Kiểm màn hình rỗng và tải lại sau lỗi.
+3. **31/12 · Trang chủ.** Đối chiếu [Home.tsx](../../web/src/features/catalog/Home.tsx) với dữ liệu mới, nổi bật, bán chạy và hãng. Kiểm liên kết đến đúng slug và biến thể đang bán ở màn hình nhỏ.
+4. **Đến 02/01 · Dashboard.** Dùng [AdminDashboard.tsx](../../web/src/features/admin/AdminDashboard.tsx), lập bảng 13 dòng A02 theo giờ Việt Nam. Thử kỳ không có đơn, thu trước nửa đêm và hoàn hôm sau. Nếu sai ngày, so tham số lọc và dữ liệu API trước khi sửa cách định dạng.
+
+### Kiểm tra trước khi báo hoàn thành
+
+FE đạt 162/162 bài Node, lint và build. Script Chrome chạy riêng. Chạy từ `CNM/web` sau khi cài thư viện.
+
+```powershell
+node --test tests/catalog-api.test.mjs tests/catalog.test.mjs tests/storefront.test.mjs
+```
+
+**Điều kiện đạt.** Lưu bộ lọc, thứ tự phản hồi, URL sau Back và mã SKU khớp. Bảng A02 cần giá trị mong đợi, API và UI cùng kỳ, đánh dấu riêng dòng chưa kiểm.
+
+Ghi kết quả thực tế vào [nhật ký](#bao-cao) kèm hai mã commit và bằng chứng đã che dữ liệu. Gửi bản thảo cho Châu ngày 31/12, hoàn tất tự kiểm trước 05/01/2027, duyệt chéo 06/01 và chốt nội bộ 07/01.
+
+> **Lịch sử trước BE #44.** Các nhận xét và việc dự kiến trong những lần rà soát bên dưới phản ánh phiên bản khi đó. Dùng [mục hiện tại](#hien-tai) và [sáu mã việc đã cập nhật](#pham-vi) để giao việc tiếp.
+
+## Lịch sử rà soát ngày 29/12/2026 trước BE #44
 
 [Việc được giao](#pham-vi) · [Ca tự kiểm](#tu-kiem) · [Báo cáo và kiểm thử](#bao-cao) · [Cách chạy lại](https://github.com/ThoKhang/CNM-be/blob/develop/docs/04-phan-cong.md#chay-lai)
 
-**Việc tiếp theo** · Giữ kiểm thử hồi quy bộ lọc, hoàn tất đối soát 13 chỉ số với Quốc. **Mốc phối hợp dự kiến** · 30/12 · lọc, 31/12 · số liệu.
+**Việc dự kiến ở mốc cũ** · Giữ kiểm thử hồi quy bộ lọc, hoàn tất đối soát 13 chỉ số với Quốc. **Mốc phối hợp dự kiến** · 30/12 · lọc, 31/12 · số liệu.
 
 | Phần rà soát | Kết quả |
 | --- | --- |
@@ -171,15 +203,15 @@ MH cung cấp /me và lỗi phiên. DH giao kiểu sản phẩm, NC/DQ/CH chốt
 
 ## Việc phải giao tại FE
 
-Ngày cạnh từng mã là mốc kế hoạch gốc. Đọc [cập nhật 29/12](#hien-tai) để biết thứ tự xử lý. Dấu tự kiểm do thành viên xác nhận sau khi có đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả rà soát sau [BE #44](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
 
-- [x] **FE-NH-1 · 20–21/12** — **Khung trang chạy và build được.** Khởi tạo web, lockfile, router công khai và admin, HTTP client, layout, điều hướng, component nhập liệu, thông báo, modal và mẫu loading, lỗi, rỗng. Hướng dẫn cách thêm một route.
-- [x] **FE-NH-2 · 22–24/12** — **Đã nối quản trị danh mục và hãng, cần rà CRUD đủ nhánh.** Trang admin danh mục cha con và hãng có logo. Tạo, chi tiết, sửa, ẩn hiện, tìm, xác nhận xóa và giải thích khi bị chặn do dữ liệu liên quan.
-- [x] **FE-NH-3 · 25–27/12** — **Bộ lọc ba thuộc tính đã qua.** Đồng bộ từ khóa, danh mục, hãng, khoảng giá, màu, khung, bánh, còn hàng, sắp xếp và trang lên URL. Đổi tiêu chí về trang 1, loại phản hồi cũ, hiển thị giá đúng SKU.
-- [ ] **FE-NH-4 · 28/12** — **Đã sửa nhóm xe và tách sản phẩm trùng.** Hoàn banner, khối danh mục, hãng, mới, nổi bật, bán chạy và theo danh mục. Gắn thẻ vào trang DH. Chừa chỗ cho chat trên màn hình nhỏ.
-- [ ] **FE-NH-5 · 31/12–02/01** — **Đã hiển thị số liệu, chờ đối soát A02.** Hiển thị kỳ lọc theo giờ Việt Nam, thu ròng theo ngày, đơn theo trạng thái, số đo tại thời điểm xem, hàng bán chạy, cảnh báo tồn và đơn cần xử lý. Đã kiểm tra trên Chrome với kỳ trống, kỳ hoàn tiền cho thu ròng âm và lỗi API. Còn đối chiếu với dữ liệu bàn giao chung.
+- [x] **FE-NH-1 · 20–21/12** — **Đã có khung, điều hướng và build.** Khởi tạo web, lockfile, router công khai và admin, HTTP client, layout, điều hướng, component nhập liệu, thông báo, modal và mẫu loading, lỗi, rỗng. Hướng dẫn cách thêm một route.
+- [x] **FE-NH-2 · 22–24/12** — **Đã nối quản trị danh mục và hãng.** Trang admin danh mục cha con và hãng có logo. Tạo, chi tiết, sửa, ẩn hiện, tìm, xác nhận xóa và giải thích khi bị chặn do dữ liệu liên quan.
+- [x] **FE-NH-3 · 25–27/12** — **Đã kiểm tổ hợp thuộc tính.** Đồng bộ từ khóa, danh mục, hãng, khoảng giá, màu, khung, bánh, còn hàng, sắp xếp và trang lên URL. Đổi tiêu chí về trang 1, loại phản hồi cũ, hiển thị giá đúng SKU.
+- [ ] **FE-NH-4 · 28/12** — **Đã ghép nhóm xe và hãng, cần rà liên kết.** Hoàn banner, khối danh mục, hãng, mới, nổi bật, bán chạy và theo danh mục. Gắn thẻ vào trang DH. Chừa chỗ cho chat trên màn hình nhỏ.
+- [ ] **FE-NH-5 · 31/12–02/01** — **Đã đọc dashboard, chờ đối chiếu A02.** Hiển thị kỳ lọc theo giờ Việt Nam, thu ròng theo ngày, đơn theo trạng thái, số đo tại thời điểm xem, hàng bán chạy, cảnh báo tồn và đơn cần xử lý. Đã kiểm tra trên Chrome với kỳ trống, kỳ hoàn tiền cho thu ròng âm và lỗi API. Còn đối chiếu với dữ liệu bàn giao chung.
 
-- [ ] **FE-NH-6 · 25–27/12** — **Cần thử chậm mạng, đổi lọc liên tục và Back.** Giữ trạng thái tìm trên URL và khóa truy vấn. Trì hoãn gõ khoảng 250 ms, hủy yêu cầu cũ và chỉ render kết quả của tiêu chí mới nhất. Đồng bộ nút Back, reset phân trang khi đổi lọc. Chia sẻ cách biểu diễn bộ lọc cho TK.
+- [ ] **FE-NH-6 · 25–27/12** — **Cần kiểm mạng chậm, thay lọc và Back.** Giữ trạng thái tìm trên URL và khóa truy vấn. Trì hoãn gõ khoảng 250 ms, hủy yêu cầu cũ và chỉ render kết quả của tiêu chí mới nhất. Đồng bộ nút Back, reset phân trang khi đổi lọc. Chia sẻ cách biểu diễn bộ lọc cho TK.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -211,7 +243,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Nguyễn Huỳnh qu
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Đọc báo cáo ngày 29/12.** Xem [kết quả và hướng dẫn hiện tại](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và PR sau khi hoàn thành.
+**Kết quả hiện tại** · [Xem hướng dẫn sau BE #44](#hien-tai). Dòng rà soát tích hợp do người kiểm tra ghi, thành viên tự bổ sung kết quả và PR khi hoàn thành.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -227,6 +259,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-NH-5 · A02 | Bổ sung mốc dashboard sau các báo cáo tìm kiếm và phân loại. Kiểm tra cùng tài khoản quản trị. | [#23](https://github.com/ThoKhang/CNM/pull/23) · `7c5cf04` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Dashboard](../../web/src/features/admin/AdminDashboard.tsx) gọi Laravel 200. Còn đối chiếu các kỳ thu và hoàn. | 02/01 gửi bảng so với Quốc. |
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-NH-4 · K04 | Kiểm lại năm đích từ trang chủ sau khi bổ sung dữ liệu 3D trên máy chung. | `cdebafb` và sửa cục bộ của Khang | BE `7fc40ba` + dữ liệu 3D cục bộ | Chi tiết 5/5 trả 200, dữ liệu trang chủ còn cố định. | 29/12 nối phản hồi K04 khi BE sẵn sàng. |
 | 29/12/2026 · **Kiểm tra chung** | FE-NH-1 đến FE-NH-6 · rà soát | [Home.tsx](../../web/src/features/catalog/Home.tsx) · Trang chủ và bộ lọc đã sửa, đã thử trên màn hình nhỏ và lớn. Cần đối soát thống kê theo kỳ. | [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) | [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac) | [Kết quả kiểm tra](#hien-tai) · Lint không có cảnh báo, 139/139 test đạt và build thành công. | Giữ kiểm thử hồi quy bộ lọc, hoàn tất đối soát 13 chỉ số với Quốc. 30/12 · lọc, 31/12 · số liệu |
+| 29/12/2026 · **Rà soát sau BE #44** | FE-NH-1 đến FE-NH-6 | Trang chủ, bộ lọc và dashboard đã dùng API. Cần kiểm kết quả đến trễ và đối chiếu đủ 13 tiêu chí A02. | [2c1e769](https://github.com/ThoKhang/CNM/commit/2c1e769) | [96a3c46](https://github.com/ThoKhang/CNM-be/commit/96a3c46) | FE đạt 162/162 bài Node, lint và build. Script Chrome chạy riêng. [Chi tiết và cách kiểm](#hien-tai) | Huỳnh kiểm giao diện lọc với Đức Huy, đối chiếu biến thể với Khang và kỳ thu hoàn với Quốc. |
 
 Kiểm tra tích hợp FE-NH-1 chạy trên Chrome headless ở 764 × 485 và tải lại `/kiem-tra` ở 390 × 844. Vite dùng `http://localhost:5173`, Laravel dùng cổng 8080 và kết nối MySQL cục bộ ở cổng 3308. API trả HTTP 200 với `{"status":"ok"}` và cho phép origin của Vite. Trang hiển thị “Đã kết nối Laravel và MySQL.” Nút “Kiểm tra lại” gửi yêu cầu mới và nhận HTTP 200.
 
