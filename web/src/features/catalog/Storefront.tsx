@@ -7,19 +7,31 @@ import { Crumb, Empty, SearchBox } from '../../components/UI'
 import { http } from '../../lib/http'
 import { CatalogCard } from './CatalogCard'
 import { ColorDot } from './ColorDot'
-import { catalogRequest, compareSizes, wheelLabel, type BrandOption, type CategoryOption } from './catalogApi'
+import { brandLabel, catalogBrandGroups, fallbackDemoBrands } from './brands'
+import { brandParams, catalogRequest, compareSizes, wheelLabel, type BrandOption, type CategoryOption } from './catalogApi'
 import { categories as categoryArt, formatPrice } from './sample'
 import { useProductListing, useSettledSearch } from './useCatalog'
 import './catalog.css'
 
 export { Storefront } from './Home'
 
+function shouldReplaceHistory(lastTyping: { current: number }, key: string) {
+  if (key !== 'q') {
+    lastTyping.current = 0
+    return false
+  }
+  const now = Date.now()
+  const replace = now - lastTyping.current < 250
+  lastTyping.current = now
+  return replace
+}
+
 function filterText(key: string, value: string, categories: CategoryOption[], brands: BrandOption[]) {
   switch (key) {
     case 'danh_muc':
       return categories.find((c) => c.duong_dan_tinh === value)?.ten_danh_muc ?? value
     case 'thuong_hieu':
-      return brands.find((brand) => brand.duong_dan_tinh === value)?.ten_thuong_hieu ?? value
+      return brandLabel(value, brands)
     case 'gia_tu':
       return 'Từ ' + formatPrice(Number(value))
     case 'gia':
@@ -60,7 +72,20 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const products = useProductListing(request, settled && (!params.has('danh_muc') || !categoryQuery.isPending))
   const meta = products.data?.meta
   const brandIds = meta?.bo_loc.ma_thuong_hieu
-  const brands = (brandQuery.data ?? []).filter((brand) => !brandIds || brandIds.includes(brand.ma_thuong_hieu))
+  const normalizedBrandParams = brandParams(params)
+  const selectedBrandSlugs = normalizedBrandParams.getAll('thuong_hieu')
+  const selectedBrandSet = new Set(selectedBrandSlugs)
+  const allKnownBrands =
+    brandQuery.data && brandQuery.data.length > 0
+      ? brandQuery.data
+      : brandQuery.isSuccess
+        ? fallbackDemoBrands()
+        : []
+  const { catalog: catalogBrands, demo: demoBrands } = catalogBrandGroups(
+    allKnownBrands,
+    brandIds,
+    selectedBrandSlugs,
+  )
   const loading = !settled || products.isPending || products.isPlaceholderData
   const rows = loading ? [] : products.data?.data ?? []
   const slug = params.getAll('danh_muc').length === 1 ? params.get('danh_muc') : root
@@ -81,32 +106,42 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     if (key !== 'page') next.delete('page')
     if (key === 'sort') next.delete('sap_xep')
     if (key === 'gia_den') next.delete('gia')
-    if (key === 'thuong_hieu' && next.has('hang')) {
-      for (const brand of next.getAll('hang')) next.append('thuong_hieu', brand.toLowerCase())
-      next.delete('hang')
+    if (key === 'thuong_hieu') {
+      const normalized = brandParams(next)
+      for (const paramKey of ['thuong_hieu', 'thuong_hieu[]', 'hang']) next.delete(paramKey)
+      for (const slugItem of normalized.getAll('thuong_hieu')) next.append('thuong_hieu', slugItem)
+      value = value.trim().toLowerCase()
     }
     if (multiple) {
       if (next.has(key, value)) next.delete(key, value)
       else next.append(key, value)
     } else if (value) next.set(key, value)
     else next.delete(key)
-    const now = Date.now()
-    const replace = key === 'q' && now - lastTyping.current < 250
-    lastTyping.current = key === 'q' ? now : 0
+    const replace = shouldReplaceHistory(lastTyping, key)
     setParams(next, { replace })
   }
   function removeFilter(key: string, value: string) {
     const next = new URLSearchParams(params)
-    next.delete(key, value)
+    if (key === 'thuong_hieu' || key === 'thuong_hieu[]' || key === 'hang') {
+      const target = value.trim().toLowerCase()
+      const remaining = brandParams(next).getAll('thuong_hieu').filter((item) => item !== target)
+      for (const paramKey of ['thuong_hieu', 'thuong_hieu[]', 'hang']) next.delete(paramKey)
+      for (const item of remaining) next.append('thuong_hieu', item)
+    } else {
+      next.delete(key, value)
+    }
     next.delete('page')
     lastTyping.current = 0
     setParams(next)
   }
-  const activeFilters = Array.from(params).filter(
-    ([key, value]) =>
-      ['danh_muc', 'hang', 'thuong_hieu', 'mau', 'khung', 'banh', 'gia', 'gia_tu', 'gia_den', 'con_hang'].includes(key) &&
-      !(key === 'danh_muc' && value === root),
-  )
+  const activeFilters: [string, string][] = [
+    ...Array.from(params).filter(
+      ([key, value]) =>
+        ['danh_muc', 'mau', 'khung', 'banh', 'gia', 'gia_tu', 'gia_den', 'con_hang'].includes(key) &&
+        !(key === 'danh_muc' && value === root),
+    ),
+    ...selectedBrandSlugs.map((brandSlug): [string, string] => ['thuong_hieu', brandSlug]),
+  ]
   const chips = (title: string, key: 'mau' | 'khung' | 'banh', options: string[]) => {
     const values = [...new Set([...options, ...params.getAll(key)])]
     if (!values.length) return null
@@ -162,19 +197,26 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
           ))}
         </fieldset>
       )}
-      <fieldset>
-        <legend>Thương hiệu</legend>
-        {brands.map((brand) => (
-          <label key={brand.ma_thuong_hieu}>
-            <input type="checkbox"
-              checked={params.has('thuong_hieu', brand.duong_dan_tinh) ||
-                params.getAll('hang').some((item) => item.toLowerCase() === brand.duong_dan_tinh)}
-              onChange={() => change('thuong_hieu', brand.duong_dan_tinh, true)}
-            />
-            {brand.ten_thuong_hieu}
-          </label>
-        ))}
-      </fieldset>
+      {[
+        ['Thương hiệu', catalogBrands],
+        ['Xe minh họa 3D', demoBrands],
+      ].map(([title, items]) =>
+        (items as BrandOption[]).length > 0 && (
+          <fieldset key={title as string} className="filter-brands">
+            <legend>{title as string}</legend>
+            {(items as BrandOption[]).map((brand) => (
+              <label key={brand.ma_thuong_hieu}>
+                <input
+                  type="checkbox"
+                  checked={selectedBrandSet.has(brand.duong_dan_tinh)}
+                  onChange={() => change('thuong_hieu', brand.duong_dan_tinh, true)}
+                />
+                <span>{brand.ten_thuong_hieu}</span>
+              </label>
+            ))}
+          </fieldset>
+        ),
+      )}
       <fieldset className="price-filter">
         <legend>Khoảng giá (₫)</legend>
         <label>
@@ -244,10 +286,10 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
               {activeFilters.map(([key, value]) => (
                 <button
                   key={key + '-' + value}
-                  aria-label={'Bỏ lọc ' + filterText(key, value, categories, brands)}
+                  aria-label={'Bỏ lọc ' + filterText(key, value, categories, allKnownBrands)}
                   onClick={() => removeFilter(key, value)}
                 >
-                  {filterText(key, value, categories, brands)} <X size={15} />
+                  {filterText(key, value, categories, allKnownBrands)} <X size={15} />
                 </button>
               ))}
             </div>

@@ -1,8 +1,8 @@
-type SessionEvent = { type: 'LOGOUT' | 'LOCKED' | 'SESSION_UPDATED'; at: number }
+type SessionEvent = { type: 'LOGOUT' | 'EXPIRED' | 'LOCKED' | 'SESSION_UPDATED'; at: number }
 const key = 'cnm_auth_sync'
 
 function isEventType(type: unknown): type is SessionEvent['type'] {
-  return type === 'LOGOUT' || type === 'LOCKED' || type === 'SESSION_UPDATED'
+  return type === 'LOGOUT' || type === 'EXPIRED' || type === 'LOCKED' || type === 'SESSION_UPDATED'
 }
 
 export function createSessionSync(receive: (event: SessionEvent) => void) {
