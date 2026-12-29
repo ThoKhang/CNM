@@ -1,6 +1,6 @@
 // Logic thuần (không phụ thuộc React hay trình duyệt) để test bằng node --test.
 import type {
-  AdminPayment, AdminPaymentDetail, OrderPayments, Payment, PaymentStatus,
+  AdminPayment, AdminPaymentDetail, CheckoutResult, OrderPayments, Payment, PaymentStatus,
   ReconcileResult, ReconcileStatus, Refund, RefundStatus, WebhookEvent, WebhookStatus,
 } from './types.ts'
 
@@ -140,7 +140,7 @@ export type CustomerView = {
 const VIEW_TEXT: Record<CustomerState, Omit<CustomerView, 'state' | 'current' | 'settled' | 'canPay'>> = {
   unpaid: { title: 'Chưa thanh toán', description: 'Đơn đang chờ bạn thanh toán qua Stripe.', tone: 'neutral', final: false },
   open: { title: 'Đang chờ thanh toán', description: 'Phiên Stripe còn mở. Hệ thống chưa nhận xác nhận thu tiền từ Stripe.', tone: 'info', final: false },
-  creating: { title: 'Đang tạo phiên thanh toán', description: 'Hệ thống đang chờ phản hồi từ Stripe. Không cần bấm lại.', tone: 'info', final: false },
+  creating: { title: 'Đang tạo phiên thanh toán', description: 'Hệ thống đang chờ phản hồi từ Stripe. Bấm tiếp tục sẽ dùng lại đúng yêu cầu này, không tạo phiên thứ hai.', tone: 'info', final: false },
   processing: { title: 'Thanh toán đang được xử lý', description: 'Stripe đang xác nhận khoản thanh toán. Không tạo thêm phiên mới.', tone: 'info', final: false },
   paid: { title: 'Thanh toán thành công', description: 'Laravel đã nhận xác nhận đã ký từ Stripe và ghi nhận khoản thu.', tone: 'success', final: true },
   refunding: { title: 'Đang hoàn tiền', description: 'Yêu cầu hoàn đã gửi Stripe. Trạng thái sẽ cập nhật khi Stripe báo kết quả.', tone: 'info', final: true },
@@ -199,7 +199,8 @@ export function deriveCustomerView(result: OrderPayments, now = Date.now()): Cus
   }
 
   const canPay = orderOpen && !orderExpired && !settled
-    && ['unpaid', 'open', 'failed', 'expired'].includes(state)
+    // `creating`: BE gửi lại cùng khóa chống lặp cho lần thử chưa có phiên nên bấm tiếp là an toàn.
+    && ['unpaid', 'open', 'creating', 'failed', 'expired'].includes(state)
 
   return { state, ...VIEW_TEXT[state], canPay, current, settled }
 }
@@ -234,12 +235,44 @@ export function returnNotice(mode: ReturnMode, view: Pick<CustomerView, 'state' 
 /** Nhãn nút thanh toán theo trạng thái. */
 export function payButtonLabel(state: CustomerState) {
   if (state === 'open') return 'Tiếp tục thanh toán trên Stripe'
+  if (state === 'creating') return 'Tiếp tục mở trang thanh toán'
   if (state === 'failed' || state === 'expired') return 'Thử thanh toán lại'
   return 'Thanh toán qua Stripe'
 }
 
 // ---------------------------------------------------------------------------
 // Polling có giới hạn.
+
+/** Trang khách có tự hỏi lại BE không. `watch`: khách vừa rời Stripe hoặc vừa bấm trả, cần chờ tới kết quả cuối. */
+export const shouldAutoCheck = (view: Pick<CustomerView, 'state' | 'final'>, watch: boolean) =>
+  ['creating', 'processing', 'refunding'].includes(view.state) || watch && !view.final
+
+export const RESEND_DELAYS = [1500, 3000, 5000]
+
+/**
+ * BE trả 202 `dang_tao` khi tab khác đang giữ khóa chống lặp trên Stripe hoặc Stripe chưa trả lời.
+ * Gửi lại đúng yêu cầu đó vài lần sẽ nhận được phiên của tab kia. Hết lượt thì trả 202 cho nơi gọi.
+ */
+export async function sendUntilReady(
+  send: () => Promise<CheckoutResult>,
+  options: { wait: (ms: number) => Promise<unknown>; alive?: () => boolean; delays?: number[] },
+): Promise<CheckoutResult> {
+  let result = await send()
+  for (const delay of options.delays ?? RESEND_DELAYS) {
+    if (result.http !== 202 || result.data.trang_thai_phien !== 'dang_tao') break
+    await options.wait(delay)
+    if (options.alive && !options.alive()) break
+    result = await send()
+  }
+  return result
+}
+
+/** Dấu vết trạng thái đơn theo BE, dùng để biết khi nào cần báo tab khác đọc lại. */
+export const orderFingerprint = ({ data, don_hang }: OrderPayments) => [
+  don_hang.trang_thai_don_hang,
+  ...data.map(p => [p.ma_thanh_toan, p.trang_thai_thanh_toan, p.la_giao_dich_chot, !!p.url,
+    ...(p.hoan_tien ?? []).map(r => `${r.ma_yeu_cau_hoan}:${r.trang_thai_hoan}`)].join(',')),
+].join('|')
 
 export const POLL_LIMIT = { attempts: 12, maxMs: 2 * 60_000 }
 

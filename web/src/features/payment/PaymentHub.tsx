@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Clock3, CreditCard, FlaskConical, LockKeyhole, Package, RefreshCw, ScanSearch, ShieldCheck } from 'lucide-react'
 import { mockServer, paymentApi } from './api.ts'
-import { useNow, useOrderDetail } from './hooks.ts'
+import { useCrossTabSync, useNow, useOrderDetail } from './hooks.ts'
 import { formatMoney, formatRemaining, formatTime, orderPaymentPath, orderStatusLabel, paymentStatusLabel } from './status.ts'
 import type { OrderLink } from './types.ts'
 import { OrderThumbs } from './OrderItems.tsx'
@@ -58,6 +58,7 @@ function PendingOrder({ order, now }: { order: OrderLink; now: number }) {
  * rồi quay lại vẫn mở được đúng đơn vì danh sách đọc từ BE. Mô phỏng có thêm công cụ tạo tình huống.
  */
 export function PaymentHub() {
+  useCrossTabSync()
   const navigate = useNavigate()
   const client = useQueryClient()
   const now = useNow()

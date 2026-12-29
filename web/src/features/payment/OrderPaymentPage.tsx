@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
-import { paymentKeys, useBoundedPolling, useNow, useOrderDetail } from './hooks.ts'
-import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderStatusLabel, returnNotice, type CustomerView, type ReturnMode, type Tone } from './status.ts'
+import { paymentKeys, useBoundedPolling, useCrossTabSync, useNow, useOrderDetail } from './hooks.ts'
+import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderFingerprint, orderStatusLabel, returnNotice, shouldAutoCheck, type CustomerView, type ReturnMode, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
 import { OrderItemList, OrderThumbs } from './OrderItems.tsx'
 import { itemCount, orderTitle, type OrderDetail } from './orderItems.ts'
@@ -82,6 +82,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
 
 /** Dùng chung cho trang đơn và trang quay về từ Stripe. */
 export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMode }) {
+  const notifyTabs = useCrossTabSync()
   const query = useOrderPayments(code)
   const detail = useOrderDetail(code)
   const now = useNow()
@@ -92,11 +93,21 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
 
   const notice = view ? returnNotice(mode, view) : null
 
-  // Trang đơn: theo dõi khi đang tạo phiên hoặc đang xử lý. Trang quay về thành công: theo dõi tới khi có kết quả cuối.
-  const shouldPoll = !!view && (['creating', 'processing'].includes(view.state) || watch && !view.final)
+  const shouldPoll = !!view && shouldAutoCheck(view, watch)
   const poll = useBoundedPolling(query.refetch, !shouldPoll, !!view)
 
-  const refresh = async () => (await query.refetch()).data
+  const { refetch } = query
+  const refresh = useCallback(async () => (await refetch()).data, [refetch])
+
+  // Trạng thái BE vừa đổi ở tab này (đã trả, hết hạn, đã hoàn): báo tab khác đang mở cùng đơn.
+  // Vừa rời Stripe thì báo ngay lần đọc đầu, vì webhook có thể tới trước khi trang này mở.
+  const fingerprint = query.data ? orderFingerprint(query.data) : null
+  const lastFingerprint = useRef<string | null>(null)
+  useEffect(() => {
+    const changed = lastFingerprint.current ? fingerprint !== lastFingerprint.current : mode !== 'order'
+    if (fingerprint && changed) notifyTabs()
+    lastFingerprint.current = fingerprint
+  }, [fingerprint, mode, notifyTabs])
 
   return (
     <PaymentLayout crumbs={<><Link to="/thanh-toan/stripe">Thanh toán</Link><span>/</span>{title ?? 'Đơn hàng'}</>}>
@@ -153,7 +164,8 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
 
           <PaymentSummary view={view} data={query.data} detail={detail.data} now={now}>
             {view.canPay && (
-              <CheckoutButton orderCode={code} view={view} refresh={refresh} onPending={() => setWatch(true)} />
+              <CheckoutButton orderCode={code} view={view} refresh={refresh} onReady={notifyTabs}
+                onPending={() => { setWatch(true); void poll.restart() }} />
             )}
             <div className="check-again">
               <button className="secondary" onClick={() => { setWatch(true); void poll.restart() }} disabled={query.isFetching}>

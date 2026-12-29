@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
-  returnNotice,
+  returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
 import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage } from '../src/features/payment/orderItems.ts'
@@ -120,6 +120,55 @@ describe('Tiền đến muộn và lời nhắn khi quay về từ Stripe', () =
     assert.equal(returnNotice('return-cancel', view([], order('da_huy'))), null)
     assert.equal(returnNotice('return-cancel', view([])).tone, 'warning')
     assert.equal(returnNotice('order', view([])), null)
+  })
+})
+
+describe('Hai tab cùng mở phiên', () => {
+  const creating = { http: 202, data: attempt({ trang_thai_phien: 'dang_tao' }) }
+  const ready = { http: 200, data: attempt({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' }) }
+  const script = (...results) => {
+    const calls = { sent: 0, waited: [] }
+    return { calls, send: async () => results[Math.min(calls.sent++, results.length - 1)], wait: async ms => { calls.waited.push(ms) } }
+  }
+
+  test('202 đang tạo: gửi lại và nhận phiên của tab kia', async () => {
+    const s = script(creating, creating, ready)
+    assert.equal((await sendUntilReady(s.send, s)).data.url, ready.data.url)
+    assert.equal(s.calls.sent, 3)
+    assert.deepEqual(s.calls.waited, RESEND_DELAYS.slice(0, 2))
+  })
+
+  test('Dừng sau số lần giới hạn, không gửi lại khi Stripe đang xử lý khoản trả hoặc khách đã rời trang', async () => {
+    const stuck = script(creating)
+    assert.equal((await sendUntilReady(stuck.send, stuck)).http, 202)
+    assert.equal(stuck.calls.sent, RESEND_DELAYS.length + 1)
+    const paying = script({ http: 202, data: attempt({ trang_thai_phien: 'dang_xu_ly' }) })
+    await sendUntilReady(paying.send, paying)
+    assert.equal(paying.calls.sent, 1)
+    const left = script(creating)
+    await sendUntilReady(left.send, { ...left, alive: () => false })
+    assert.equal(left.calls.sent, 1)
+  })
+
+  test('Phiên đang tạo vẫn có nút tiếp tục, đơn quá hạn thì không', () => {
+    const data = [attempt()]
+    const v = deriveCustomerView({ data, don_hang: order() }, NOW)
+    assert.equal(v.state, 'creating')
+    assert.equal(v.canPay, true)
+    assert.equal(deriveCustomerView({ data, don_hang: order('cho_thanh_toan', '2026-12-26T06:00:00Z') }, NOW).canPay, false)
+  })
+
+  test('Dừng tự hỏi khi đã có kết quả cuối, tiếp tục khi đang hoàn', () => {
+    assert.equal(shouldAutoCheck({ state: 'open', final: false }, false), false)
+    assert.equal(shouldAutoCheck({ state: 'open', final: false }, true), true)
+    assert.equal(shouldAutoCheck({ state: 'refunding', final: true }, false), true)
+    for (const state of ['paid', 'refunded', 'expired', 'cancelled', 'late']) assert.equal(shouldAutoCheck({ state, final: true }, true), false)
+  })
+
+  test('Dấu vết trạng thái chỉ đổi khi BE đổi kết quả', () => {
+    const a = { data: [attempt()], don_hang: order() }
+    assert.equal(orderFingerprint(a), orderFingerprint(structuredClone(a)))
+    assert.notEqual(orderFingerprint(a), orderFingerprint({ data: [attempt({ trang_thai_thanh_toan: 'da_thanh_toan' })], don_hang: order() }))
   })
 })
 
