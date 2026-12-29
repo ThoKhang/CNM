@@ -1,7 +1,11 @@
 import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useParams, useNavigate, useSearchParams } from 'react-router'
 import { Check, MessageCircle } from 'lucide-react'
 import { Account } from '../account/Account'
+import { useAuth } from '../auth/useAuth'
+import { orderApi } from './orderApi'
+import { createReview, fetchMyReviews } from './reviewApi'
 import { ItemRow } from './Shopping'
 import { initialAddresses, orderTotal, useDemo, addressLine, states } from '../../demo'
 import { SearchBox, Select, Stars, Status, Empty, Field } from '../../components/UI'
@@ -181,12 +185,131 @@ export function OrderDetail() {
   )
 }
 export function Reviews() {
-  const { reviews, setReviews, orders } = useDemo(),
-    { id } = useParams()
+  const { user } = useAuth()
+  const { reviews, setReviews, orders, notify } = useDemo()
+  const { id } = useParams()
   const [score, rate] = useState(5)
   const [params] = useSearchParams()
   const [text, write] = useState('')
   const nav = useNavigate()
+  const queryClient = useQueryClient()
+  const itemIdParam = params.get('item')
+
+  const orderQuery = useQuery({
+    queryKey: ['order-detail-for-review', id ?? ''],
+    queryFn: () => orderApi.detail(id!),
+    enabled: Boolean(user && id),
+  })
+
+  const myReviewsQuery = useQuery({
+    queryKey: ['my-reviews', user?.ma_nguoi_dung ?? 'guest'],
+    queryFn: () => fetchMyReviews(),
+    enabled: Boolean(user && !id),
+  })
+
+  const submitReview = useMutation({
+    mutationFn: createReview,
+    onSuccess: async (created) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-reviews'] }),
+        queryClient.invalidateQueries({ queryKey: ['product-reviews', created.duong_dan_tinh] }),
+      ])
+      notify('Đã gửi đánh giá sản phẩm.')
+      nav('/tai-khoan/danh-gia')
+    },
+  })
+
+  if (user && id) {
+    const apiOrder = orderQuery.data
+    const apiLine = apiOrder?.dong.find((d) => d.ma_chi_tiet_don_hang === itemIdParam) ?? apiOrder?.dong[0]
+    return (
+      <Account title="Viết đánh giá">
+        {orderQuery.isPending && <p className="panel" role="status">Đang tải thông tin đơn hàng…</p>}
+        {orderQuery.isError && <p className="notice" role="alert">Không thể tải đơn hàng để đánh giá.</p>}
+        {apiOrder && apiOrder.trang_thai_don_hang !== 'da_giao' && (
+          <p className="notice">Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã giao.</p>
+        )}
+        {apiOrder && apiOrder.trang_thai_don_hang === 'da_giao' && apiLine && (
+          <form
+            className="panel"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (submitReview.isPending) return
+              submitReview.mutate({
+                ma_chi_tiet_don_hang: apiLine.ma_chi_tiet_don_hang,
+                so_sao: score,
+                noi_dung_danh_gia: text.trim() || null,
+              })
+            }}
+          >
+            <div>
+              <strong>{apiLine.ten_san_pham_luc_mua}</strong>
+              <p className="muted">{apiLine.ma_sku_luc_mua} · {apiLine.thong_tin_bien_the_luc_mua}</p>
+            </div>
+            <hr />
+            <h3>Bạn thấy sản phẩm thế nào?</h3>
+            <div className="actions">
+              <Stars value={score} change={rate} />
+              {['', 'Rất tệ', 'Chưa hài lòng', 'Bình thường', 'Hài lòng', 'Rất hài lòng'][score]}
+            </div>
+            <Field title="Nhận xét của bạn">
+              <textarea
+                value={text}
+                maxLength={2000}
+                disabled={submitReview.isPending}
+                onChange={(e) => write(e.target.value)}
+                placeholder="Chia sẻ trải nghiệm thực tế về chiếc xe..."
+              />
+            </Field>
+            {submitReview.isError && (
+              <p className="danger" role="alert">{submitReview.error.message}</p>
+            )}
+            <div className="row">
+              <Link to={`/don-hang/${encodeURIComponent(apiOrder.ma_hien_thi_don_hang)}`}>Quay lại</Link>
+              <button className="primary" disabled={submitReview.isPending}>
+                {submitReview.isPending ? 'Đang gửi…' : 'Gửi đánh giá'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Account>
+    )
+  }
+
+  if (user) {
+    const apiReviews = myReviewsQuery.data?.data ?? []
+    return (
+      <Account title="Đánh giá của tôi">
+        {myReviewsQuery.isPending && <p className="panel" role="status">Đang tải đánh giá của bạn…</p>}
+        {myReviewsQuery.isError && (
+          <p className="notice" role="alert">Không thể tải danh sách đánh giá.</p>
+        )}
+        {!myReviewsQuery.isPending && !myReviewsQuery.isError && !apiReviews.length && (
+          <Empty>
+            Bạn chưa viết đánh giá nào.
+            <Link to="/don-hang" className="link">Xem đơn hàng đã giao →</Link>
+          </Empty>
+        )}
+        {apiReviews.map((r) => (
+          <div className="panel" key={r.ma_danh_gia}>
+            <div className="row">
+              <div>
+                <strong>{r.ten_san_pham}</strong>
+                {r.thong_tin_bien_the && <p className="muted">{r.thong_tin_bien_the}</p>}
+                <Stars value={r.so_sao} />
+              </div>
+              <small className="muted">{new Date(r.ngay_tao).toLocaleDateString('vi-VN')}</small>
+            </div>
+            {r.noi_dung_danh_gia && <p>{r.noi_dung_danh_gia}</p>}
+            <Link className="link" to={'/san-pham/' + r.duong_dan_tinh}>
+              Xem sản phẩm →
+            </Link>
+          </div>
+        ))}
+      </Account>
+    )
+  }
+
   const order = orders.find((o) => o.id === id && o.status === 3)
   const item = order?.items.find((l) => l.sku === params.get('sku')) || order?.items[0]
   if (order && item && !reviews.some((r) => r.id === order.id && r.sku === item.sku))
