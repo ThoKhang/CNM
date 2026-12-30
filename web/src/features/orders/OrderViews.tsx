@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Modal } from '../../components/Modal'
 import { Field, Status } from '../../components/UI'
@@ -126,8 +126,8 @@ export function OrderHistory({ order, admin = false }: { order: OrderDetail; adm
   )
 }
 
-export function CancelOrderDialog({ code, busy, error, requireReturn = false, close, confirm }: {
-  code: string; busy: boolean; error?: string; requireReturn?: boolean
+export function CancelOrderDialog({ code, busy, error, action, requireReturn = false, close, confirm }: {
+  code: string; busy: boolean; error?: string; action?: ReactNode; requireReturn?: boolean
   close: () => void; confirm: (reason: string, returned: boolean) => void
 }) {
   const [reason, setReason] = useState('')
@@ -143,6 +143,7 @@ export function CancelOrderDialog({ code, busy, error, requireReturn = false, cl
         </Field>
         {requireReturn && <label><input type="checkbox" checked={returned} disabled={busy} onChange={(event) => setReturned(event.target.checked)} /> Đã nhận lại hàng</label>}
         {error && <p className="danger" role="alert">{error}</p>}
+        {action}
         <div className="actions checkout-actions">
           <button type="button" className="secondary" disabled={busy} onClick={close}>Quay lại</button>
           <button className="primary" disabled={busy || !reason.trim() || (requireReturn && !returned)}>Xác nhận hủy</button>

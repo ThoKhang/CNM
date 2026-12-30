@@ -27,6 +27,7 @@ function AdminOrderList() {
     queryKey: [...listKey, page, filters],
     queryFn: ({ signal }) => orderApi.adminList(page, filters, signal),
     retry: false,
+    refetchOnWindowFocus: 'always',
   })
   return (
     <>
@@ -76,7 +77,7 @@ function AdminOrderDetail({ id }: { id: string }) {
       await Promise.all([client.invalidateQueries({ queryKey: listKey }), orderResult.refetch()])
     },
     onError: async (_, _input, epoch) => {
-      if (epoch === getSessionEpoch()) await orderResult.refetch()
+      if (epoch === getSessionEpoch()) await Promise.all([client.invalidateQueries({ queryKey: listKey }), orderResult.refetch()])
     },
   })
   const order = orderResult.isError ? undefined : orderResult.data
