@@ -10,7 +10,7 @@ import { Variants } from './products/Variants'
 import { Sales, Ratings, MailLog } from './Operations'
 import { AdminOrders } from './AdminOrders'
 import { isDemoCart } from '../cart/api'
-import { Chat } from '../support/Chat'
+import { StaffChatDemo } from '../support/StaffChatDemo'
 import { AdminPaymentsPage } from '../payment/AdminPaymentsPage'
 import { AdminPaymentDetailPage } from '../payment/AdminPaymentDetailPage'
 import { AdminWebhooksPage } from '../payment/AdminWebhooksPage'
@@ -54,7 +54,7 @@ export default function Admin() {
           element={
             <>
               <Heading>Trò chuyện với khách</Heading>
-              <Chat staff />
+              <StaffChatDemo />
             </>
           }
         />
