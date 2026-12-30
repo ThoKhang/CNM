@@ -31,6 +31,7 @@ export function CustomerOrders() {
     queryFn: ({ signal }) => orderApi.list(page, filters, signal),
     retry: false,
     gcTime: 0,
+    refetchOnWindowFocus: 'always',
   })
   return (
     <Account title="Đơn hàng của tôi" showProfile={false}>
@@ -87,7 +88,7 @@ function OrderDetails({ id }: { id: string }) {
       await Promise.all([client.invalidateQueries({ queryKey: orderListKey }), result.refetch(), refreshCart()])
     },
     onError: async (_, _reason, epoch) => {
-      if (epoch === getSessionEpoch()) await result.refetch()
+      if (epoch === getSessionEpoch()) await Promise.all([client.invalidateQueries({ queryKey: orderListKey }), result.refetch()])
     },
   })
   const reorder = useMutation({
@@ -100,6 +101,13 @@ function OrderDetails({ id }: { id: string }) {
   const order = result.isError ? undefined : result.data
   const canPay = order?.trang_thai_don_hang === 'cho_thanh_toan' && paymentMode === 'api'
   const canCancel = order?.trang_thai_don_hang === 'cho_thanh_toan' || order?.trang_thai_don_hang === 'cho_xac_nhan'
+  const unclearPayment = cancel.error instanceof OrderApiError && cancel.error.code === 'THANH_TOAN_CHUA_RO'
+  const paymentCheckLink = order && unclearPayment && paymentMode === 'api' ? (
+    <p className="muted">
+      Trạng thái đơn được giữ theo máy chủ.{' '}
+      <Link className="link" to={`/orders/${encodeURIComponent(order.ma_hien_thi_don_hang)}/payment`}>Kiểm tra trạng thái thanh toán</Link>
+    </p>
+  ) : null
   return (
     <Account title="Chi tiết đơn hàng" showProfile={false} action={<Link className="link" to="/don-hang">← Tất cả đơn hàng</Link>}>
       {result.isPending && <p className="panel" role="status">Đang tải chi tiết đơn hàng…</p>}
@@ -131,7 +139,7 @@ function OrderDetails({ id }: { id: string }) {
           <OrderItems order={order} />
           <OrderDelivery order={order} />
           {showCancel && (canCancel || cancel.isPending) && <CancelOrderDialog code={id} busy={cancel.isPending}
-            error={cancel.error?.message} close={() => setShowCancel(false)} confirm={(reason) => cancel.mutate(reason)} />}
+            error={cancel.error?.message} action={paymentCheckLink} close={() => setShowCancel(false)} confirm={(reason) => cancel.mutate(reason)} />}
         </>
       )}
     </Account>
