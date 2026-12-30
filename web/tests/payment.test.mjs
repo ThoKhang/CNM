@@ -1,12 +1,16 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
+import axios, { AxiosError } from 'axios'
+import { runnerImport } from 'vite'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
   shouldPayNow, placedNotice, returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
-import { responseMessage } from '../src/features/payment/errors.ts'
+import { checkoutFailure, errorHint, responseMessage, stopsAutoCheck, STRIPE_NOT_READY_MESSAGE } from '../src/features/payment/errors.ts'
+import { checkoutMethod, paymentMethods } from '../src/features/payment/methods.ts'
+import { ApiError } from '../src/features/payment/types.ts'
 import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage, variantText } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
@@ -520,4 +524,116 @@ describe('Trang Stripe đồng bộ với BE', () => {
     assert.match(info.description, /Đi Học 01 \(Đen \/ M \/ 27\.5″\) × 1 · Gồm phí vận chuyển 30\.000 ₫ · Mã đơn XD-20261226-0001/)
     assert.equal(server.getOrderDetail('KHONG-CO'), null)
   })
+})
+
+describe('Phương thức thanh toán ở trang đặt hàng', () => {
+  test('Chỉ Stripe chọn được, là giá trị dùng chung cho bước xác nhận', () => {
+    assert.deepEqual(paymentMethods.filter(m => m.supported), [checkoutMethod])
+    assert.equal(checkoutMethod.id, 'stripe')
+  })
+})
+
+describe('Lỗi khi mở phiên', () => {
+  const notReady = new ApiError(503, 'STRIPE_CHUA_SAN_SANG', STRIPE_NOT_READY_MESSAGE)
+
+  test('503 có mã: chưa mở phiên, bỏ khóa kể cả khóa cũ, không theo dõi', () => {
+    assert.equal(notReady.uncertain, false)
+    for (const known of [false, true]) assert.deepEqual(checkoutFailure(notReady, known), { keepKey: false, follow: 'none' })
+    assert.equal(responseMessage(503, 'STRIPE_CHUA_SAN_SANG', 'Câu khác từ BE', 'Chung'), STRIPE_NOT_READY_MESSAGE)
+    assert.match(errorHint(notReady).hint, /Chưa có phiên thanh toán/)
+  })
+
+  test('503 lạ, mã đúng nhưng HTTP khác và mất mạng: chưa rõ kết quả, giữ khóa và theo dõi', () => {
+    for (const e of [new ApiError(503, 'LOI_MAY_CHU', ''), new ApiError(500, 'STRIPE_CHUA_SAN_SANG', ''), new ApiError(0, 'MAT_KET_NOI', ''), new Error('lạ')]) {
+      assert.deepEqual(checkoutFailure(e, false), { keepKey: true, follow: 'poll' })
+    }
+    assert.equal(responseMessage(503, undefined, 'SQLSTATE', 'Chung'), 'Chung')
+  })
+
+  test('Bị từ chối dứt khoát thì dùng khóa mới, bị chặn sớm thì không quên lần gửi trước chưa rõ', () => {
+    for (const e of [new ApiError(502, 'STRIPE_TU_CHOI', ''), new ApiError(409, 'HAN_QUA_GAN', ''), new ApiError(404, 'KHONG_TIM_THAY', '')]) {
+      assert.deepEqual(checkoutFailure(e, true), { keepKey: false, follow: 'read' })
+    }
+    for (const status of [401, 403, 419, 429]) {
+      assert.deepEqual(checkoutFailure(new ApiError(status, 'X', ''), true), { keepKey: true, follow: 'none' })
+      assert.deepEqual(checkoutFailure(new ApiError(status, 'X', ''), false), { keepKey: false, follow: 'none' })
+    }
+  })
+
+  test('Dừng tự hỏi theo loại lỗi đọc trạng thái', () => {
+    for (const status of [401, 403, 404, 419, 429]) assert.equal(stopsAutoCheck(new ApiError(status, 'X', '')), true)
+    for (const e of [new ApiError(0, 'X', ''), new ApiError(503, 'X', ''), null]) assert.equal(stopsAutoCheck(e), false)
+  })
+
+  test('Mô phỏng thiếu khóa Stripe: không tạo lần thu, có khóa lại thì mở được, phiên đang mở vẫn dùng tiếp', async () => {
+    const { server } = setup()
+    const code = 'XD-20261226-0001'
+    server.demo('stripe_not_ready')
+    await assert.rejects(server.createCheckoutSession(code, 'tra-chua-san-sang-1'), { status: 503, code: 'STRIPE_CHUA_SAN_SANG' })
+    const after = await server.listOrderPayments(code)
+    assert.equal(after.data.length, 0)
+    assert.equal(deriveCustomerView(after, NOW).canPay, true)
+    server.demo('stripe_not_ready')
+    const opened = await server.createCheckoutSession(code, 'tra-chua-san-sang-2')
+    assert.equal(opened.http, 201)
+    server.demo('stripe_not_ready')
+    assert.equal((await server.createCheckoutSession(code, 'tra-chua-san-sang-3')).data.url, opened.data.url)
+  })
+})
+
+describe('Lớp gọi Laravel giữ mã lỗi mở phiên', async () => {
+  // api.ts dùng bản http riêng khi nạp qua Vite, nên đặt adapter ở axios gốc trước khi nạp để không gọi mạng thật.
+  let respond
+  const original = axios.defaults.adapter
+  axios.defaults.adapter = config => respond(config)
+  const { module: { LaravelPaymentApi } } = await runnerImport('./src/features/payment/api.ts', { configFile: false })
+  axios.defaults.adapter = original
+  const api = new LaravelPaymentApi()
+
+  /** `reply` trả null nghĩa là mất mạng sau khi đã gửi. */
+  function answer(reply) {
+    const sent = []
+    respond = async config => {
+      if (config.method === 'get') return { config, status: 204, data: '', headers: {} }
+      sent.push({ url: config.url, body: JSON.parse(config.data), header: config.headers['Idempotency-Key'] })
+      const result = reply(sent.length)
+      if (!result) throw new AxiosError('Network Error', 'ERR_NETWORK', config, {})
+      const response = { config, headers: {}, ...result }
+      if (result.status >= 400) throw new AxiosError('HTTP', undefined, config, {}, response)
+      return response
+    }
+    return sent
+  }
+
+  test('503 có mã, 503 HTML và mất mạng', async () => {
+    const sent = answer(() => ({ status: 503, data: { message: 'x', code: 'STRIPE_CHUA_SAN_SANG' } }))
+    await assert.rejects(api.createCheckoutSession('XD-1', 'tra-khoa-0001'), e =>
+      e.status === 503 && e.code === 'STRIPE_CHUA_SAN_SANG' && e.message === STRIPE_NOT_READY_MESSAGE && !e.uncertain)
+    assert.deepEqual(sent, [{ url: '/api/v1/orders/XD-1/checkout-session', body: { khoa_yeu_cau: 'tra-khoa-0001' }, header: 'tra-khoa-0001' }])
+    answer(() => ({ status: 503, data: '<html>Bảo trì</html>' }))
+    await assert.rejects(api.createCheckoutSession('XD-1', 'tra-khoa-0001'), e => e.code === 'LOI_MAY_CHU' && e.uncertain)
+    answer(() => null)
+    await assert.rejects(api.createCheckoutSession('XD-1', 'tra-khoa-0001'), e => e.status === 0 && e.uncertain)
+  })
+
+  test('202 rồi 200: gửi lại đúng một khóa', async () => {
+    const url = 'https://checkout.stripe.com/c/pay/cs_test_x'
+    const sent = answer(n => n === 1
+      ? { status: 202, data: { data: attempt({ trang_thai_phien: 'dang_tao' }) } }
+      : { status: 200, data: { data: attempt({ url }) } })
+    const result = await sendUntilReady(() => api.createCheckoutSession('XD-1', 'tra-khoa-0002'), { wait: async () => {} })
+    assert.equal(result.data.url, url)
+    assert.deepEqual(sent.map(s => s.header), ['tra-khoa-0002', 'tra-khoa-0002'])
+  })
+})
+
+test('Hoàn thất bại sau khi từng báo thành công: khách vẫn thấy đã thanh toán kèm giải thích', () => {
+  const refund = (id, trang_thai_hoan) => ({ ma_yeu_cau_hoan: id, trang_thai_hoan })
+  const view = refunds => deriveCustomerView({
+    data: [attempt({ trang_thai_thanh_toan: 'da_thanh_toan', la_giao_dich_chot: true, hoan_tien: refunds })], don_hang: order('cho_xac_nhan'),
+  }, NOW)
+  assert.equal(view([refund('9', 'that_bai')]).state, 'paid')
+  assert.match(view([refund('9', 'that_bai')]).description, /không thành công/)
+  assert.doesNotMatch(view([]).description, /hoàn/)
+  assert.equal(view([refund('9', 'that_bai'), refund('10', 'dang_xu_ly')]).state, 'refunding')
 })

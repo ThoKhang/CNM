@@ -2,6 +2,7 @@
 // Bám theo các luật trong CNM-be: PhienThanhToanService, XuLyKetQuaThanhToan, HoanTienService,
 // DoiSoatService, QuanTriWebhookController. Trạng thái lưu trong storage dùng chung giữa các tab
 // nên kiểm được kịch bản đóng tab, tải lại và hai tab cùng thao tác.
+import { STRIPE_NOT_READY_MESSAGE } from './errors.ts'
 import { stripeProduct, stripeSubmitMessage, type OrderDetail } from './orderItems.ts'
 import {
   ApiError, type AdminPayment, type AdminPaymentDetail, type CheckoutResult, type OrderLink, type OrderPayments, type Page,
@@ -50,6 +51,8 @@ type State = {
   seq: Record<'order' | 'payment' | 'refund' | 'event' | 'alert', number>
   orders: MOrder[]; payments: MPayment[]; refunds: MRefund[]; events: MEvent[]; alerts: MAlert[]
   failNextCheckout: boolean
+  /** BE thiếu khóa Stripe. Không có trong dữ liệu mẫu đã lưu từ trước. */
+  stripeNotReady?: boolean
 }
 
 const STORAGE_KEY = 'cnm.mock.thanh-toan.v1'
@@ -521,6 +524,7 @@ export class MockPaymentServer implements PaymentApi {
           if (expires < now + SESSION_MIN_MS + CLOCK_SKEW_MS) {
             throw new ApiError(409, 'HAN_QUA_GAN', 'Thời gian giữ hàng còn quá ngắn để mở phiên Stripe mới. Hãy hủy đơn và đặt lại.')
           }
+          if (s.stripeNotReady) throw new ApiError(503, 'STRIPE_CHUA_SAN_SANG', STRIPE_NOT_READY_MESSAGE)
           target = {
             id: this.next(s, 'payment'), orderId: order.id, amount: order.total, status: 'chua_thanh_toan', settled: false,
             session: null, intent: null, charge: null, key: requestKey, sessionExpires: iso(Math.floor(expires / 1000) * 1000),
@@ -749,7 +753,7 @@ export class MockPaymentServer implements PaymentApi {
   }
 
   /** Công cụ demo: mất mạng ở lần tạo phiên tới, tiền đến muộn, Stripe không trả lời. */
-  demo(action: 'fail_next_checkout' | 'late_payment' | 'stripe_unreachable' | 'expire_open_sessions', orderCode?: string) {
+  demo(action: 'fail_next_checkout' | 'stripe_not_ready' | 'late_payment' | 'stripe_unreachable' | 'expire_open_sessions', orderCode?: string) {
     const s = this.load()
     this.tick(s)
     const order = orderCode ? s.orders.find(o => o.code === orderCode) : undefined
@@ -757,6 +761,9 @@ export class MockPaymentServer implements PaymentApi {
     if (action === 'fail_next_checkout') {
       s.failNextCheckout = true
       message = 'Lần bấm thanh toán tới sẽ mất phản hồi sau khi Stripe đã tạo phiên.'
+    } else if (action === 'stripe_not_ready') {
+      s.stripeNotReady = !s.stripeNotReady
+      message = s.stripeNotReady ? 'BE đang thiếu khóa Stripe: mở phiên mới sẽ nhận 503 STRIPE_CHUA_SAN_SANG.' : 'Stripe đã sẵn sàng trở lại.'
     } else if (action === 'expire_open_sessions') {
       for (const p of s.payments.filter(x => x.stripe?.status === 'open' && (!order || x.orderId === order.id))) {
         p.sessionExpires = iso(this.now() - 1000)

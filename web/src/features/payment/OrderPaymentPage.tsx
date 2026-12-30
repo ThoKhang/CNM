@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Clock3, CreditCard, Package, Re
 import { Status } from '../../components/UI'
 import { paymentApi } from './api.ts'
 import { CheckoutButton } from './CheckoutButton.tsx'
+import { stopsAutoCheck } from './errors.ts'
+import { checkoutMethod } from './methods.ts'
 import { paymentKeys, useBoundedPolling, useCrossTabSync, useNow, useOrderDetail } from './hooks.ts'
 import { deriveCustomerView, formatMoney, formatRemaining, formatTime, isMoneyReceived, orderDetailPath, orderFingerprint, orderStatusLabel, placedNotice, returnNotice, shouldAutoCheck, type CustomerView, type ReturnMode, type Tone } from './status.ts'
 import type { OrderPayments } from './types.ts'
@@ -49,7 +51,8 @@ function StatusCard({ view }: { view: CustomerView }) {
 function PaymentSummary({ view, data, detail, now, children }: { view: CustomerView; data: OrderPayments; detail: OrderDetail | null | undefined; now: number; children: ReactNode }) {
   const order = data.don_hang
   const due = order.han_thanh_toan ? Date.parse(order.han_thanh_toan) : null
-  const amount = view.current?.so_tien ?? data.data[0]?.so_tien
+  // Chưa có lần thu nào (vừa đặt, Stripe chưa sẵn sàng) thì lấy tổng của đơn.
+  const amount = view.current?.so_tien ?? data.data[0]?.so_tien ?? (detail ? Number(detail.tong_tien) : null)
   const received = isMoneyReceived(view.state)
   const status = orderStatusLabel[order.trang_thai_don_hang] ?? order.trang_thai_don_hang
   return (
@@ -58,7 +61,7 @@ function PaymentSummary({ view, data, detail, now, children }: { view: CustomerV
       <dl className="pay-summary">
         {detail && <div><dt>Sản phẩm</dt><dd>{itemCount(detail.dong)} sản phẩm</dd></div>}
         <div><dt>Trạng thái đơn</dt><dd><Status>{status}</Status></dd></div>
-        <div><dt>Phương thức</dt><dd>Thẻ qua Stripe</dd></div>
+        <div><dt>Phương thức</dt><dd>{checkoutMethod.name}</dd></div>
         {due && order.trang_thai_don_hang === 'cho_thanh_toan' && !received && (
           <div>
             <dt>Hạn thanh toán</dt>
@@ -96,11 +99,15 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
     ? returnNotice(mode, view) ?? placedNotice(placed, view, query.data.don_hang.han_thanh_toan)
     : null
 
-  const shouldPoll = !!view && shouldAutoCheck(view, watch)
+  const shouldPoll = !!view && shouldAutoCheck(view, watch) && !stopsAutoCheck(query.error)
   const poll = useBoundedPolling(query.refetch, !shouldPoll, !!view)
 
   const { refetch } = query
-  const refresh = useCallback(async () => (await refetch()).data, [refetch])
+  // Đọc lỗi thì React Query vẫn giữ dữ liệu cũ: không trả bản cũ như trạng thái mới.
+  const refresh = useCallback(async () => {
+    const result = await refetch()
+    return result.isError ? undefined : result.data
+  }, [refetch])
 
   // Trạng thái BE vừa đổi ở tab này (đã trả, hết hạn, đã hoàn): báo tab khác đang mở cùng đơn.
   // Vừa rời Stripe thì báo ngay lần đọc đầu, vì webhook có thể tới trước khi trang này mở.
@@ -165,7 +172,7 @@ export function OrderPaymentView({ code, mode }: { code: string; mode: ReturnMod
           <PaymentSummary view={view} data={query.data} detail={detail.data} now={now}>
             {view.canPay && (
               <CheckoutButton orderCode={code} view={view} refresh={refresh} onReady={notifyTabs}
-                onPending={() => { setWatch(true); void poll.restart() }} />
+                onPending={() => { setWatch(true); return poll.restart() }} />
             )}
             {/* Đơn mô phỏng không có trong Laravel nên không có trang chi tiết để mở. */}
             {paymentApi.mode === 'api' && (
