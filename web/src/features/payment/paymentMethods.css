@@ -1,12 +1,33 @@
+/* Lựa chọn cách trả tiền ở trang đặt hàng, cùng kiểu thẻ chọn với địa chỉ giao hàng. */
+.pay-methods { display: grid; gap: 10px; }
 .pay-method {
+  --method: var(--accent);
   display: flex; align-items: center; gap: 12px; padding: 14px;
-  border: 1px solid var(--line); border-radius: 7px;
+  border: 1px solid var(--line); border-radius: 7px; cursor: pointer;
 }
+.pay-method:has(input:checked) { border-color: var(--accent); background: var(--ice); }
+.pay-method:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pay-method input { width: 1rem; height: 1rem; margin: 0; flex: none; accent-color: var(--accent); }
 .pay-method-icon {
   display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 8px;
-  color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--method); background: color-mix(in srgb, var(--method) 13%, transparent);
 }
 .pay-method-text { display: grid; gap: 3px; min-width: 0; flex: 1; }
 .pay-method-text small { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .pay-method-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .pay-method-tags b { padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font-size: 11px; font-weight: 600; }
+.pay-method.is-unsupported { --method: var(--muted); cursor: not-allowed; border-style: dashed; }
+.pay-method.is-unsupported strong { color: var(--muted); }
+.pay-method.is-unsupported input { cursor: not-allowed; }
+.pay-method-off {
+  flex: none; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.pay-method-confirm { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pay-method-confirm p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.pay-method-confirm small { text-align: left; color: var(--muted); line-height: 1.5; }
+@media (max-width: 420px) {
+  .pay-method { flex-wrap: wrap; }
+  .pay-method-text { flex-basis: calc(100% - 90px); }
+  .pay-method-off { margin-left: calc(1rem + 66px); }
+}

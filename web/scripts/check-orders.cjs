@@ -151,7 +151,15 @@ async function check(browser, origin, width) {
     await page.getByRole('radio', { name: /Người nhận 22/ }).check()
     await quote()
     assert.deepEqual(logs.quotes[1], { nguon: 'gio_hang', dong: [{ ma_chi_tiet_gio_hang: '11', so_luong: 1 }], ma_dia_chi: '22' })
-    assert.equal(await page.getByRole('radio', { name: /MoMo|nhận hàng/ }).count(), 0)
+    const methods = page.getByRole('radiogroup', { name: 'Phương thức thanh toán' })
+    const stripe = methods.getByRole('radio', { name: /Stripe/ })
+    assert.equal(await stripe.isChecked(), true)
+    assert.equal(await stripe.isEnabled(), true)
+    for (const value of ['cod', 'momo', 'bank']) {
+      const method = methods.locator(`input[value="${value}"]`)
+      assert.equal(await method.isDisabled(), true)
+      assert.equal(await method.isChecked(), false)
+    }
     await btn(page, 'Đặt hàng').click()
     await seen(page, 'Chưa nhận được phản hồi. Kiểm tra kết nối rồi thử lại.')
     owner = '20'
@@ -166,7 +174,8 @@ async function check(browser, origin, width) {
     assert.deepEqual(logs.lookups, [{ current: '10', key: logs.orders[0].key }])
 
     await btn(page, 'Thanh toán qua Stripe').click()
-    await seen(page, 'Thanh toán Stripe tạm thời chưa sẵn sàng.')
+    await seen(page, 'Thanh toán Stripe tạm thời chưa sẵn sàng. Bạn có thể thử lại sau hoặc hủy đơn.')
+    await page.getByRole('link', { name: 'Xem hoặc hủy đơn' }).waitFor()
     assert.equal(await btn(page, 'Gửi lại yêu cầu thanh toán').count(), 0)
     assert.equal(await page.getByText(/Đang tự kiểm tra trạng thái/).count(), 0)
     await page.getByRole('link', { name: 'Xem đơn hàng' }).click()

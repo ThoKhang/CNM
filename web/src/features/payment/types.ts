@@ -189,6 +189,9 @@ export interface PaymentApi {
   retryWebhook(id: string): Promise<{ http: number; data: WebhookEvent }>
 }
 
+/** Cần đúng cả mã HTTP lẫn `code`: 503 khác (bảo trì, proxy) chưa cho biết yêu cầu đã tới Stripe hay chưa. */
+export const isStripeNotReady = (status: number, code: unknown) => status === 503 && code === 'STRIPE_CHUA_SAN_SANG'
+
 /** Lỗi thống nhất cho cả API thật và mô phỏng, theo mẫu {message, code} của hợp đồng API mục 4. */
 export class ApiError extends Error {
   status: number
@@ -205,12 +208,8 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter
   }
 
-  get stripeUnavailable() {
-    return this.status === 503 && this.code === 'STRIPE_CHUA_SAN_SANG'
-  }
-
   /** Không biết yêu cầu đã tới BE hay chưa: giữ nguyên khóa khi gửi lại. */
   get uncertain() {
-    return this.status === 0 || this.status >= 500 && !this.stripeUnavailable && this.code !== 'STRIPE_TU_CHOI'
+    return this.status === 0 || this.status >= 500 && this.code !== 'STRIPE_TU_CHOI' && !isStripeNotReady(this.status, this.code)
   }
 }
