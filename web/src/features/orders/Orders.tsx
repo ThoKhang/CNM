@@ -5,7 +5,7 @@ import { Check, MessageCircle } from 'lucide-react'
 import { Account } from '../account/Account'
 import { useAuth } from '../auth/useAuth'
 import { orderApi } from './orderApi'
-import { createReview, fetchMyReviews } from './reviewApi'
+import { createReview, fetchMyReviews, resolveReviewOrderLine, ReviewApiError } from './reviewApi'
 import { ItemRow } from './Shopping'
 import { initialAddresses, orderTotal, useDemo, addressLine, states } from '../../demo'
 import { SearchBox, Select, Stars, Status, Empty, Field } from '../../components/UI'
@@ -191,6 +191,7 @@ export function Reviews() {
   const [score, rate] = useState(5)
   const [params] = useSearchParams()
   const [text, write] = useState('')
+  const [selectedLineId, setSelectedLineId] = useState('')
   const nav = useNavigate()
   const queryClient = useQueryClient()
   const itemIdParam = params.get('item')
@@ -212,16 +213,37 @@ export function Reviews() {
     onSuccess: async (created) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-reviews'] }),
+        queryClient.invalidateQueries({ queryKey: ['order-detail-for-review', id ?? ''] }),
         queryClient.invalidateQueries({ queryKey: ['product-reviews', created.duong_dan_tinh] }),
       ])
       notify('Đã gửi đánh giá sản phẩm.')
       nav('/tai-khoan/danh-gia')
     },
+    onError: async (error) => {
+      if (error instanceof ReviewApiError && error.status === 422) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['my-reviews'] }),
+          queryClient.invalidateQueries({ queryKey: ['order-detail-for-review', id ?? ''] }),
+        ])
+      }
+    },
   })
 
   if (user && id) {
     const apiOrder = orderQuery.data
-    const apiLine = apiOrder?.dong.find((d) => d.ma_chi_tiet_don_hang === itemIdParam) ?? apiOrder?.dong[0]
+    const lines = apiOrder?.dong ?? []
+    const { line: apiLine, error: lineError } = resolveReviewOrderLine(
+      lines,
+      itemIdParam,
+      selectedLineId,
+    )
+    const needsLineChoice = Boolean(
+      apiOrder &&
+        apiOrder.trang_thai_don_hang === 'da_giao' &&
+        !lineError &&
+        !apiLine &&
+        lines.length > 1,
+    )
     return (
       <Account title="Viết đánh giá">
         {orderQuery.isPending && <p className="panel" role="status">Đang tải thông tin đơn hàng…</p>}
@@ -229,12 +251,40 @@ export function Reviews() {
         {apiOrder && apiOrder.trang_thai_don_hang !== 'da_giao' && (
           <p className="notice">Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã giao.</p>
         )}
-        {apiOrder && apiOrder.trang_thai_don_hang === 'da_giao' && apiLine && (
+        {apiOrder && apiOrder.trang_thai_don_hang === 'da_giao' && lineError && (
+          <div className="panel">
+            <p className="danger" role="alert">{lineError}</p>
+            <Link to={`/don-hang/${encodeURIComponent(apiOrder.ma_hien_thi_don_hang)}`}>
+              Quay lại đơn hàng
+            </Link>
+          </div>
+        )}
+        {needsLineChoice && (
+          <div className="panel">
+            <Field title="Chọn sản phẩm cần đánh giá trong đơn">
+              <select
+                value={selectedLineId}
+                onChange={(e) => setSelectedLineId(e.target.value)}
+              >
+                <option value="">-- Chọn dòng sản phẩm --</option>
+                {lines.map((line) => (
+                  <option key={line.ma_chi_tiet_don_hang} value={line.ma_chi_tiet_don_hang}>
+                    {line.ten_san_pham_luc_mua} ({line.ma_sku_luc_mua})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        )}
+        {apiOrder && apiOrder.trang_thai_don_hang === 'da_giao' && !lineError && apiLine && (
           <form
             className="panel"
             onSubmit={(e) => {
               e.preventDefault()
               if (submitReview.isPending) return
+              if (!apiOrder.dong.some((d) => d.ma_chi_tiet_don_hang === apiLine.ma_chi_tiet_don_hang)) {
+                return
+              }
               submitReview.mutate({
                 ma_chi_tiet_don_hang: apiLine.ma_chi_tiet_don_hang,
                 so_sao: score,

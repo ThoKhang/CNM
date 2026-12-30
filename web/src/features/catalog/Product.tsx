@@ -458,12 +458,19 @@ function DemoPurchase({ product, active }: { product: ProductData; active: Sku }
 
 function Reviews({ product }: { product: ProductData }) {
   const [starFilter, setStarFilter] = useState<number | undefined>(undefined)
+  const [page, setPage] = useState(1)
   const query = useQuery({
-    queryKey: ['product-reviews', product.duong_dan_tinh, starFilter ?? 'all'],
-    queryFn: () => fetchProductReviews(product.duong_dan_tinh, { so_sao: starFilter }),
+    queryKey: ['product-reviews', product.duong_dan_tinh, starFilter ?? 'all', page],
+    queryFn: () => fetchProductReviews(product.duong_dan_tinh, { so_sao: starFilter, page }),
   })
   const summary = query.data?.summary
+  const meta = query.data?.meta
   const rows = query.data?.data ?? []
+
+  function selectStar(star: number | undefined) {
+    setStarFilter(star)
+    setPage(1)
+  }
 
   return (
     <section id="danh-gia" className="details">
@@ -479,7 +486,7 @@ function Reviews({ product }: { product: ProductData }) {
         <button
           type="button"
           className={starFilter === undefined ? 'primary' : 'secondary'}
-          onClick={() => setStarFilter(undefined)}
+          onClick={() => selectStar(undefined)}
         >
           Tất cả
         </button>
@@ -488,7 +495,7 @@ function Reviews({ product }: { product: ProductData }) {
             key={star}
             type="button"
             className={starFilter === star ? 'primary' : 'secondary'}
-            onClick={() => setStarFilter(star)}
+            onClick={() => selectStar(star)}
           >
             {star} sao{summary ? ` (${summary.thong_ke_sao[String(star)] ?? 0})` : ''}
           </button>
@@ -501,17 +508,40 @@ function Reviews({ product }: { product: ProductData }) {
       ) : !rows.length ? (
         <p className="muted">Chưa có đánh giá nào phù hợp.</p>
       ) : (
-        rows.map((r) => (
-          <div className="review" key={r.ma_danh_gia}>
-            <div className="row">
-              <b>{r.ten_nguoi_danh_gia}</b>
-              <small className="muted">{new Date(r.ngay_tao).toLocaleDateString('vi-VN')}</small>
+        <>
+          {rows.map((r) => (
+            <div className="review" key={r.ma_danh_gia}>
+              <div className="row">
+                <b>{r.ten_nguoi_danh_gia}</b>
+                <small className="muted">{new Date(r.ngay_tao).toLocaleDateString('vi-VN')}</small>
+              </div>
+              <Stars value={r.so_sao} />
+              {r.thong_tin_bien_the && <small className="muted">{r.thong_tin_bien_the}</small>}
+              {r.noi_dung_danh_gia && <p>{r.noi_dung_danh_gia}</p>}
             </div>
-            <Stars value={r.so_sao} />
-            {r.thong_tin_bien_the && <small className="muted">{r.thong_tin_bien_the}</small>}
-            {r.noi_dung_danh_gia && <p>{r.noi_dung_danh_gia}</p>}
-          </div>
-        ))
+          ))}
+          {meta && meta.last_page > 1 && (
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={meta.page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Trang trước
+              </button>
+              <span className="muted">Trang {meta.page} / {meta.last_page}</span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={meta.page >= meta.last_page}
+                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+              >
+                Trang sau
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   )
