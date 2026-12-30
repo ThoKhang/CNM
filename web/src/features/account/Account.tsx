@@ -16,7 +16,6 @@ import { SocialConnectionsCard } from '../auth/SocialConnectionsCard'
 import { useDemo } from '../../demo'
 import { LogoutButton } from '../auth/LogoutButton'
 import { verificationPath } from '../auth/registration'
-import { API_ORIGIN } from '../../lib/http'
 import { useAuth } from '../auth/useAuth'
 import {
   extractProfileFieldErrors,
