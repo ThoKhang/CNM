@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowUpRight, Eraser, History as HistoryIcon, MessageCircle, Plus, RefreshCw, Send, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Bike, BookOpen, Box, BriefcaseBusiness, Eraser, GraduationCap, History as HistoryIcon, Maximize2,
+  MessageCircle, Minus, Mountain, Plus, RefreshCw, Send } from 'lucide-react'
 import { Account } from '../account/Account'
 import { useAuth } from '../auth/useAuth'
+import { previewBike } from '../catalog/sample'
 import { Modal } from '../../components/Modal'
 import { SearchBox } from '../../components/UI'
-import { criteria, money, sessionTitle, type ChatMessage, type ChatSession } from './conversation'
+import { loadCitation } from './api'
+import { budgetChoices, criteria, money, sessionTitle, type ChatMessage, type ChatSession, type Citation, type ProductCard } from './conversation'
 import { useChat, useSessionList } from './useChat'
 import './support.css'
 
@@ -89,36 +93,91 @@ function Sidebar({ selected, select }: { selected: string; select: (id: string) 
   )
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function productUrl(card: ProductCard) {
+  return '/san-pham/' + encodeURIComponent(card.duong_dan_tinh) + '?ma_bien_the=' + encodeURIComponent(card.ma_bien_the)
+}
+
+function SourceDialog({ source, close }: { source: Citation; close: () => void }) {
+  const query = useQuery({
+    queryKey: ['chat-source', source.ma_nguon, source.phien_ban, source.ma_doan],
+    queryFn: ({ signal }) => loadCitation(source, signal),
+    retry: false, gcTime: 0,
+  })
+  return (
+    <Modal title={source.tieu_de} onClose={close} className="chat-citation">
+      <small>Nguồn tư vấn · Phiên bản {source.phien_ban} · Đoạn {source.ma_doan}</small>
+      {query.isPending ? <p role="status">Đang kiểm tra nguồn…</p>
+        : query.isError ? <p role="alert">Không đọc được đoạn trích này. Nguồn có thể đã thay đổi hoặc hết hạn.{' '}
+          <button className="link" onClick={() => void query.refetch()} disabled={query.isFetching}>Thử lại</button></p>
+          : <p>{query.data}</p>}
+    </Modal>
+  )
+}
+
+function ProductSuggestion({ card, position, target }: { card: ProductCard; position: number; target?: string }) {
+  const preview = card.co_3d === true && previewBike(card.duong_dan_tinh)
+  const ranking = card.xep_hang
+  return (
+    <div className="chat-product">
+      <Link className="chat-sku" to={productUrl(card)} target={target} rel="noopener">
+        <strong>{position}. {card.ten_san_pham}</strong>
+        <b>{money(card.gia_ban)}</b>
+        <small>{[card.ma_sku, card.mau_sac, card.kich_thuoc_khung, card.con_hang ? 'Còn hàng' : 'Hết hàng',
+          card.minh_hoa && 'Minh họa'].filter(Boolean).join(' · ')}</small>
+        {!!card.khung_tham_khao?.length && <small>Cỡ tham khảo {card.khung_tham_khao.join(' hoặc ')}</small>}
+        {ranking?.ly_do.length ? <small>{ranking.ly_do.join(' · ')}</small>
+          : ranking?.can_cu_muc_dich === 'danh_muc' && <small>Gợi ý theo dòng xe</small>}
+        {!!ranking?.uu_tien_chua_dat.length && <small>Chưa đáp ứng {ranking.uu_tien_chua_dat.join(', ')}</small>}
+      </Link>
+      {preview && preview.wheel && <Link className="chat-model" to={'/xe-3d/' + preview.id} target={target}
+        rel="noopener" aria-label={'Xem 3D ' + card.ten_san_pham}><Box size={16} /> Xem 3D <ArrowUpRight size={14} /></Link>}
+    </div>
+  )
+}
+
+type BubbleProps = { message: ChatMessage; latest: boolean; target?: string; children?: React.ReactNode }
+
+function MessageBubble({ message, latest, target, children }: BubbleProps) {
+  const [citation, setCitation] = useState<Citation | null>(null)
   const customer = message.nguoi_gui === 'nguoi_dung'
+  const offer = message.ngoai_ngan_sach
   return (
     <article className={'bubble ' + (customer ? 'customer' : 'bot')}>
       {message.nguoi_gui === 'quan_tri_vien' && <strong>Nhân viên</strong>}
+      {offer && <div className="chat-budget-note">
+        <strong>Ngoài ngân sách</strong>
+        <span>{offer.chenh_lech > 0 ? '+' + money(offer.chenh_lech) : 'Bằng mốc giá đã loại'}</span>
+      </div>}
       <p>{message.noi_dung}</p>
+      {!!message.mau_tham_khao?.length && <details className="chat-examples" open={latest}>
+        <summary>{message.mau_tham_khao.length} mẫu tham khảo · Chưa xác nhận cỡ</summary>
+        {message.mau_tham_khao.map((card, index) => (
+          <Link key={card.ma_bien_the} to={productUrl(card)} target={target} rel="noopener">
+            <strong>{index + 1}. {card.ten_san_pham}</strong>
+            <span>{[card.mau_sac, card.kich_thuoc_khung, card.minh_hoa && 'Minh họa'].filter(Boolean).join(' · ')}</span>
+            <b>{money(card.gia_ban)}</b>
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        ))}
+      </details>}
       {message.san_pham?.map((card, index) => (
-        <Link key={card.ma_bien_the} className="chat-product chat-sku"
-          to={'/san-pham/' + encodeURIComponent(card.duong_dan_tinh) + '?ma_bien_the=' + encodeURIComponent(card.ma_bien_the)}>
-          <strong>{message.vi_tri_tham_chieu?.[index] ?? index + 1}. {card.ten_san_pham}</strong>
-          <b>{money(card.gia_ban)}</b>
-          <small>{[card.ma_sku, card.mau_sac, card.kich_thuoc_khung, card.con_hang ? 'Còn hàng' : 'Hết hàng',
-            card.minh_hoa && 'Minh họa'].filter(Boolean).join(' · ')}</small>
-          {!!card.khung_tham_khao?.length && <small>Cỡ tham khảo {card.khung_tham_khao.join(' hoặc ')}</small>}
-          {card.xep_hang?.can_cu_muc_dich === 'danh_muc' && <small>Gợi ý theo dòng xe</small>}
-          {!!card.xep_hang?.ly_do.length && <small>{card.xep_hang.ly_do.join(' · ')}</small>}
-          {!!card.xep_hang?.uu_tien_chua_dat.length && <small>Chưa đáp ứng {card.xep_hang.uu_tien_chua_dat.join(', ')}</small>}
-        </Link>
+        <ProductSuggestion key={card.ma_bien_the} card={card} target={target}
+          position={message.vi_tri_tham_chieu?.[index] ?? index + 1} />
       ))}
       {message.nguon?.map(source => (
-        <small className="chat-source" key={source.ma_doan}>
+        <button type="button" className="chat-source" key={source.ma_doan} aria-haspopup="dialog" onClick={() => setCitation(source)}>
+          <BookOpen size={16} aria-hidden="true" />
           {source.nhan ? '[' + source.nhan + '] ' : 'Nguồn · '}{source.tieu_de}
-        </small>
+        </button>
       ))}
+      {citation && <SourceDialog source={citation} close={() => setCitation(null)} />}
+      {children}
     </article>
   )
 }
 
 function useWait({ from, until }: { from: number; until: number }) {
-  const [now, setNow] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (until <= Date.now()) return
     const timer = window.setInterval(() => {
@@ -131,10 +190,42 @@ function useWait({ from, until }: { from: number; until: number }) {
 }
 
 function ChatRoom() {
-  const chat = useChat()
-  const { activity, room, draft, issue, retry, locked } = chat
-  const [params] = useSearchParams()
+  const [params, navigate] = useSearchParams()
+  const chat = useChat(params.get('phien') ?? 'moi', phien => navigate({ phien }, { replace: true }))
   const [historyOpen, setHistoryOpen] = useState(params.has('lich-su'))
+  function select(phien: string) {
+    setHistoryOpen(false)
+    if (phien === 'moi' && chat.selected === 'moi' && !chat.activity) chat.edit('')
+    navigate({ phien })
+  }
+  return (
+    <div className="chat-grid container">
+      <div className="chat-tools">
+        <button aria-expanded={historyOpen} aria-controls="chat-history" onClick={() => setHistoryOpen(!historyOpen)}>
+          <HistoryIcon size={18} /> {historyOpen ? 'Ẩn lịch sử' : 'Lịch sử'}
+        </button>
+        <button onClick={() => select('moi')}><Plus size={18} /> Trò chuyện mới</button>
+      </div>
+      <Sidebar selected={chat.selected} select={select} />
+      <ChatPanel chat={chat} select={select} />
+    </div>
+  )
+}
+
+const starters = [
+  { question: 'Đi học dưới 7 triệu', icon: GraduationCap },
+  { question: 'Xe địa hình', icon: Mountain },
+  { question: 'Đi làm dưới 10 triệu', icon: BriefcaseBusiness },
+]
+
+type ChatPanelProps = {
+  chat: ReturnType<typeof useChat>
+  select: (id: string) => void
+  minimize?: () => void
+}
+
+export function ChatPanel({ chat, select, minimize }: ChatPanelProps) {
+  const { activity, room, draft, issue, retry, locked } = chat
   const [confirm, setConfirm] = useState<string | null>(null)
   const history = useRef<HTMLDivElement>(null)
   const remaining = useWait(chat.wait)
@@ -143,12 +234,10 @@ function ChatRoom() {
   const summary = session && criteria(session)
   const ready = session?.che_do === 'bot' && !session.chi_doc
   const length = [...draft.trim()].length
-  function select(id: string) {
-    setHistoryOpen(false)
-    setConfirm(null)
-    if (id === 'moi' && chat.selected === 'moi' && !activity) chat.edit('')
-    chat.select(id)
-  }
+  const last = room?.messages.at(-1)
+  const choices = session && !retry && !issue ? budgetChoices(session, last) : []
+  const sending = activity === 'sending'
+  const canLeave = !activity && !retry && !length
   useLayoutEffect(() => {
     const el = history.current
     if (!el) return
@@ -161,18 +250,21 @@ function ChatRoom() {
     }
   }, [room?.messages, activity])
   return (
-    <div className="chat-grid container">
-      <div className="chat-tools">
-        <button aria-expanded={historyOpen} aria-controls="chat-history" onClick={() => setHistoryOpen(!historyOpen)}>
-          <HistoryIcon size={18} /> {historyOpen ? 'Ẩn lịch sử' : 'Lịch sử'}
-        </button>
-        <button onClick={() => select('moi')}><Plus size={18} /> Trò chuyện mới</button>
-      </div>
-      <Sidebar selected={chat.selected} select={select} />
+    <>
       <section className="panel chat-room" aria-label="Trợ lý VELO7">
         <div className="row chat-header">
-          <h3 className="actions"><Sparkles color="var(--accent)" />Trợ lý VELO7</h3>
-          {session && <div className="actions">
+          <h3 className="actions"><span className="chat-logo"><Bike size={24} aria-hidden="true" /></span>Trợ lý VELO7</h3>
+          {minimize ? <div className="actions">
+            {session && <button className="link" aria-label="Trò chuyện mới" title="Trò chuyện mới"
+              disabled={!canLeave} onClick={() => select('moi')}><Plus size={19} /></button>}
+            {canLeave ? <Link className="link" aria-label="Mở trang tư vấn" title="Mở trang tư vấn"
+              to={'/tu-van?phien=' + chat.selected}><Maximize2 size={17} /></Link>
+              : <button className="link" disabled aria-label="Mở trang tư vấn" title="Gửi hoặc xóa tin nhắn trước khi chuyển trang">
+                <Maximize2 size={17} /></button>}
+            <button className="link" onClick={minimize} aria-label="Thu nhỏ trò chuyện" title="Thu nhỏ (Esc)">
+              <Minus size={22} />
+            </button>
+          </div> : session && <div className="actions">
             <button className="link" onClick={() => void chat.reload()} disabled={!!activity} aria-label="Tải lại cuộc trò chuyện">
               <RefreshCw size={16} />
             </button>
@@ -183,21 +275,37 @@ function ChatRoom() {
         </div>
         {summary ? <small className="chat-criteria">{summary}</small> : <hr />}
         <div className="messages" ref={history} role="log" aria-label="Tin nhắn tư vấn" aria-live="polite">
-          {!room?.messages.length && !locked && (
+          {!room?.messages.length && !locked && !issue && !retry && (
             <div className="welcome">
-              <h2 className="display">Chọn xe cùng VELO7</h2>
-              <p>Bạn thường đi đường nào và muốn chi bao nhiêu cho xe?</p>
+              <div className="chat-intro">
+                <h2 className="display">Chọn xe cùng VELO7</h2>
+                <p>Bạn đi đâu mỗi ngày và dự định chi bao nhiêu?</p>
+              </div>
               <div className="suggestions">
-                {['Đi học dưới 7 triệu', 'Xe địa hình', 'Đi làm dưới 10 triệu'].map(question => (
-                  <button key={question} className="secondary" disabled={disabled || !!retry} onClick={() => void chat.send(question)}>
-                    {question} <ArrowUpRight size={15} />
+                {starters.map(({ question, icon: Icon }) => (
+                  <button key={question} className="secondary" disabled={disabled || !!retry || !!length} onClick={() => void chat.send(question)}>
+                    <Icon size={19} aria-hidden="true" /> {question} <ArrowUpRight size={15} aria-hidden="true" />
                   </button>
                 ))}
               </div>
             </div>
           )}
-          {room?.messages.map(message => <MessageBubble key={message.ma_tin_nhan} message={message} />)}
-          {activity === 'sending' && <p role="status">Đang tìm câu trả lời…</p>}
+          {room?.messages.map(message => (
+            <MessageBubble key={message.ma_tin_nhan} message={message} latest={message === last}
+              target={minimize ? '_blank' : undefined}>
+              {message === last && !!choices.length && <div className="chat-choices">
+                {choices.map(choice => (
+                  <button type="button" key={choice} disabled={disabled || !!length}
+                    onClick={() => void chat.send(choice)}>{choice}</button>
+                ))}
+              </div>}
+            </MessageBubble>
+          ))}
+          {(sending || retry) && <div className="bubble customer">{draft}</div>}
+          {retry && !sending && <p className="chat-pending">Chưa xác nhận đã gửi tin này.</p>}
+          {sending && (
+            <p className="chat-pending" role="status"><span aria-hidden="true" />Đang tìm câu trả lời…</p>
+          )}
           {activity === 'loading' && <p role="status">Đang tải cuộc trò chuyện…</p>}
           {activity === 'clearing' && <p role="status">Đang xóa bộ nhớ…</p>}
         </div>
@@ -219,15 +327,24 @@ function ChatRoom() {
             <input type="checkbox" checked={chat.consent} disabled={disabled} onChange={e => chat.setConsent(e.target.checked)} />
             <span>Tra kho tri thức cho câu này. Nếu được bật, Gemini có thể nhận câu hỏi công khai.</span>
           </label>}
-          <form className="compose" onSubmit={event => { event.preventDefault(); void chat.send() }}>
-            <input value={draft} disabled={locked} readOnly={!!retry} onChange={e => chat.edit(e.target.value)}
-              autoComplete="off" aria-label="Tin nhắn" placeholder="Nhập tin nhắn…" />
+          <form className="compose" onSubmit={async event => {
+            event.preventDefault()
+            const field = event.currentTarget.querySelector('input')
+            const typing = document.activeElement === field
+            await chat.send()
+            // Chỉ trả con trỏ khi Enter đã làm ô đang nhập mất focus trong lúc chờ.
+            if (typing) requestAnimationFrame(() => {
+              if (document.activeElement === document.body) field?.focus({ preventScroll: true })
+            })
+          }}>
+            <input value={sending ? '' : draft} disabled={locked} readOnly={!!retry} onChange={e => chat.edit(e.target.value)}
+              autoComplete="off" aria-label="Tin nhắn" enterKeyHint="send" placeholder="Hỏi VELO7 về xe đạp…" />
             <button disabled={disabled || !length || length > 1000} className="primary" aria-label={retry ? 'Gửi lại' : 'Gửi'}>
               {retry ? <RefreshCw size={19} /> : <Send size={19} />}
             </button>
           </form>
           <small role={length > 1000 ? 'alert' : undefined}>{length > 900 ? length + '/1.000 ký tự' :
-            'Tin nhắn được lưu trong lịch sử. Tránh nhập mật khẩu, OTP hoặc thông tin thẻ.'}</small>
+            'Tin nhắn được lưu. Tránh nhập mật khẩu, OTP hoặc thông tin thẻ.'}</small>
         </>}
       </section>
       {confirm === chat.selected && session && <Modal title="Xóa bộ nhớ tư vấn?" onClose={() => setConfirm(null)}>
@@ -237,6 +354,6 @@ function ChatRoom() {
           <button className="primary" disabled={disabled} onClick={() => { setConfirm(null); void chat.forget() }}>Xác nhận xóa</button>
         </div>
       </Modal>}
-    </div>
+    </>
   )
 }

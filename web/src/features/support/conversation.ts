@@ -19,11 +19,14 @@ export type ProductCard = {
   gia_ban: number
   con_hang: boolean
   minh_hoa: boolean
+  co_3d?: boolean
   mau_sac?: string | null
   kich_thuoc_khung?: string | null
   khung_tham_khao?: string[]
   xep_hang?: { ly_do: string[]; uu_tien_chua_dat: string[]; can_cu_muc_dich?: string }
 }
+
+export type Citation = { ma_nguon: string; tieu_de: string; nhan?: string; phien_ban: number; ma_doan: string }
 
 export type ChatMessage = {
   ma_tin_nhan: string
@@ -33,7 +36,12 @@ export type ChatMessage = {
   noi_dung: string
   che_do?: string
   san_pham?: ProductCard[]
-  nguon?: { ma_nguon: string; tieu_de: string; nhan?: string; phien_ban: number; ma_doan: string }[]
+  mau_tham_khao?: ProductCard[]
+  cho_xem_them?: boolean
+  ngoai_ngan_sach?: { moc_gia: number; chenh_lech: number }
+  phien_ban_ngu_canh?: number
+  phien_ban_bo_loc?: number
+  nguon?: Citation[]
   vi_tri_tham_chieu?: number[]
 }
 
@@ -44,6 +52,22 @@ export type Room = History & { session: ChatSession }
 
 export function isChatId(id: unknown): id is string {
   return typeof id === 'string' && /^[1-9]\d{0,19}$/.test(id)
+}
+
+export function citationPath(ref: Citation) {
+  if (typeof ref.ma_nguon !== 'string' || !/^[a-z0-9-]{1,100}$/.test(ref.ma_nguon)
+      || !Number.isSafeInteger(ref.phien_ban) || ref.phien_ban < 1 || ref.phien_ban > 9999999999
+      || !isChatId(ref.ma_doan)) throw new Error('Mã trích dẫn không hợp lệ.')
+  return '/api/v1/chat/knowledge/' + ref.ma_nguon + '/' + ref.phien_ban
+}
+
+type PublishedSource = Pick<Citation, 'ma_nguon' | 'phien_ban'> & { doan: { ma_doan: string; noi_dung: string }[] }
+
+export function citedText(ref: Citation, source: PublishedSource) {
+  const chunk = source?.ma_nguon === ref.ma_nguon && source.phien_ban === ref.phien_ban && Array.isArray(source.doan)
+    ? source.doan.find(row => row.ma_doan === ref.ma_doan) : null
+  if (typeof chunk?.noi_dung !== 'string' || !chunk.noi_dung.trim()) throw new Error('Không tìm thấy đoạn được trích dẫn.')
+  return chunk.noi_dung
 }
 
 export function versions(session: Versions): Versions {
@@ -103,14 +127,42 @@ export async function readHistory(
 }
 
 function sameEvidence(a: ChatMessage, b: ChatMessage) {
+  const card = (p: ProductCard) => [p.ma_san_pham, p.ma_bien_the, p.ma_sku, p.ten_san_pham, p.duong_dan_tinh,
+    p.gia_ban, p.con_hang, p.minh_hoa, p.mau_sac, p.kich_thuoc_khung, p.co_3d]
   const signature = (message: ChatMessage) => JSON.stringify([
-    message.san_pham?.map(p => [p.ma_san_pham, p.ma_bien_the, p.ma_sku, p.gia_ban, p.con_hang, p.minh_hoa, p.mau_sac, p.kich_thuoc_khung]),
+    message.san_pham?.map(card), message.mau_tham_khao?.map(card),
+    message.ngoai_ngan_sach?.moc_gia, message.ngoai_ngan_sach?.chenh_lech, message.cho_xem_them,
     message.nguon?.map(s => [s.ma_nguon, s.phien_ban, s.ma_doan]),
   ])
   return signature(a) === signature(b)
 }
 
 export const money = (price: number) => Number(price).toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
+
+// Chỉ đưa lựa chọn cho lượt cuối của đúng phiên bản. Nút gửi câu chữ như khi khách tự nhập.
+export function budgetChoices(session: ChatSession, last?: ChatMessage): string[] {
+  if (!last || last.nguoi_gui !== 'bot' || last.ma_phien_chat !== session.ma_phien_chat
+      || session.chi_doc || session.che_do !== 'bot'
+      || last.phien_ban_ngu_canh !== session.phien_ban_ngu_canh
+      || last.phien_ban_bo_loc !== session.phien_ban_bo_loc) return []
+  const limit = session.bo_loc.gia_den
+  if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit <= 0) return []
+  const offer = last.ngoai_ngan_sach
+  if (offer) {
+    const [bike] = last.san_pham ?? []
+    if (!bike?.con_hang || offer.moc_gia !== limit || !Number.isSafeInteger(bike.gia_ban)
+        || offer.chenh_lech < 0 || bike.gia_ban - limit !== offer.chenh_lech
+        || (offer.chenh_lech === 0 && session.bo_loc.gom_gia_den !== false)) return []
+    return ['Giữ ngân sách', 'Tối đa ' + money(bike.gia_ban)]
+  }
+  if (last.che_do === 'khong_khop' && session.bo_loc.nhom !== 'phu-kien') {
+    const { mau_sac, thuong_hieu, co_3d, chat_lieu } = session.bo_loc
+    const remove = mau_sac ? 'Bỏ lọc màu' : thuong_hieu ? 'Bỏ lọc hãng'
+      : co_3d ? 'Bỏ lọc 3D' : chat_lieu ? 'Bỏ lọc chất liệu' : null
+    if (remove) return last.cho_xem_them ? [remove, 'Xem xe ngoài ngân sách'] : [remove]
+  }
+  return last.cho_xem_them ? ['Giữ ngân sách', 'Xem xe ngoài ngân sách'] : []
+}
 
 export function sessionTitle(session: ChatSession) {
   const title = session.tieu_de_phien
@@ -132,6 +184,7 @@ export function criteria({ bo_loc: filters }: ChatSession) {
     filters.gia_den && (filters.gom_gia_den ? 'Đến ' : 'Dưới ') + money(Number(filters.gia_den)),
     filters.chieu_cao_cm && filters.chieu_cao_cm + ' cm',
     filters.kich_thuoc_khung && 'Khung ' + filters.kich_thuoc_khung,
-    filters.mau_sac, filters.co_3d && 'Có 3D',
+    filters.mau_sac, filters.uu_tien_mau_sac && 'Ưu tiên màu ' + String(filters.uu_tien_mau_sac).toLowerCase(),
+    filters.co_3d && 'Có 3D',
   ].filter(Boolean).join(' · ')
 }

@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[7A · 30/12/2026](#hien-tai)** · Đã nối sáu API tư vấn trên nhánh FE và kiểm tra với Laravel, MySQL. Chưa ghép vào `develop`. |
+| Trạng thái | **[7B · 30/12/2026](#hien-tai)** · Chat trực tiếp trên trang chủ, mở nguồn và xem xe 3D từ thẻ. Đã kiểm thử cục bộ, chưa ghép vào `develop`. |
 | Người duyệt đề xuất | Nguyễn Huỳnh (NH) |
 | Tên dùng trên nhánh | `thokhang` |
 | Nhánh FE | `featurefe/thokhang-chatapi` |
@@ -17,6 +17,19 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## 7B · Chat ngay trên trang chủ · 30/12/2026
+
+- FE `bc951fc` và BE `9ec15bc` kèm thay đổi cục bộ của 7A.1. [Nút Hỏi VELO7](../../web/src/features/support/HomeChat.tsx) và [trang tư vấn](../../web/src/features/support/Chat.tsx) dùng chung logic hội thoại. Khách và người mua có thể gửi tin ngay tại trang chủ. Thu nhỏ giữ bản nháp và yêu cầu đang gửi. Nút mở rộng dùng đúng mã phiên đã tạo. Bản nháp chỉ tồn tại trong bộ nhớ của trang.
+- Thẻ xe dẫn tới đúng biến thể. Chỉ hiện **Xem 3D** khi API xác nhận có mô hình và phòng 3D nhận diện được xe. Nút nguồn đọc đúng mã, phiên bản và đoạn trích còn công bố. Không mở URL tùy ý từ câu trả lời.
+- Đã sửa lỗi tải trang chủ khi `/me` trả 401 cho khách mới. Yêu cầu công khai `GET /api/v1/home` được giữ khi đổi phiên. Yêu cầu chat vẫn bị hủy khi đổi phiên.
+- [Cách thử](../../web/README.md#chat-ngay-trên-trang-chủ) · [Kịch bản Chrome](../../web/scripts/check-home-chat.cjs). Kiểm tra với Laravel và MySQL thử riêng, không gọi Gemini. Giao diện sáng và tối đã được xem trên Chrome với nhiều kích thước cửa sổ, chưa kiểm tra trên điện thoại vật lý. Quản lý lịch sử nâng cao và chuyển nhân viên vẫn còn trong kế hoạch.
+
+## 7A.1 · Chọn xe theo cỡ và ngân sách · 30/12/2026
+
+- FE `bc951fc` và BE `9ec15bc` kèm thay đổi cục bộ. [Trang tư vấn](../../web/src/features/support/Chat.tsx) giữ thứ tự mẫu cần thử, thu gọn danh sách cũ và ghi rõ số tiền chênh khi khách yêu cầu xem xe ngoài mức giá. Nút đổi ngân sách chỉ hiện cho phản hồi cuối đúng phiên bản.
+- FE đạt 170/170 bài, lint và build thành công. [Kịch bản Chrome](../../web/scripts/check-chat-budget.cjs) đạt chín lượt, gồm tải lại, chọn xe thứ hai, xem nguồn và đổi mức tối đa. Thử thêm trên màn 360 px, bỏ màu đỏ vẫn giữ chiều cao và trần giá, xóa bộ nhớ ẩn nút đổi mức.
+- [Cách thử trên máy thành viên](../../web/README.md#thử-tư-vấn-theo-ngân-sách-và-chiều-cao). Kết quả phụ thuộc giá, tồn và bảng cỡ đã duyệt. Chưa chạy Gemini trực tiếp hoặc chuyển cho nhân viên thật.
 
 ## 7A · Kết nối trang tư vấn với Laravel · 30/12/2026
 
@@ -305,6 +318,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 29/12/2026 · **Sau merge** | FE-TK-1, 2, 3, 5 · K12 | Đối chiếu [Chat và History](../../web/src/features/support/Chat.tsx) với API phiên và nguồn đã merge. | FE `9e91b50`, không có PR chat FE mới | [#39](https://github.com/ThoKhang/CNM-be/pull/39) · `668fa96` | Lint, build và 139/139 bài đạt. Chat vẫn dùng dữ liệu mẫu. | [Nối phiên và tin](#sau-merge-2912), báo riêng các phần chờ BE. |
 | 29/12/2026 · **Rà soát sau BE #44** | FE-TK-1 đến FE-TK-6 | Trang tư vấn và lịch sử đang chạy mẫu. Nhiệm vụ đầu tiên là gửi một lượt tư vấn thật và đọc lại sau khi tải trang. | [2c1e769](https://github.com/ThoKhang/CNM/commit/2c1e769) | [96a3c46](https://github.com/ThoKhang/CNM-be/commit/96a3c46) | FE đạt 162/162 bài Node, lint và build. Script Chrome chạy riêng. [Chi tiết và cách kiểm](#ra-soat-2912) | Khang nối API chat và luồng chuyển nhân viên. Minh Huy hỗ trợ kiểm phiên, Huỳnh và Đức Huy cùng kiểm thẻ xe và SKU. |
 | 30/12/2026 · **7A** | FE-TK-1, 2, 3, 5, 6 · K12 | [Nối chat và lịch sử với API](../../web/src/features/support/useChat.ts), thẻ SKU và nguồn | `8d00f3c` + thay đổi cục bộ | `82ae483` + 6F và CORS cục bộ | [Kiểm tra Chrome](../../web/scripts/check-chat.cjs), 168/168 bài FE, lint và build đạt | Tiếp tục giao diện, lịch sử nâng cao và bàn giao nhân viên. |
+| 30/12/2026 · **7B** | FE-TK-1, 2, 3 · K12 | [Tư vấn tại trang chủ](../../web/src/features/support/HomeChat.tsx), mở 3D và đọc nguồn trên thẻ | `bc951fc` + sửa cục bộ | `9ec15bc` + 7A.1 cục bộ | 172/172 bài FE, lint và build đạt. [Kịch bản 7B](../../web/scripts/check-home-chat.cjs) mở đúng phiên sáu tin. | Thử bàn phím điện thoại thật và kiểm tra lại sau khi ghép. |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -312,7 +326,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| FE-TK-T1 | — | — | — | Chưa chạy | — |
+| FE-TK-T1 · 30/12/2026 | Chrome 1366, 360 và 320 px. Hỏi xe đi học dưới 7 triệu, cao 175 cm, xem xe ngoài mức giá. | Giữ tiêu chí, mở đúng mẫu 3D và đoạn nguồn, không kết luận vừa cỡ khi thiếu bảng. | Đi Học 01 mở đúng phòng 3D, nguồn Giant Escape 3 hiện khung M. Mô phỏng nguồn 404 không hiện đoạn cũ. | Đạt trên dữ liệu thử | [7B](../../web/scripts/check-home-chat.cjs) · [7A.1](../../web/scripts/check-chat-budget.cjs) |
 | FE-TK-T2 | — | — | — | Chưa chạy | — |
 | FE-TK-T3 | — | — | — | Chưa chạy | — |
 | FE-TK-T4 | — | — | — | Chưa chạy | — |

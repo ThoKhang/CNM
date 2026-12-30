@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { criteria, isChatId, newTurn, readHistory, versions } from '../src/features/support/conversation.ts'
+import { budgetChoices, citationPath, citedText, criteria, isChatId, newTurn, readHistory, versions } from '../src/features/support/conversation.ts'
 
 const id = '18446744073709551614'
 const session = {
@@ -19,6 +19,52 @@ const bot = {
 }
 const signal = new AbortController().signal
 const page = (data, has_more = false) => ({ data, meta: { after_id: data.at(-1)?.ma_tin_nhan ?? '0', has_more } })
+
+test('Nhãn nguồn chỉ tra API nội bộ và lấy đúng đoạn trong đúng phiên bản', () => {
+  const ref = { ma_nguon: 'co-giant-escape-3', phien_ban: 1, ma_doan: id, duong_dan: 'https://example.org' }
+  const source = { ...ref, doan: [{ ma_doan: '1', noi_dung: 'Khác' }, { ma_doan: id, noi_dung: 'Đúng' }] }
+  assert.equal(citationPath(ref), '/api/v1/chat/knowledge/co-giant-escape-3/1')
+  assert.equal(citedText(ref, source), 'Đúng')
+  for (const change of [{ ma_nguon: '../me' }, { ma_doan: 1 }, { phien_ban: 0 }, { phien_ban: '1' }]) {
+    assert.throws(() => citationPath({ ...ref, ...change }))
+  }
+  for (const change of [{ ma_nguon: 'khac' }, { phien_ban: 2 }, { doan: [] }, { doan: [{ ma_doan: id, noi_dung: ' ' }] }]) {
+    assert.throws(() => citedText(ref, { ...source, ...change }))
+  }
+})
+
+test('Chỉ mời đổi ngân sách khi đúng phiên, đúng mức cũ và giá bán còn hợp lệ', () => {
+  const reply = { ...bot, ...versions(session), cho_xem_them: true }
+  assert.deepEqual(budgetChoices(session, reply), ['Giữ ngân sách', 'Xem xe ngoài ngân sách'])
+  const limitColor = { ...session, bo_loc: { ...session.bo_loc, mau_sac: 'Đỏ' } }
+  assert.deepEqual(budgetChoices(limitColor, { ...reply, che_do: 'khong_khop', san_pham: [] }),
+    ['Bỏ lọc màu', 'Xem xe ngoài ngân sách'])
+  assert.deepEqual(budgetChoices(limitColor, { ...reply, che_do: 'khong_khop', san_pham: [], cho_xem_them: false }),
+    ['Bỏ lọc màu'])
+  const offer = { ...reply, cho_xem_them: false, ngoai_ngan_sach: { moc_gia: 7000000, chenh_lech: 1490000 },
+    san_pham: [{ ...bot.san_pham[0], gia_ban: 8490000 }] }
+  assert.match(budgetChoices(session, offer)[1], /^Tối đa 8\.490\.000\s₫$/u)
+  for (const update of [
+    { phien_ban_ngu_canh: 1 }, { phien_ban_bo_loc: 1 }, { chi_doc: true }, { che_do: 'admin' },
+    { ma_phien_chat: '7' }, { bo_loc: {} }, { bo_loc: { ...session.bo_loc, gia_den: 6900000 } },
+  ]) assert.deepEqual(budgetChoices({ ...session, ...update }, offer), [])
+  for (const update of [{ san_pham: [] }, { san_pham: bot.san_pham }, { nguoi_gui: 'nguoi_dung' },
+    { san_pham: [{ ...offer.san_pham[0], con_hang: false }] }]) {
+    assert.deepEqual(budgetChoices(session, { ...offer, ...update }), [])
+  }
+  const equal = { ...offer, san_pham: bot.san_pham, ngoai_ngan_sach: { moc_gia: 7000000, chenh_lech: 0 } }
+  assert.equal(budgetChoices(session, equal).length, 2)
+  assert.deepEqual(budgetChoices({ ...session, bo_loc: { ...session.bo_loc, gom_gia_den: true } }, equal), [])
+})
+
+test('Không khôi phục xe tham khảo hay mức chênh lệch đã bị máy chủ gỡ khi tải lại', async () => {
+  const stored = { ...bot, san_pham: [], nguon: [], che_do: 'thieu_nguon' }
+  for (const extra of [{ mau_tham_khao: bot.san_pham }, { cho_xem_them: true },
+    { ngoai_ngan_sach: { moc_gia: 6900000, chenh_lech: 100000 } }]) {
+    const result = await readHistory(id, async () => page([stored]), signal, undefined, { ...stored, ...extra })
+    assert.equal(result.messages[0], stored)
+  }
+})
 
 test('Chat chỉ gửi trường được phép và hai phiên bản kể cả số 0', () => {
   const turn = newTurn(session, ' Xe đạp ', true)

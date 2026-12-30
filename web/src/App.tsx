@@ -27,6 +27,7 @@ import { Orders, OrderDetail, Reviews } from './features/orders/Orders'
 import { CustomerOrderDetail, CustomerOrders } from './features/orders/CustomerOrders'
 import { BuyNowCheckout } from './features/orders/BuyNowCheckout'
 import { Chat, History } from './features/support/Chat'
+import { HomeChat } from './features/support/HomeChat'
 import { Mail } from './features/support/Mail'
 
 const Admin = lazy(() => import('./features/admin/Admin'))
@@ -67,7 +68,7 @@ function SessionRoutes() {
     <Suspense fallback={loading}>
       <Routes>
         <Route element={<ShopLayout />}>
-          <Route index element={<Storefront />} />
+          <Route index element={<><Storefront /><HomeChat /></>} />
           <Route path="/xe-3d/:slug?" element={<Showroom />} />
           <Route path="/gioi-thieu" element={<About />} />
           <Route path="/xe-dap" element={<Catalog />} />

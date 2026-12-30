@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { ApiError, getSessionEpoch } from '../../lib/http'
 import { useAuth } from '../auth/useAuth'
 import { clearMemory, createSession, listSessions, loadRoom, sendMessage } from './api'
@@ -41,9 +40,7 @@ function problem(error: unknown): Problem {
   }
 }
 
-export function useChat() {
-  const [params, navigate] = useSearchParams()
-  const selected = params.get('phien') ?? 'moi'
+export function useChat(selected: string, onCreated: (id: string) => void) {
   const { isCurrentSession } = useAuth()
   const queries = useQueryClient()
   const [room, setRoom] = useState<Room | null>(null)
@@ -119,7 +116,7 @@ export function useChat() {
   }
 
   const open = useEffectEvent((id: string) => {
-    // Đổi URL sau khi tạo phiên không được hủy tin đầu tiên đang gửi.
+    // Ghi nhận mã phiên mới không được hủy tin đầu tiên đang gửi.
     if (created.current === id) {
       created.current = null
       return
@@ -176,7 +173,7 @@ export function useChat() {
         base = { session, messages: [], cursor: '0' }
         setRoom(base)
         created.current = session.ma_phien_chat
-        navigate({ phien: session.ma_phien_chat }, { replace: true })
+        onCreated(session.ma_phien_chat)
         refreshList()
       }
       const id = base.session.ma_phien_chat
@@ -194,10 +191,10 @@ export function useChat() {
         if (!current(signal)) return
         sent = true
         setRetry(null)
-        setDraft('')
         // Tin bot trả về không chứa ID tin của khách. Đọc phần mới để lấy đúng hai ID.
         const next = await loadRoom(id, signal, base, reply)
         if (!current(signal)) return
+        setDraft('')
         setRoom(next)
       }
       refreshList()
@@ -212,7 +209,10 @@ export function useChat() {
       }
       if (!sent && turn && (!status || status >= 500 || status === 429)) setRetry(turn)
       report(error, sent || action === 'forget' && (!status || status >= 500))
-      if (sent) setNotice('Tin đã được gửi. Tải lại để xem câu trả lời.')
+      if (sent) {
+        setDraft('')
+        setNotice('Tin đã được gửi. Tải lại để xem câu trả lời.')
+      }
     } finally {
       finish(signal)
     }
@@ -221,6 +221,6 @@ export function useChat() {
   return {
     selected, room, activity, issue, notice, locked, wait, draft, edit, retry, consent, setConsent,
     send: (input?: string) => change('send', input), forget: () => change('forget'),
-    reload: () => reload(selected), select: (phien: string) => navigate({ phien }),
+    reload: () => reload(selected),
   }
 }

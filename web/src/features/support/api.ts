@@ -1,8 +1,14 @@
 import { http } from '../../lib/http'
-import { isChatId, readHistory, versions } from './conversation'
-import type { ChatMessage, ChatSession, ChatTurn, HistoryPage, Room } from './conversation'
+import { citationPath, citedText, isChatId, readHistory, versions } from './conversation'
+import type { ChatMessage, ChatSession, ChatTurn, Citation, HistoryPage, Room } from './conversation'
 
 const sessions = '/api/v1/chat/sessions'
+
+export async function loadCitation(ref: Citation, signal: AbortSignal) {
+  const { data } = await http.get(citationPath(ref), { signal })
+  return citedText(ref, data.data)
+}
+
 type SessionPage = { data: ChatSession[]; meta: { page: number; last_page: number } }
 
 function path(id: string) {

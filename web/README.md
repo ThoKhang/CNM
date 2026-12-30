@@ -55,6 +55,29 @@ Nếu mất phản hồi, bấm **Gửi lại** để dùng lại mã yêu cầu
 
 **Kiểm thử tự động** · Chạy `npm.cmd test` trong `CNM/web`. Để kiểm tra trên Chrome, dùng [check-chat.cjs](scripts/check-chat.cjs) với `playwright-core` đã cài và FE trỏ vào **API thử riêng**. Ví dụ chạy `node scripts/check-chat.cjs http://localhost:5174` nếu Vite thử đang ở cổng 5174. Kịch bản ghi một phiên khách với 14 tin, cần đủ hạn mức ghi và dữ liệu mẫu gồm Giant Talon 2, Trek Marlin 5 Gen 3, Giant Escape 3 cùng các nguồn đã duyệt tương ứng. Kết quả phụ thuộc thứ tự xe và bộ dữ liệu thử.
 
+### Chat ngay trên trang chủ
+
+Mở [trang chủ VELO7](http://localhost:5173/) với phiên khách hoặc tài khoản khách hàng. Sau khi Laravel kiểm tra phiên, nút **Hỏi VELO7** hiện ở góc dưới bên phải. Trên điện thoại, nút chỉ hiện biểu tượng bong bóng chat. Nút này chỉ có ở trang chủ.
+
+1. Bấm nút chat, gõ thử một câu rồi bấm **–** hoặc **Esc**. Mở lại để kiểm tra bản nháp. Mở khung chat chưa tạo phiên trên máy chủ.
+2. Gửi **Đi học dưới 7 triệu**. Thử thu nhỏ khi đang chờ. Khi có phản hồi, nút chat hiện chấm báo. Mở lại rồi hỏi **Tôi cao 1m75, tôi nên đi xe nào?**. Kiểm tra mức giá và chiều cao ở đầu khung. URL trang chủ vẫn giữ nguyên.
+3. Chọn thẻ xe để xem đúng biến thể trong tab mới. **Xem 3D** chỉ hiện trên thẻ có mô hình do API xác nhận và phòng 3D hỗ trợ. Khi có nhãn nguồn, bấm nhãn để đọc đúng đoạn trích. Nếu nguồn không còn được công bố, hãy hỏi lại để lấy thông tin mới.
+4. Bấm biểu tượng mở rộng để tiếp tục đúng phiên trên [trang tư vấn](http://localhost:5173/tu-van). Gửi hoặc xóa bản nháp trước khi chuyển. Bấm **+** nếu muốn bắt đầu cuộc trò chuyện khác.
+
+Khung chat giữ nội dung đang soạn khi thu nhỏ trên cùng trang. Khi tải lại hoặc rời trang, bản nháp sẽ mất. Tin đã gửi có thể mở lại trong **Lịch sử** của trang tư vấn bằng đúng phiên khách hoặc tài khoản. Tùy chọn **Tra kho tri thức cho câu này** mặc định tắt, áp dụng cho từng tin.
+
+Kịch bản [Chrome 7B](scripts/check-home-chat.cjs) dùng cùng môi trường thử riêng và bộ dữ liệu như 7A.1 bên dưới. Chạy `node scripts/check-home-chat.cjs http://localhost:5173 http://localhost:8186` trong `CNM/web`. Cần hạn mức cho một phiên và ba lượt gửi. Kịch bản thử nguồn thật, sau đó giả lập nguồn hết hiệu lực. Đợi hạn mức ghi phục hồi nếu vừa chạy 7A.1.
+
+### Thử tư vấn theo ngân sách và chiều cao
+
+Mở [cuộc trò chuyện mới](http://localhost:5173/tu-van?phien=moi). Không cần chọn tra kho tri thức cho luồng này.
+
+1. Gửi **Đi học dưới 7 triệu**, **Tôi cao 1m75, tôi nên đi xe nào?** rồi **Tôi muốn một chiếc xe đẹp để đi học**. Mở danh sách tham khảo để xem lại từng xe. Khi chưa có bảng cỡ, các dòng này chỉ giúp xem màu sắc, nhãn khung và giá bán.
+2. Chọn **Xem xe ngoài ngân sách** để xem một phương án cùng số tiền chênh lệch. Nếu xe có bảng cỡ, hãy kiểm tra tên nguồn bên dưới thẻ. Giá trần cũ vẫn ở đầu cuộc trò chuyện.
+3. Chọn **Giữ ngân sách** để quay về mức ban đầu. Chọn **Tối đa …** nếu muốn dùng giá của xe đang xem làm mức mới. Có thể gõ một mức khác. Khi danh sách trống, nút như **Bỏ lọc màu** cho phép thử lại với cùng ngân sách và chiều cao.
+
+Để chạy [kịch bản Chrome 7A.1](scripts/check-chat-budget.cjs), dùng Chrome, `playwright-core`, React gọi mặc định tới `localhost:8080` và một Laravel thử riêng cho phép origin của React. Ví dụ chạy `node scripts/check-chat-budget.cjs http://localhost:5173 http://localhost:8186` trong `CNM/web`. Kịch bản chuyển các yêu cầu tới API thử tại cổng 8186 trong riêng trình duyệt kiểm thử. Cần danh mục và showroom mẫu, bảng cỡ Giant Escape 3 đã duyệt, cùng hạn mức cho một phiên và chín lượt gửi. Không chạy với dữ liệu dùng chung.
+
 ### Xem xe 3D
 
 Có thể mở trực tiếp [Aero R1 Carbon](http://localhost:5173/xe-3d/aero-r1), chọn mẫu khác ở dải ảnh dưới khung xe hoặc bấm **3D** trên thẻ xe. Trên trang chi tiết, dùng **Xem 3D** để đổi giữa ảnh và mô hình.
