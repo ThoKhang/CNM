@@ -4,6 +4,7 @@ import { ArrowRight, CreditCard, MapPin, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { Empty, Field } from '../../components/UI'
 import { PaymentMethods } from '../payment/PaymentMethods'
+import { checkoutMethod } from '../payment/methods'
 import { paymentMode } from '../payment/mode'
 import { orderPaymentPath, shouldPayNow } from '../payment/status'
 import type { Address } from '../../demo'
@@ -257,6 +258,10 @@ function CheckoutSession({ owner, recipient, selection, back, children }: Checko
               <small>{isExpired ? 'Báo giá đã hết hạn.' : `Báo giá có hiệu lực đến ${orderDate(currentQuote.het_han)}.`}</small>
             </>
           ) : <p className="muted">Xem báo giá để biết phí giao hàng và số tiền cần thanh toán.</p>}
+          <div className="pay-method-confirm">
+            <p><span>Thanh toán bằng</span><strong>{checkoutMethod.name}</strong></p>
+            <small>Bấm Đặt hàng chưa trừ tiền. Bạn được chuyển tới bước thanh toán của đơn để mở trang Stripe.</small>
+          </div>
           {currentQuote && !isExpired ? (
             <button className="primary" disabled={!canQuote || submitting} onClick={placeOrder}>Đặt hàng <ArrowRight size={18} /></button>
           ) : (

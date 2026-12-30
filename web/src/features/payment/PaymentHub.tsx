@@ -163,6 +163,7 @@ export function PaymentHub() {
             <p className="muted">Chỉ có ở chế độ mô phỏng. Dữ liệu lưu trong trình duyệt nên dùng chung giữa các tab.</p>
             <div className="actions">
               <button className="secondary" onClick={() => demo('fail_next_checkout')}>Mất phản hồi ở lần tạo phiên tới</button>
+              <button className="secondary" onClick={() => demo('stripe_not_ready')}>Bật/tắt Stripe chưa sẵn sàng (503)</button>
               <button className="secondary" onClick={() => demo('expire_open_sessions')}>Cho phiên đang mở hết hạn ngay</button>
               <button className="secondary" onClick={() => demo('late_payment', 'XD-20261226-0003')}>Tiền đến muộn cho đơn 0003</button>
               <button className="secondary" onClick={() => demo('stripe_unreachable')}>Bật/tắt Stripe không trả lời</button>
