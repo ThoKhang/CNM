@@ -58,6 +58,8 @@ export function abortSessionRequests() {
 }
 
 function isPrivateRequest(config: AxiosRequestConfig) {
+  // Cùng phạm vi công khai với query store-home khi /me xác nhận phiên khách.
+  if (config.method === 'get' && config.url === '/api/v1/home') return false
   return /^\/api\/v1\/(?!products\b|health\b|categories\b|brands\b)/.test(config.url ?? '')
 }
 

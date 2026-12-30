@@ -7,16 +7,58 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Chi tiết xe và quản trị SKU đã hoạt động. Cần sửa dữ liệu kiểm thử ảnh và nối quản trị ảnh, kho. |
+| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Chi tiết xe và phóng ảnh đã chạy. Quản trị kho, lịch sử và ảnh còn hiển thị dữ liệu mẫu dù đã có API. |
 | Người duyệt đề xuất | Trần Công Huy (CH) |
 | Tên dùng trên nhánh | `duchuy` |
 | Nhánh FE mẫu | `featurefe/duchuy-quanlysanpham` |
 | Commit và tiêu đề PR mẫu | `featurefe/duchuy-quanlysanpham: Đọc và cập nhật sản phẩm quản trị qua API` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Đức Huy ghép API kho với giao diện, thử giành SKU cuối với Công Huy, kiểm danh mục với Huỳnh. |
+| Phối hợp trong buổi tới | Cùng Công Huy kiểm giữ và trả hàng. Huỳnh kiểm bộ lọc. Khang dùng cùng SKU, màu và trạng thái bán khi đối chiếu chat. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Việc cần làm sau khi ghép develop · 30/12/2026
+
+**Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
+
+**Kết quả đã ghi nhận** · [FE #36](https://github.com/ThoKhang/CNM/pull/36) đã cập nhật kịch bản kiểm tra chi tiết xe. Kiểm tra phóng ảnh đạt ở 360, 768 và 1280 px. Các màn quản trị kho và ảnh còn dùng dữ liệu mẫu.
+
+**Tiến độ chung của Trương Đức Huy ở hai repo** · 31/48 mục có luồng chính, 17 mục làm một phần, 0 mục thiếu tích hợp. Ước tính **82,3%** khi mỗi mục một phần tính 0,5 điểm. Đây là số liệu rà soát kỹ thuật, chưa có xác nhận nghiệm thu.
+
+- Đang làm hoặc còn phải kiểm chứng · K06-01, K06-06, A07-06, A08-01 → A08-06, A09-01 → A09-08.
+
+### 1. Thay kho mẫu bằng API quản trị · A09-01 → A09-08
+
+- [ ] Đăng nhập admin, mở `/admin/kho` và `/admin/kho/lich-su`. [Stock](../../web/src/features/admin/Manage.tsx#L154) đang lấy dữ liệu mẫu. So tab Network với `GET /api/v1/admin/inventory` trên cùng máy. Số 129 là tổng của bản thử cài mới, không dùng làm hằng số cho mọi máy.
+- [ ] Tạo lớp gọi API theo [mẫu quản lý sản phẩm](../../web/src/features/admin/products/api.ts). Truyền `q`, `trang_thai_ton`, `page`, `per_page`. Hỗ trợ `tat_ca`, `con_hang`, `sap_het`, `het_hang`. Khi đổi lọc, đưa về trang đầu và bỏ phản hồi của bộ lọc cũ. Phân biệt hết tồn với ngừng bán.
+- [ ] Chọn đúng `ma_bien_the` rồi gọi `POST /api/v1/admin/inventory/{variant}/movements` với `loai_bien_dong`, `so_luong_thay_doi` và `ghi_chu`. Nhập kho dùng số nguyên dương, điều chỉnh dùng mức tăng hoặc giảm khác 0. Khóa nút khi gửi, giữ dữ liệu nếu 422 và đọc lại khi mất phản hồi trước khi thử tiếp.
+- [ ] Sau lưu, làm mới danh sách và `GET /api/v1/admin/inventory/{variant}/history`. Thử nhập 2, điều chỉnh −1, giảm vượt tồn và hủy đơn giữ một xe. Kiểm tồn đầu, cuối, lý do và mã đơn ở tab thứ hai. Không hiện số mẫu khi gặp 403 hoặc lỗi mạng.
+
+### 2. Quản trị ảnh và màu của từng SKU · A08, A07-06, K06-01, K06-06
+
+- [ ] Thay [DemoProductImages](../../web/src/features/admin/Manage.tsx#L37) trong [Admin.tsx](../../web/src/features/admin/Admin.tsx#L41) bằng màn đọc và tải nhiều ảnh qua `/api/v1/admin/products/{product}/images`. Hỗ trợ sửa, gán biến thể, chọn ảnh chính, đổi thứ tự và xóa có xác nhận bằng API từng ảnh.
+- [ ] Chọn hai màu có ảnh khác nhau, đổi qua lại, kiểm ảnh chính và thu phóng. Với SKU chưa có ảnh riêng, dùng ảnh chung của đúng sản phẩm. Xác nhận khi tắt bán hoặc đổi màu, thẻ xe và lựa chọn mua đồng bộ sau tải lại.
+
+### Kiểm tra và bàn giao FE-DH
+
+Chạy trong [CNM/web](../../web/README.md) sau khi cài phụ thuộc.
+
+```powershell
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+node scripts/check-product.cjs --images-only
+```
+
+Lệnh kiểm ảnh cần Chrome, `playwright-core` và web đang chạy ở `localhost:5173`. Hai script [biến thể](../../web/scripts/check-admin-variants.cjs) và [tùy chọn](../../web/scripts/check-product-options.cjs) cần Chromium tương thích. Lưu thêm ảnh kho cùng dữ liệu API trước và sau. Kết quả giả lập giỏ không thay thế bước kiểm với Laravel.
+
+Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặc SHA hai repo, ca đạt và ca còn lỗi. Che dữ liệu cá nhân, khóa và thông tin phiên. Theo B05, nếu có thêm thư viện hoặc tài sản, ghi nguồn và cập nhật hướng dẫn cài đặt trong PR.
+
+---
+
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+
 <a id="ra-soat-2912"></a>
 
 ## Sau khi ghép BE #44 · 29/12/2026
@@ -288,7 +330,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Đức Huy
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Xem hướng dẫn sau BE #44](#hien-tai). Dòng rà soát tích hợp do người kiểm tra ghi, thành viên tự bổ sung kết quả và PR khi hoàn thành.
+**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -296,6 +338,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-DH · K06, A07, A08, A09 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Zoom đạt tại 360, 768 và 1280 px. Kho hiển thị 7 dòng và 4 dòng lịch sử, API có 129 SKU trên dữ liệu thử. | Nối kho và quản trị ảnh rồi kiểm dữ liệu sau khi tải lại. |
 | 25/12/2026 09:32 | FE-DH-1 · K06-01–11 và K06-13 | Chi tiết đọc API, gallery và chọn SKU | 81d3af7 + thay đổi DH cục bộ | b2c2a32 + thay đổi DH cục bộ | Chrome, xem dưới | Chờ ghép và duyệt, chưa tạo PR |
 | 25/12/2026 · **Kiểm tra chung** | FE-DH-1, 3 · K06 | Ghép `c74e5e6` qua `11fc21a` | `7954182` | `7dcdc53` | 3/3 bài đạt, đã thử ảnh và hai biến thể với API | Nối quản trị, giỏ và đánh giá |
 | 27/12/2026 · **Kiểm tra chung** | FE-DH-1, 2, 3, 4, 6 · K06, A06, H03 | Kiểm tra chi tiết, quản trị, giỏ và kho | `41d2179` | `14af319` gồm #14, #13 | Trang xe đạt ở 3 kích thước. Mẫu tạo qua API không hiện ở admin | Nối danh sách và form trước, phối hợp thử giỏ và kho |

@@ -10,6 +10,7 @@ import { http } from '../../lib/http'
 import { loginRedirect } from '../auth/loginRedirect'
 import { CartApiError, cartApi, isDemoCart } from '../cart/api'
 import { useCartMutation } from '../cart/queries'
+import { fetchProductReviews } from '../orders/reviewApi'
 import { Favorite } from './ShopPanels'
 import { Explore } from './Explore'
 import { ColorDot } from './ColorDot'
@@ -456,19 +457,62 @@ function DemoPurchase({ product, active }: { product: ProductData; active: Sku }
 }
 
 function Reviews({ product }: { product: ProductData }) {
-  const { reviews } = useDemo()
-  const rows = reviews.filter((r) => product.bien_the.some((v) => v.ma_sku === r.sku))
+  const [starFilter, setStarFilter] = useState<number | undefined>(undefined)
+  const query = useQuery({
+    queryKey: ['product-reviews', product.duong_dan_tinh, starFilter ?? 'all'],
+    queryFn: () => fetchProductReviews(product.duong_dan_tinh, { so_sao: starFilter }),
+  })
+  const summary = query.data?.summary
+  const rows = query.data?.data ?? []
+
   return (
     <section id="danh-gia" className="details">
       <h2>Đánh giá</h2>
-      <p>Chưa kết nối đánh giá từ cửa hàng.</p>
-      {rows.map((r) => (
-        <div className="review" key={r.id}>
-          <b>Nhận xét thử</b>
-          <Stars value={r.stars} />
-          <p>{r.text}</p>
+      {summary && (
+        <div className="actions">
+          <strong>{summary.so_sao_trung_binh.toFixed(1)} / 5</strong>
+          <Stars value={Math.round(summary.so_sao_trung_binh)} />
+          <span className="muted">({summary.tong_danh_gia} đánh giá)</span>
         </div>
-      ))}
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          className={starFilter === undefined ? 'primary' : 'secondary'}
+          onClick={() => setStarFilter(undefined)}
+        >
+          Tất cả
+        </button>
+        {[5, 4, 3, 2, 1].map((star) => (
+          <button
+            key={star}
+            type="button"
+            className={starFilter === star ? 'primary' : 'secondary'}
+            onClick={() => setStarFilter(star)}
+          >
+            {star} sao{summary ? ` (${summary.thong_ke_sao[String(star)] ?? 0})` : ''}
+          </button>
+        ))}
+      </div>
+      {query.isPending ? (
+        <p role="status">Đang tải đánh giá…</p>
+      ) : query.isError ? (
+        <Retry retry={() => query.refetch()} />
+      ) : !rows.length ? (
+        <p className="muted">Chưa có đánh giá nào phù hợp.</p>
+      ) : (
+        rows.map((r) => (
+          <div className="review" key={r.ma_danh_gia}>
+            <div className="row">
+              <b>{r.ten_nguoi_danh_gia}</b>
+              <small className="muted">{new Date(r.ngay_tao).toLocaleDateString('vi-VN')}</small>
+            </div>
+            <Stars value={r.so_sao} />
+            {r.thong_tin_bien_the && <small className="muted">{r.thong_tin_bien_the}</small>}
+            {r.noi_dung_danh_gia && <p>{r.noi_dung_danh_gia}</p>}
+          </div>
+        ))
+      )}
     </section>
   )
 }

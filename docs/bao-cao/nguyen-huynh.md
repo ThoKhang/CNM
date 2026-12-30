@@ -7,16 +7,57 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Trang chủ, bộ lọc và dashboard đã dùng API. Cần kiểm kết quả đến trễ và đối chiếu đủ 13 tiêu chí A02. |
+| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Chưa thấy lỗi chặn mua xe trong danh mục. Cần xác nhận hiển thị kỳ thống kê, thu hoàn khác ngày và lọc sau đổi dữ liệu. |
 | Người duyệt đề xuất | Trương Đức Huy (DH) |
 | Tên dùng trên nhánh | `nguyenhuynh` |
 | Nhánh FE mẫu | `featurefe/nguyenhuynh-timkiem` |
 | Commit và tiêu đề PR mẫu | `featurefe/nguyenhuynh-timkiem: Giữ bộ lọc xe khi chuyển trang` |
 | Giờ dự kiến | 22 giờ FE ở mức cơ sở, tổng hai repo 44–58 giờ |
-| Phối hợp trong buổi tới | Huỳnh kiểm giao diện lọc với Đức Huy, đối chiếu biến thể với Khang và kỳ thu hoàn với Quốc. |
+| Phối hợp trong buổi tới | Quốc cung cấp giao dịch thử. Đức Huy chốt SKU mẫu. Khang đối chiếu tìm tiền tố và widget chat ở trang chủ. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Việc cần làm sau khi ghép develop · 30/12/2026
+
+**Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
+
+**Kết quả đã ghi nhận** · Trang chủ, danh sách, lọc xe và dashboard đã dùng API. [BE #48](https://github.com/ThoKhang/CNM-be/pull/48) lưu bằng chứng 13 tiêu chí thống kê trên bộ dữ liệu thử trước đợt ghép. Cần đối chiếu lại với giao dịch của Quốc.
+
+**Tiến độ chung của Nguyễn Huỳnh ở hai repo** · 47/50 mục có luồng chính, 3 mục làm một phần, 0 mục thiếu tích hợp. Ước tính **97,0%** khi mỗi mục một phần tính 0,5 điểm. Đây là số liệu rà soát kỹ thuật, chưa có xác nhận nghiệm thu.
+
+- Đang làm hoặc còn phải kiểm chứng · A02-01, A02-10, A02-12.
+
+### 1. Xác nhận ba tiêu chí còn mở · A02-01, A02-10, A02-12
+
+- [ ] Dùng [biên bản bàn giao của Huỳnh](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/nh/ban-giao-30-12.md) làm mốc. PR BE #48 bổ sung minh chứng của phiên bản trước. Chạy lại trên phiên bản hiện tại, ghi cả khoảng ngày và bộ dữ liệu.
+- [ ] Trong [AdminDashboard](../../web/src/features/admin/AdminDashboard.tsx#L52), chọn khoảng 366 ngày gồm hai đầu, sau đó tăng thêm một ngày. Kỳ đầu cần trả 200. Kỳ 367 ngày trả 422 cho `den_ngay`. Hiện thông báo ở dưới cả biểu mẫu. Đây là điểm cần thống nhất về cách hiển thị. Nếu nhóm chọn hiển thị sát trường, đọc `error.errors.den_ngay` và gắn mô tả lỗi với ô “Đến ngày”. Giữ cảnh báo chung cho lỗi mạng.
+- [ ] Sửa ngày về hợp lệ rồi gửi lại. Kiểm hết cảnh báo, không còn biểu đồ kỳ cũ gắn với ngày mới. Thử ở 390 và 1280 px. Dùng mẫu thu 1.500.000 ₫ ngày 28/12 và hoàn 200.000 ₫ ngày 29/12. Kiểm riêng từng ngày lần lượt 1.500.000 ₫ và −200.000 ₫, tổng hai ngày 1.300.000 ₫. Cùng Quốc đối chiếu một ca khác bằng giao dịch Sandbox khi có.
+
+### 2. Kiểm lại trang chủ và danh mục sau khi đổi bộ mẫu · K04, K05
+
+- [ ] Tại [Storefront](../../web/src/features/catalog/Storefront.tsx) và [useCatalog](../../web/src/features/catalog/useCatalog.ts), chọn lọc 27,5″ khi đang ở trang 2. URL và truy vấn cần dùng `27.5`, giữ điều kiện còn hàng và về trang đầu. Đổi nhanh hãng, màu, khung và giá. Làm chậm yêu cầu đầu, mở chi tiết rồi Back. Kết quả cuối phải khớp bộ lọc và URL.
+- [ ] Tìm `DH01-DEN-` trên danh sách và chat. Danh sách đã trả Đi Học 01. Gửi Khang tập SKU đúng và trường hợp hết hàng để kiểm tra nhánh hiểu tiền tố bên chatbot.
+- [ ] Cùng Đức Huy kiểm [thẻ xe](../../web/src/features/catalog/CatalogCard.tsx) khi tắt SKU rẻ nhất. So giá, ảnh và liên kết biến thể. Tại [trang chủ](../../web/src/features/catalog/Home.tsx), kiểm thứ tự bán chạy theo số xe đã giao và thử mở widget chat trên màn nhỏ.
+
+### Kiểm tra và bàn giao FE-NH
+
+Chạy trong [CNM/web](../../web/README.md) sau khi cài phụ thuộc.
+
+```powershell
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+```
+
+Bổ sung ca lọc vào [catalog.test.mjs](../../web/tests/catalog.test.mjs) và [catalog-api.test.mjs](../../web/tests/catalog-api.test.mjs) nếu phát hiện sai khác. Ghi ảnh hai kích thước, URL, phản hồi lọc và đối chiếu từng cột với số liệu API.
+
+Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặc SHA hai repo, ca đạt và ca còn lỗi. Che dữ liệu cá nhân, khóa và thông tin phiên. Theo B05, nếu có thêm thư viện hoặc tài sản, ghi nguồn và cập nhật hướng dẫn cài đặt trong PR.
+
+---
+
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+
 <a id="ra-soat-2912"></a>
 
 ## Sau khi ghép BE #44 · 29/12/2026
@@ -243,7 +284,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Nguyễn Huỳnh qu
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Xem hướng dẫn sau BE #44](#hien-tai). Dòng rà soát tích hợp do người kiểm tra ghi, thành viên tự bổ sung kết quả và PR khi hoàn thành.
+**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -251,6 +292,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-NH · A02, K04, K05 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Có biên bản 13 tiêu chí. Lỗi khoảng ngày đang hiển thị dưới form. Danh sách tìm được DH01-DEN-. | Kiểm lại số thu ròng, màn hình nhỏ và bộ lọc trên dữ liệu mới. |
 | 20/12/2026 19:49 (UTC+7) | FE-NH-1 · Khung React dùng chung | [Hướng dẫn thêm route](../../web/README.md#5-thêm-một-route) và kiểm tra kết nối trên khung React hiện có | `0efff04` | `1ed5db5` (local) | Lint, build và 7/7 test đạt. Chrome mở được `/`, `/admin` và `/kiem-tra`. | Chờ duyệt |
 | 25/12/2026 · **Kiểm tra chung** | FE-NH-1, 3, 6 · K05 | Đối chiếu `0efff04`, `742a6a3` với danh sách xe | `7954182` | `7dcdc53` | Health 200, 6 bài tìm và lọc cục bộ đạt | Chờ API danh sách và phân trang |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-NH-1 đến FE-NH-6 · K04, K05, A02, A04, A05 | [Đối chiếu liên kết xe và phụ kiện với API chi tiết](#sau-6-pr) | `c274890` | `d6ff801` | 6 slug mẫu trả 404, giant-contend-3 trả 200. | Nối trang chủ, danh sách, phân loại và dashboard. |

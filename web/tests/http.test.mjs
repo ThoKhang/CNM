@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { AxiosError, isAxiosError, isCancel } from 'axios'
 import { runnerImport } from 'vite'
 
-const { module: { http, ApiError, setUnauthorizedHandler } } =
+const { module: { http, ApiError, setUnauthorizedHandler, abortSessionRequests } } =
   await runnerImport('./src/lib/http.ts', { configFile: false })
 
 const cookie = '/sanctum/csrf-cookie'
@@ -20,6 +20,16 @@ function simulate(t, respond) {
   t.after(() => { http.defaults.adapter = previous })
   return calls
 }
+
+test('Đổi phiên trong khi tải trang chủ giữ GET công khai và hủy truy vấn chat', async t => {
+  simulate(t, () => {
+    abortSessionRequests()
+    return { status: 200 }
+  })
+  assert.equal((await http.get('/api/v1/home')).status, 200)
+  await assert.rejects(http.get('/api/v1/chat/sessions'), { isCanceled: true })
+  await assert.rejects(http.get('/api/v1/home/private'), { isCanceled: true })
+})
 
 test('419 chỉ thử lại một lần khi bật cờ, mỗi lượt lấy cookie mới', async t => {
   const calls = simulate(t, ({ url }) => ({ status: url === cookie ? 204 : 419 }))
