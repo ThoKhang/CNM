@@ -9,6 +9,12 @@ import { Heading, SummaryCard, Table } from './Layout'
 import { formatPrice, bikes, skuInfo } from '../catalog/sample'
 import { useAuth } from '../auth/useAuth'
 import { fetchAdminReviews } from '../orders/reviewApi'
+import {
+  EVENT_STATUS_LABELS,
+  MAIL_TYPE_LABELS,
+  fetchAdminMailLogDetail,
+  fetchAdminMailLogs,
+} from '../support/mailLogApi'
 import { ItemRow } from '../orders/Shopping'
 import { Progress } from '../orders/Orders'
 import { BikeImage } from '../catalog/ShopPanels'
@@ -355,10 +361,238 @@ export function Ratings() {
   )
 }
 export function MailLog() {
-  const [i, select] = useState(0)
+  const { isAdmin } = useAuth()
+  const [selectedIdx, select] = useState(0)
   const [retried, retry] = useState(false)
+  const [maSuKien, setMaSuKien] = useState('')
+  const [loaiThu, setLoaiThu] = useState('')
+  const [trangThaiGui, setTrangThaiGui] = useState('')
+  const [trangThaiSuKien, setTrangThaiSuKien] = useState('')
+  const [maDonHang, setMaDonHang] = useState('')
+  const [page, setPage] = useState(1)
+
+  const mailLogsQuery = useQuery({
+    queryKey: ['admin-mail-logs', maSuKien, loaiThu, trangThaiGui, trangThaiSuKien, maDonHang, page],
+    queryFn: () =>
+      fetchAdminMailLogs({
+        ma_su_kien: maSuKien || undefined,
+        loai_mau_mail: loaiThu || undefined,
+        trang_thai_gui: trangThaiGui || undefined,
+        trang_thai_su_kien: trangThaiSuKien || undefined,
+        ma_don_hang: maDonHang || undefined,
+        page,
+      }),
+    enabled: isAdmin,
+  })
+
+  const apiRows = mailLogsQuery.data?.data ?? []
+  const selectedRow = apiRows[selectedIdx] ?? apiRows[0]
+  const detailQuery = useQuery({
+    queryKey: ['admin-mail-log-detail', selectedRow?.ma_lich_su_mail ?? ''],
+    queryFn: () => fetchAdminMailLogDetail(selectedRow!.ma_lich_su_mail),
+    enabled: Boolean(isAdmin && selectedRow?.ma_lich_su_mail),
+  })
+
+  if (isAdmin) {
+    const meta = mailLogsQuery.data?.meta
+    const detail = detailQuery.data
+    return (
+      <>
+        <Heading
+          action={
+            <Link className="primary" to="/email/xac-thuc">
+              <Mail size={18} />
+              Xem mẫu email
+            </Link>
+          }
+        >
+          Lịch sử gửi email
+        </Heading>
+        <div className="panel">
+          <div className="actions">
+            <Field title="Mã sự kiện">
+              <input
+                value={maSuKien}
+                placeholder="Lọc theo mã sự kiện"
+                onChange={(e) => {
+                  setMaSuKien(e.target.value)
+                  setPage(1)
+                  select(0)
+                }}
+              />
+            </Field>
+            <Field title="Mã đơn hàng">
+              <input
+                value={maDonHang}
+                placeholder="Ví dụ: 101"
+                onChange={(e) => {
+                  setMaDonHang(e.target.value)
+                  setPage(1)
+                  select(0)
+                }}
+              />
+            </Field>
+            <Field title="Loại thư">
+              <select
+                value={loaiThu}
+                onChange={(e) => {
+                  setLoaiThu(e.target.value)
+                  setPage(1)
+                  select(0)
+                }}
+              >
+                <option value="">Tất cả</option>
+                {Object.entries(MAIL_TYPE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </Field>
+            <Field title="Kết quả lượt gửi">
+              <select
+                value={trangThaiGui}
+                onChange={(e) => {
+                  setTrangThaiGui(e.target.value)
+                  setPage(1)
+                  select(0)
+                }}
+              >
+                <option value="">Tất cả</option>
+                <option value="thanh_cong">Thành công</option>
+                <option value="that_bai">Thất bại</option>
+              </select>
+            </Field>
+            <Field title="Trạng thái sự kiện">
+              <select
+                value={trangThaiSuKien}
+                onChange={(e) => {
+                  setTrangThaiSuKien(e.target.value)
+                  setPage(1)
+                  select(0)
+                }}
+              >
+                <option value="">Tất cả</option>
+                {Object.entries(EVENT_STATUS_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </div>
+        {mailLogsQuery.isPending && <p className="panel" role="status">Đang tải lịch sử gửi email…</p>}
+        {mailLogsQuery.isError && (
+          <p className="notice" role="alert">
+            Không thể tải nhật ký email từ máy chủ (kiểm tra quyền quản trị hoặc kết nối API).
+          </p>
+        )}
+        {!mailLogsQuery.isPending && !mailLogsQuery.isError && (
+          <>
+            <div className="panel">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Loại thư</th>
+                    <th>Người nhận</th>
+                    <th>Thời điểm</th>
+                    <th>Lần thử</th>
+                    <th>Kết quả</th>
+                    <th>Sự kiện</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {apiRows.map((m, idx) => (
+                    <tr
+                      key={m.ma_lich_su_mail}
+                      className={idx === selectedIdx ? 'active' : undefined}
+                      onClick={() => select(idx)}
+                    >
+                      <td>{MAIL_TYPE_LABELS[m.loai_mau_mail] ?? m.loai_mau_mail}</td>
+                      <td>{m.email_nguoi_nhan}</td>
+                      <td>{new Date(m.thoi_gian_gui).toLocaleString('vi-VN')}</td>
+                      <td>{m.lan_thu ?? '—'}</td>
+                      <td>
+                        <Status>{m.trang_thai_gui === 'thanh_cong' ? 'Thành công' : 'Thất bại'}</Status>
+                      </td>
+                      <td>
+                        {m.trang_thai_su_kien
+                          ? (EVENT_STATUS_LABELS[m.trang_thai_su_kien] ?? m.trang_thai_su_kien)
+                          : 'Bản ghi cũ'}
+                      </td>
+                    </tr>
+                  ))}
+                  {!apiRows.length && (
+                    <tr>
+                      <td colSpan={6} className="muted">Chưa có bản ghi nhật ký email phù hợp.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              {meta && meta.last_page > 1 && (
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={meta.page <= 1}
+                    onClick={() => {
+                      setPage((p) => Math.max(1, p - 1))
+                      select(0)
+                    }}
+                  >
+                    Trang trước
+                  </button>
+                  <span className="muted">Trang {meta.page} / {meta.last_page}</span>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={meta.page >= meta.last_page}
+                    onClick={() => {
+                      setPage((p) => Math.min(meta.last_page, p + 1))
+                      select(0)
+                    }}
+                  >
+                    Trang sau
+                  </button>
+                </div>
+              )}
+            </div>
+            {selectedRow && (
+              <div className="panel">
+                <h3>
+                  Chi tiết　/　{MAIL_TYPE_LABELS[selectedRow.loai_mau_mail] ?? selectedRow.loai_mau_mail}
+                </h3>
+                <p className="muted">
+                  Mã sự kiện: {selectedRow.ma_su_kien ?? 'Không có'} · Người nhận: {selectedRow.email_nguoi_nhan}
+                </p>
+                {selectedRow.thong_bao_loi && (
+                  <p className="notice warn">{selectedRow.thong_bao_loi}</p>
+                )}
+                {detailQuery.isPending && <p className="muted">Đang tải các lần thử của sự kiện…</p>}
+                {detail && detail.cac_lan_thu.length > 0 && (
+                  <div className="stack">
+                    <strong>Các lần thử theo mã sự kiện ({detail.cac_lan_thu.length})</strong>
+                    {detail.cac_lan_thu.map((attempt) => (
+                      <div className="row" key={attempt.ma_lich_su_mail}>
+                        <span>
+                          Lần {attempt.lan_thu ?? '—'} ·{' '}
+                          {new Date(attempt.thoi_gian_gui).toLocaleString('vi-VN')}
+                        </span>
+                        <Status>
+                          {attempt.trang_thai_gui === 'thanh_cong' ? 'Thành công' : 'Thất bại'}
+                        </Status>
+                        <span className="muted">{attempt.thong_bao_loi ?? 'Không có lỗi'}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </>
+    )
+  }
+
   const list = [emails[1], emails[2], emails[0], ...emails.slice(3)]
-  const item = list[i]
+  const item = list[selectedIdx] || list[0]
   return (
     <>
       <Heading
@@ -375,7 +609,7 @@ export function MailLog() {
         columns={['Loại thư', 'Người nhận', 'Thời điểm', 'Số lần thử', 'Kết quả']}
         placeholder="Mã đơn hoặc email"
         filters={['Tất cả loại thư', 'Trạng thái gửi']}
-        selected={i}
+        selected={selectedIdx}
         onSelect={select}
         rows={list.map((m, j) => {
           const state = j || retried ? 'Đã gửi' : 'Thất bại'
@@ -399,7 +633,7 @@ export function MailLog() {
             Xem mẫu
           </Link>
         </div>
-        {i === 0 && !retried ? (
+        {selectedIdx === 0 && !retried ? (
           <>
             <p className="notice warn">Máy chủ gửi thư không phản hồi. Hệ thống đã thử 2 lần.</p>
             <button className="secondary end" onClick={() => retry(true)}>
