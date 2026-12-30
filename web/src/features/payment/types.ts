@@ -205,8 +205,12 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter
   }
 
+  get stripeUnavailable() {
+    return this.status === 503 && this.code === 'STRIPE_CHUA_SAN_SANG'
+  }
+
   /** Không biết yêu cầu đã tới BE hay chưa: giữ nguyên khóa khi gửi lại. */
   get uncertain() {
-    return this.status === 0 || this.status >= 500 && this.code !== 'STRIPE_TU_CHOI'
+    return this.status === 0 || this.status >= 500 && !this.stripeUnavailable && this.code !== 'STRIPE_TU_CHOI'
   }
 }

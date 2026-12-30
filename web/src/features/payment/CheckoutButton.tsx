@@ -121,7 +121,7 @@ export function CheckoutButton({ orderCode, view, refresh, onPending, onReady }:
         savePrivate(paymentKey(orderCode), owner, null)
         setHasPendingKey(false)
       }
-      onPending?.()
+      if (!(error instanceof ApiError && error.stripeUnavailable)) onPending?.()
     } finally {
       busy.current = false
     }

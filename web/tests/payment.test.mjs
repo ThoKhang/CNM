@@ -6,7 +6,8 @@ import {
   shouldPayNow, placedNotice, returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
-import { responseMessage } from '../src/features/payment/errors.ts'
+import { errorHint, responseMessage } from '../src/features/payment/errors.ts'
+import { ApiError } from '../src/features/payment/types.ts'
 import { itemCount, orderTitle, pickLinePhoto, productSlug, stripeProduct, stripeSubmitMessage, variantText } from '../src/features/payment/orderItems.ts'
 
 function memoryStorage() {
@@ -125,6 +126,22 @@ describe('Tiền đến muộn và lời nhắn khi quay về từ Stripe', () =
 })
 
 describe('Hai tab cùng mở phiên', () => {
+  test('503 thiếu cấu hình Stripe cho thử lại hoặc hủy, vẫn giữ khóa khi mất phản hồi', () => {
+    const unavailable = new ApiError(503, 'STRIPE_CHUA_SAN_SANG', 'Thông báo máy chủ')
+    assert.equal(unavailable.stripeUnavailable, true)
+    assert.equal(unavailable.uncertain, false)
+    assert.deepEqual(errorHint(unavailable), {
+      title: 'Thanh toán Stripe tạm thời chưa sẵn sàng.',
+      hint: 'Bạn có thể thử lại sau hoặc mở chi tiết để hủy đơn.',
+    })
+
+    const unknown = new ApiError(503, 'LOI_MAY_CHU', 'Máy chủ đang gặp sự cố.')
+    assert.equal(unknown.stripeUnavailable, false)
+    assert.equal(unknown.uncertain, true)
+    assert.equal(errorHint(unknown).title, unknown.message)
+    assert.equal(new ApiError(0, 'MAT_KET_NOI', 'Mất kết nối').uncertain, true)
+  })
+
   const creating = { http: 202, data: attempt({ trang_thai_phien: 'dang_tao' }) }
   const ready = { http: 200, data: attempt({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' }) }
   const script = (...results) => {

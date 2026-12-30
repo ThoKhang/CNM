@@ -12,6 +12,12 @@ export function responseMessage(status: number, code: unknown, message: unknown,
 /** Thông điệp lỗi an toàn cho người dùng: dùng message của BE, thêm hướng xử lý theo mã HTTP. */
 export function errorHint(error: unknown): { title: string; hint?: string } {
   if (!(error instanceof ApiError)) return { title: 'Đã xảy ra lỗi không xác định.' }
+  if (error.stripeUnavailable) {
+    return {
+      title: 'Thanh toán Stripe tạm thời chưa sẵn sàng.',
+      hint: 'Bạn có thể thử lại sau hoặc mở chi tiết để hủy đơn.',
+    }
+  }
   const hints: Record<number, string> = {
     0: 'Yêu cầu có thể đã tới máy chủ. Bấm "Kiểm tra lại" để đọc trạng thái trước khi thử lại.',
     401: 'Đăng nhập lại rồi mở lại trang này.',
