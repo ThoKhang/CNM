@@ -202,8 +202,16 @@ export function deriveCustomerView(result: OrderPayments, now = Date.now()): Cus
     // `creating`: BE gửi lại cùng khóa chống lặp cho lần thử chưa có phiên nên bấm tiếp là an toàn.
     && ['unpaid', 'open', 'creating', 'failed', 'expired'].includes(state)
 
-  return { state, ...VIEW_TEXT[state], canPay, current, settled }
+  const view = { state, ...VIEW_TEXT[state], canPay, current, settled }
+  // Stripe có thể báo hoàn thất bại sau khi đã báo thành công: khách từng thấy "Đã hoàn tiền" cần lời giải thích.
+  if (state === 'paid' && newestRefund(settled)?.trang_thai_hoan === 'that_bai') {
+    view.description = 'Khoản thu vẫn được ghi nhận. Lần hoàn tiền gần nhất không thành công, cửa hàng sẽ kiểm tra và xử lý lại.'
+  }
+  return view
 }
+
+const newestRefund = (payment: Payment | null) =>
+  [...(payment?.hoan_tien ?? [])].sort((a, b) => Number(b.ma_yeu_cau_hoan) - Number(a.ma_yeu_cau_hoan))[0]
 
 /** Stripe đã thu tiền, kể cả khoản không chốt hoặc đã hoàn. */
 export const isMoneyReceived = (state: CustomerState) => ['paid', 'refunding', 'refunded', 'late'].includes(state)

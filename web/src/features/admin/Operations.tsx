@@ -175,24 +175,29 @@ export function Ratings() {
   const { reviews } = useDemo()
   const [selectedIdx, select] = useState(0)
   const [q, setQ] = useState('')
+  const [productId, setProductId] = useState('')
   const [star, setStar] = useState<string>('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [page, setPage] = useState(1)
 
   const adminReviewsQuery = useQuery({
-    queryKey: ['admin-reviews', q, star, fromDate, toDate],
+    queryKey: ['admin-reviews', q, productId, star, fromDate, toDate, page],
     queryFn: () =>
       fetchAdminReviews({
         q: q || undefined,
+        ma_san_pham: productId || undefined,
         so_sao: star ? Number(star) : undefined,
         tu_ngay: fromDate || undefined,
         den_ngay: toDate || undefined,
+        page,
       }),
     enabled: isAdmin,
   })
 
   if (isAdmin) {
     const apiRows = adminReviewsQuery.data?.data ?? []
+    const meta = adminReviewsQuery.data?.meta
     const current = apiRows[selectedIdx] ?? apiRows[0]
     return (
       <>
@@ -205,6 +210,18 @@ export function Ratings() {
                 placeholder="Tìm nội dung, sản phẩm hoặc người viết"
                 onChange={(e) => {
                   setQ(e.target.value)
+                  setPage(1)
+                  select(0)
+                }}
+              />
+            </Field>
+            <Field title="Mã sản phẩm">
+              <input
+                value={productId}
+                placeholder="Ví dụ: 1"
+                onChange={(e) => {
+                  setProductId(e.target.value)
+                  setPage(1)
                   select(0)
                 }}
               />
@@ -214,6 +231,7 @@ export function Ratings() {
                 value={star}
                 onChange={(e) => {
                   setStar(e.target.value)
+                  setPage(1)
                   select(0)
                 }}
               >
@@ -229,6 +247,7 @@ export function Ratings() {
                 value={fromDate}
                 onChange={(e) => {
                   setFromDate(e.target.value)
+                  setPage(1)
                   select(0)
                 }}
               />
@@ -239,6 +258,7 @@ export function Ratings() {
                 value={toDate}
                 onChange={(e) => {
                   setToDate(e.target.value)
+                  setPage(1)
                   select(0)
                 }}
               />
@@ -281,6 +301,33 @@ export function Ratings() {
                   )}
                 </tbody>
               </table>
+              {meta && meta.last_page > 1 && (
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={meta.page <= 1}
+                    onClick={() => {
+                      setPage((p) => Math.max(1, p - 1))
+                      select(0)
+                    }}
+                  >
+                    Trang trước
+                  </button>
+                  <span className="muted">Trang {meta.page} / {meta.last_page}</span>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={meta.page >= meta.last_page}
+                    onClick={() => {
+                      setPage((p) => Math.min(meta.last_page, p + 1))
+                      select(0)
+                    }}
+                  >
+                    Trang sau
+                  </button>
+                </div>
+              )}
             </div>
             {current && (
               <div className="panel">
