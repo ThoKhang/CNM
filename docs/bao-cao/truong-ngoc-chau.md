@@ -7,18 +7,63 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Sửa mất dữ liệu hồ sơ và chọn sai dòng đánh giá trước khi nối hồ sơ admin và nhật ký thư. |
+| Trạng thái | **[Sau merge · 31/12/2026](#hien-tai)** · Đã sửa lưu hồ sơ và chặn chọn nhầm dòng. Các trang quản trị đã đọc API. Còn lỗi ngày Việt Nam và nút đánh giá sau khi gửi. |
 | Người duyệt đề xuất | Phạm Minh Huy (MH) |
 | Tên dùng trên nhánh | `ngocchau` |
 | Nhánh FE mẫu | `featurefe/ngocchau-lichsumail` |
 | Commit và tiêu đề PR mẫu | `featurefe/ngocchau-lichsumail: Đối chiếu lịch sử email theo từng lượt gửi` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Công Huy kiểm nút đánh giá theo từng dòng đơn. Minh Huy duyệt dữ liệu hồ sơ. Thống nhất phản hồi đánh giá và lịch sử thư với BE. |
+| Phối hợp trong buổi tới | Công Huy cung cấp dòng đơn. Minh Huy thử Mailtrap và gửi lại. Quốc xử lý Stripe. Châu phụ trách thư thật, gồm báo thu và hoàn. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
 
-## Việc cần làm sau khi ghép develop · 30/12/2026
+## Sửa ngày đánh giá, nhật ký thư và làm mới đơn sau khi gửi · 31/12/2026
+
+**Kiểm tra chung trên develop** · [FE 91af4a5](https://github.com/ThoKhang/CNM/commit/91af4a59e3d78cc9103d9beb3c3479f73478a52c) · [BE a6e655f](https://github.com/ThoKhang/CNM-be/commit/a6e655f085c46e37d5db46f7a15f3978d36444bd) · [Sáu mã việc FE](#pham-vi) · [Nhật ký](#bao-cao)
+
+**Ước tính chung FE và BE · 85,1%**. Trong 37 yêu cầu có 26 mục đã có luồng chính, 11 mục một phần và 0 mục chưa tích hợp. Mỗi mục một phần tính 0,5 điểm. Đây là kết quả rà soát kỹ thuật, chưa thay thế nghiệm thu.
+
+**Còn một phần** · K11-06, A12-06, A14-01, H01-01 đến H01-08.
+
+### Đã hoàn thành và kiểm chứng
+
+- [x] [FE #42](https://github.com/ThoKhang/CNM/pull/42) đã sửa lưu hồ sơ. Xóa số rồi chỉ đổi tên vẫn nhận `null`. Trong lúc PATCH chậm, ô nhập bị khóa. Đổi tên admin, tải lại vẫn đúng. Đã thêm địa chỉ 201 trong luồng đặt hàng.
+- [x] [FE #41](https://github.com/ThoKhang/CNM/pull/41) chặn mã dòng sai `?item=999999`, không còn chọn dòng đầu. Lịch sử cá nhân hiển thị nhận xét. [FE #40](https://github.com/ThoKhang/CNM/pull/40) đọc danh sách và chi tiết nhật ký từ API, địa chỉ người nhận được che.
+
+### Lỗi và việc chưa hoàn thành
+
+Lúc 01:32–01:33 ngày 31/12 giờ Việt Nam, thư và đánh giá lại hiển thị ngày 30/12. Lọc 31/12 trả 0, lọc 30/12 trả 1 ở mỗi trang. Khách đã gửi đánh giá vẫn có thể bấm nút viết ở chi tiết đơn. BE chặn lần hai bằng 422.
+
+### Các bước xử lý
+
+1. **FE-NC-3, 4 và 6.** Sau khi BE trả ISO 8601 có múi giờ, dùng chung bộ định dạng `vi-VN` với `timeZone` là `Asia/Ho_Chi_Minh`. Sửa [trang sản phẩm](../../web/src/features/catalog/Product.tsx#L516), [lịch sử cá nhân](../../web/src/features/orders/Orders.tsx#L351), [quản trị đánh giá](../../web/src/features/admin/Operations.tsx#L294), danh sách và chi tiết thư ở dòng 557, 623. Không tự cộng 7 giờ lần nữa.
+
+2. Gửi `tu_ngay` và `den_ngay` theo ngày người dùng chọn. Để API chuyển khoảng lọc sang UTC. So cùng bản ghi ở danh sách, chi tiết và sau tải lại, kể cả khi trình duyệt đặt múi giờ khác.
+
+3. Trong [xử lý gửi đánh giá](../../web/src/features/orders/Orders.tsx#L213), làm mới cả `orderDetailKey(id)` từ [orderApi](../../web/src/features/orders/orderApi.ts#L139) khi nhận 201 hoặc 422 `DA_DANH_GIA`. Phối hợp Công Huy để ẩn nút đúng dòng. Nếu 422 vì nội dung sai, giữ bản nháp và hiện lỗi trường.
+
+4. **FE-NC-5.** Thu bằng chứng đã che người nhận cho tám loại thư. Ghi tách kết quả từng lần thử, kết quả cuối của sự kiện và việc thư đã đến hộp nhận hay mới ghi log.
+
+### Kiểm tra lại và báo cáo
+
+Dùng hai dòng đơn và hai tab, chỉ đánh giá dòng thứ hai. Kiểm lịch sử, điểm trung bình, màn admin, thông báo gửi trùng và ngày 31/12. Kiểm lại xóa số và đổi tên khi mạng chậm.
+
+Tại `CNM/web`, chạy các lệnh sau.
+
+```powershell
+node --test tests/profile.test.mjs tests/addresses.test.mjs tests/reviews.test.mjs
+```
+
+Ghi thêm vào [nhật ký](#bao-cao) mã việc, PR hoặc SHA hai repo, dữ liệu thử, kết quả mong đợi và thực tế, minh chứng đã che thông tin riêng và phần còn vướng. Chỉ tự xác nhận các ca đã chạy.
+
+---
+
+<a id="kiem-tra-3012"></a>
+
+## Lịch sử rà soát develop · 30/12/2026
+
+> Các số liệu và ô việc dưới đây thuộc lần kiểm tra trước. Dùng [kết quả sau khi ghép PR #38](#hien-tai) để xác định việc cần làm tiếp.
 
 **Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
 
@@ -61,7 +106,7 @@ Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặ
 
 ---
 
-> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [kết quả mới nhất](#hien-tai) để xác định thứ tự xử lý.
 
 <a id="ra-soat-2912"></a>
 
@@ -228,7 +273,7 @@ Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-c
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [kết quả mới nhất](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -286,14 +331,14 @@ MH cung cấp /me cùng component liên kết, đổi mật khẩu. CH nhúng đ
 
 ## Việc phải giao tại FE
 
-Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả rà soát sau [BE #44](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [ ] **FE-NC-1 · 21–23/12** — **Đã dùng địa chỉ thật ở checkout.** Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
-- [ ] **FE-NC-2 · 24–26/12** — **Đã nối hồ sơ khách, còn hai lỗi lưu và hồ sơ admin.** Sửa xóa số, lưu chậm và ảnh. Nối A01-04 của quản trị, đồng bộ menu và checkout. Giữ phần liên kết mạng xã hội và đổi mật khẩu của Minh Huy. [Ca cần sửa](#sau-merge-2912).
-- [ ] **FE-NC-3 · 27–28/12** — **Chưa nối danh sách, điểm và bộ lọc đánh giá thật.** Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
-- [ ] **FE-NC-4 · 29–30/12** — **Đánh giá sau giao và quản trị đang dùng mẫu.** Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
-- [ ] **FE-NC-5 · 31/12–02/01** — **Chưa đủ bằng chứng tám thư và PDF.** Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
-- [ ] **FE-NC-6 · 25–29/12** — **Chưa nối nhật ký gửi theo sự kiện.** Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
+- [ ] **FE-NC-1 · 21–23/12** — **Đã dùng địa chỉ thật khi đặt hàng.** Trang địa chỉ thêm, sửa, xóa, đặt mặc định, chọn địa chỉ mới ngay khi checkout. Hiển thị lỗi trường và trạng thái chưa có địa chỉ. Quận/huyện theo hợp đồng chung.
+- [ ] **FE-NC-2 · 24–26/12** — **Đã sửa xóa số, lưu chậm và hồ sơ admin.** Kiểm lại xóa số, lưu chậm và đổi ảnh. Kiểm thông tin A01-04 sau tải lại. Phối hợp Minh Huy về liên kết mạng xã hội và đổi mật khẩu.
+- [ ] **FE-NC-3 · 27–28/12** — **Đã nối đánh giá, điểm trung bình và lọc theo sao.** Khối nhận xét chi tiết cho DH, trung bình, số sao và lọc. Đồng bộ lựa chọn địa chỉ với form CH. Góp FAQ cho TK.
+- [ ] **FE-NC-4 · 29–30/12** — **Đã có lịch sử cá nhân và quản trị, còn lỗi ngày và cập nhật trạng thái đơn.** Màn hình admin lịch sử mail và chi tiết lỗi đã che dữ liệu. Làm đánh giá từ dòng đã giao, chặn gửi trùng, lịch sử cá nhân và admin lọc theo ngày, sao, sản phẩm.
+- [ ] **FE-NC-5 · 31/12–02/01** — **Chưa có đủ bằng chứng tám loại thư và hình cho PDF.** Đối chiếu tám loại email với trạng thái hiển thị. Gom ảnh và viết chú thích theo từng kịch bản. Ghi rõ hình nào là mô phỏng, hình nào là dữ liệu thật trong môi trường thử.
+- [ ] **FE-NC-6 · 25–29/12** — **Đã nối nhật ký từng lần gửi, cần sửa hiển thị ngày giờ.** Hiển thị từng lần gửi trong nhật ký theo cùng mã sự kiện. Phân biệt đang đợi thử lại, lỗi đã dừng và trường hợp phải xác minh. Nhận thông tin từ cơ chế của MH.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -331,7 +376,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Ngọc Ch�
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
+**Kết quả hiện tại** · [Kiểm tra chung ngày 31/12 sau PR #38](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Đã khôi phục hai dòng tự báo cáo và kiểm thử của Châu từ [272a965](https://github.com/ThoKhang/CNM/commit/272a9653532fe6891c5bdb2b011ffb4c98b275a9). Các ghi chú chờ PR hoặc chờ kiểm tra ở hai dòng đó thuộc thời điểm trước merge. Phần ký xác nhận cuối phiếu dành cho thành viên và người duyệt.
 
@@ -339,7 +384,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-NC · K02, K06, K11, A01, A12, A14 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Xóa số vẫn hiện số cũ. Mã dòng lạ chọn sản phẩm đầu. Gửi dòng đúng được 201, gửi trùng trả 422. | Sửa hồ sơ, chọn đúng dòng và phân trang. Hai màn admin còn dùng mẫu. |
+| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-NC | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | Đã sửa hồ sơ, chặn mã dòng sai, nối nhật ký thư và quản trị đánh giá. | Sửa múi giờ và làm mới chi tiết đơn sau khi đánh giá. |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-NC · K02, K06, K11, A01, A12, A14 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Xóa số vẫn hiện số cũ. Mã dòng lạ chọn sản phẩm đầu. Gửi dòng đúng được 201, gửi trùng trả 422. | Sửa hồ sơ, chọn đúng dòng và phân trang. Hai màn admin còn dùng mẫu. |
 | 20/12/2026 | `FE-NC-1` · `K03-01..05`, `K08-03` | Triển khai tại `CNM-be/web/src` (`demo.ts`, `addressModel.ts`, `addressApi.ts`, `AddressBook.tsx`, `Account.tsx`, `Shopping.tsx`, `account.css`, `tests/addresses.test.mjs`): trang địa chỉ thêm/sửa/xóa/đặt mặc định, bỏ ô nhập quận/huyện trên UI theo bộ máy 2 cấp (gửi `quan_huyen: null`), hiển thị lỗi từng trường (validation + `422`), trạng thái chưa có địa chỉ ở cả trang địa chỉ và checkout, chọn địa chỉ mới ngay khi checkout, đồng bộ mặc định khi mở lại checkout (`FE-NC-T1`). | Chưa commit trên `CNM` (đang ở `CNM-be/web` nhánh `featurebe/ngocchau-diachi`) | `BE-NC-1` cục bộ (`http://localhost:8080`, fallback xem trước khi `401`) | `oxlint`: **0 cảnh báo, 0 lỗi**; `node --test`: **11/11 đạt**; `tsc -b && vite build`: **thành công**. | Chờ đồng bộ mã FE sang `CNM` nhánh `featurefe/ngocchau-diachi` và test E2E với đăng nhập MH thật. |
 | 25/12/2026 · **Kiểm tra chung** | FE-NC-1 · K03, K08-03 | Đồng bộ mã vào CNM qua `cf51ae5`, `9426a05` | `7954182` | `7dcdc53` | 4/4 bài đạt. Giao diện chuyển sang xem trước khi API trả 401 | Kiểm tra phiên và lưu địa chỉ sau tải lại |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-NC-1 đến FE-NC-6 · K02, K03, K08-03, K11, A12, A14 | [Đọc sổ địa chỉ và kiểm tra nguồn dữ liệu các màn](#sau-6-pr) | `c274890` | `d6ff801` | Có 5 thao tác địa chỉ. Xem trước khi mất mạng có thể trả ID tạm. | Thử T1 trước khi giao checkout, nối hồ sơ, đánh giá và lịch sử. |
@@ -359,6 +405,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
+| K11-06, A12-06, A14-01 · 31/12/2026 | Tạo đánh giá và thư sau nửa đêm Việt Nam | Hiện ngày 31/12 tại danh sách và chi tiết | Hai màn hiển thị 30/12, lọc ngày 31 không thấy | Lỗi ngày giờ | [Kết quả chung](#hien-tai) |
 | FE-NC-T1 · 20/12/2026 | Chạy `tests/addresses.test.mjs` (`FE-NC-T1`) + bật Vite `http://localhost:5173` (mô phỏng khi chưa có đăng nhập MH) | Đặt mặc định địa chỉ thứ 2 → mở lại `/thanh-toan` chọn đúng địa chỉ thứ 2 | `node --test` đạt 11/11 (`applyDefaultAddress` + `resolveDefaultAddress` chọn đúng id `'2'`); đang mở Vite để test tay trên trình duyệt | Đạt unit test (mô phỏng; chờ E2E sau khi có login MH) | `CNM-be/web/tests/addresses.test.mjs` |
 | FE-NC-T2 | — | — | — | Chưa chạy | — |
 | FE-NC-T3 | — | — | — | Chưa chạy | — |
