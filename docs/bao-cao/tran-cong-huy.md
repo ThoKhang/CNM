@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Mua ngay, giỏ, đặt đơn, tra lại theo chủ và quản trị đơn đã ghép. Cần thử đồng bộ hai tab với thanh toán. |
+| Trạng thái | **[Tự kiểm FE-CH · 30/12/2026](#hien-tai)** · Đã kiểm giỏ, Mua ngay, tra lại đơn, lỗi 503/202 và đồng bộ đơn giữa khách và quản trị. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
@@ -17,6 +17,24 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Tự kiểm FE-CH · 30/12/2026
+
+Bản làm việc dựa trên FE `8d00f3c` và BE `c412581`. Checkout hiển thị phương thức thẻ qua Stripe. Khi Laravel xác nhận Stripe chưa sẵn sàng qua mã `503 STRIPE_CHUA_SAN_SANG`, khách có thể mở chi tiết để hủy hoặc thử thanh toán sau. Với `202`, các lượt gửi lại dùng cùng khóa. Với `409 THANH_TOAN_CHUA_RO`, trang tải lại trạng thái từ máy chủ và mở được trang kiểm tra thanh toán.
+
+| Ca Chrome | Kết quả ở 375 px và 1440 px |
+| --- | --- |
+| Đặt một phần giỏ, đổi địa chỉ, mất phản hồi rồi đổi A → B → A | Địa chỉ mới cần báo giá mới. Khách B không thấy gợi ý. Khách A tra đúng đơn `XD-TEST-1` trị giá 2.030.000 đ sau một lần POST. Dòng còn lại vẫn ở giỏ. |
+| Mua ngay khi giá thay đổi | Xác nhận lại báo giá và tạo `XD-TEST-2` trị giá 2.530.000 đ. Mua ngay giữ nguyên giỏ. |
+| 503, 202 và 409 khi hủy | 503 hiển thị hướng xử lý và không khởi động tự kiểm tra. 202 giữ khóa qua các lượt thử. Xung đột hủy giữ nguyên trạng thái theo API, có liên kết kiểm tra thanh toán. |
+| Hai phiên khách và quản trị | Sau cập nhật ở quản trị, chi tiết khách hiển thị bước mới khi quay lại. Chi tiết quản trị tải lại sau 409. Hai bên hiển thị cùng tổng 2.530.000 đ. |
+
+Các ca bảng trên dùng [script Chrome với API mô phỏng](../../web/scripts/check-orders.cjs). Toàn bộ 163 bài Node, Oxlint, kiểm tra kiểu và build đều đạt. Chạy `node scripts/check-orders.cjs` từ `web` sau khi build, với Chrome và `playwright-core` có sẵn.
+
+Trên Laravel và MySQL thử, Chrome tạo đơn từ một dòng giỏ `XD…JGBDAJ` (2.030.000 đ) rồi chủ động ngắt phản hồi sau HTTP 201. Sau khi đổi A → B → A, B nhận 404 khi đọc đơn. A khôi phục đúng mã và địa chỉ đã chọn. Đơn Mua ngay `XD…NLBN1H` (2.030.000 đ) giữ dòng chưa mua trong giỏ. Hai yêu cầu thanh toán đồng thời của đơn Mua ngay chỉ tạo một phiên Stripe Sandbox.
+
+Stripe Sandbox xác nhận đã thu 2.030.000 đ. Chuyển tiếp sự kiện Sandbox `evt…LrjFpJ` vào webhook localhost hai lần cho đúng một khoản thu được chốt. Phiên khách và phiên quản trị cùng hiển thị đơn Mua ngay đã giao. Đơn từ giỏ mở được phiên thử, sau đó hủy thành công hai lần với cùng mã. Chrome chưa xác nhận được lượt tự quay về localhost từ trang Stripe. Kết quả thu được đối chiếu qua API và kiểm lại trong trang thanh toán của ứng dụng.
+
 <a id="ra-soat-2912"></a>
 
 ## Sau khi ghép BE #44 · 29/12/2026
@@ -273,6 +291,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-CH-2, 4, 6 · K08, K10, A10 | Đã hiển thị sản phẩm đã chọn và tạm tính ở màn kiểm tra đơn. Đối chiếu lịch sử với trang Stripe. | `cdebafb` | BE `7fc40ba` + dữ liệu 3D cục bộ | Đọc được giỏ. [Bước tạo đơn](#moc-2812) và lịch sử thật chưa hoàn thành. | 29–30/12 bàn giao đơn và ca mất kết nối cho Quốc. |
 | 29/12/2026 · **Kiểm tra chung** | FE-CH-1 đến FE-CH-6 · rà soát | [OrderCheckout.tsx](../../web/src/features/orders/OrderCheckout.tsx) · Đã đặt đơn từ giỏ. Còn lỗi khôi phục khi đổi tài khoản và nút thanh toán khi thiếu cấu hình. | [e2af8a5](https://github.com/ThoKhang/CNM/commit/e2af8a54a985834b8c74ed9f3afad81cc92cdab7) | [fe99596](https://github.com/ThoKhang/CNM-be/commit/fe9959600ddc2d364440930539d4f5fe98069aac) | [Kết quả kiểm tra](#hien-tai) · Lint không có cảnh báo, 139/139 test đạt và build thành công. | Tách đơn chờ theo tài khoản và sửa liên kết thanh toán trước khi thử lại mua ngay. 30/12 · đơn, 02/01 · thư |
 | 29/12/2026 · **Rà soát sau BE #44** | FE-CH-1 đến FE-CH-6 | Mua ngay, giỏ, đặt đơn, tra lại theo chủ và quản trị đơn đã ghép. Cần thử đồng bộ hai tab với thanh toán. | [2c1e769](https://github.com/ThoKhang/CNM/commit/2c1e769) | [96a3c46](https://github.com/ThoKhang/CNM-be/commit/96a3c46) | FE đạt 162/162 bài Node, lint và build. Script Chrome chạy riêng. [Chi tiết và cách kiểm](#hien-tai) | Cùng Quốc thử 503 và 202, cùng Minh Huy thử chuyển phiên, cùng Châu kiểm đổi địa chỉ trước khi đặt. |
+| 29/12/2026 · **Hoàn thiện FE-CH-5** | FE-CH-4, FE-CH-5 · K10-07, A10-01..12 | Bổ sung `refetchOnWindowFocus: 'always'` cho danh sách đơn khách & quản trị, làm mới cả danh sách lẫn chi tiết sau lỗi 409 tại [CustomerOrders.tsx](../../web/src/features/orders/CustomerOrders.tsx) & [AdminOrders.tsx](../../web/src/features/admin/AdminOrders.tsx); thêm hướng dẫn & liên kết kiểm tra thanh toán khi gặp `THANH_TOAN_CHUA_RO` trong [OrderViews.tsx](../../web/src/features/orders/OrderViews.tsx). | `develop` (chưa commit) | `develop` (chưa commit) | Oxlint **0 lỗi/0 cảnh báo**, **162/162** Node tests đạt (10/10 bài CH), Vite build thành công (`727ms`). | Chờ chạy phối hợp 2 tab trên Stripe Sandbox cùng Quốc và nộp bản thảo PDF cho Châu ngày 31/12. |
 
 ### Nhật ký kiểm thử trên FE
 
