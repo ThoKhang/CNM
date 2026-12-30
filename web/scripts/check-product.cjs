@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const os = require('node:os')
 const path = require('node:path')
+const { variants, spec } = require('../src/features/catalog/sample.ts')
 
 const url = 'http://localhost:5173/san-pham/'
 const buttonsOn = (page) => (name) => page.getByRole('button', { name, exact: true })
@@ -17,12 +18,12 @@ async function openProduct(page, slug, name) {
   ])
   assert.equal(response.status(), 200, slug + ' requires a seeded test API, got HTTP ' + response.status())
   const { data } = await response.json()
-  assert.equal(data.duong_dan_tinh, slug)
+  validateProduct(data, slug)
   assert.equal(data.ten_san_pham, name)
   await page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
   await page.locator('.related a').first().waitFor()
   await page.evaluate(() => document.fonts.ready)
-  return data
+  return { product: data, api: new URL('.', response.url()).href.slice(0, -1) }
 }
 
 function gallery(product, sku) {
@@ -46,7 +47,8 @@ async function checkWidth(page) {
 
 async function checkSingleImageProduct(page, output) {
   const button = buttonsOn(page)
-  const product = await openProduct(page, 'di-hoc-01', 'Đi Học 01')
+  const fixture = await openProduct(page, 'di-hoc-01', 'Đi Học 01')
+  const { product } = fixture
   const width = page.viewportSize().width
   const config = page.locator('.config')
   async function checkVariant(size) {
@@ -73,12 +75,13 @@ async function checkSingleImageProduct(page, output) {
   assert(await button('Thêm vào giỏ').isDisabled())
   assert(await button('Mua ngay').isDisabled())
   if (width === 1280) await page.screenshot({ path: path.join(output, '102.jpg'), fullPage: true })
+  return fixture
 }
 
 async function checkMultipleImageProduct(page) {
   const name = 'Giant Escape 3'
   const button = buttonsOn(page)
-  const product = await openProduct(page, 'giant-escape-3', name)
+  const { product } = await openProduct(page, 'giant-escape-3', name)
   await page.locator('.config').getByText('GES3-A-M').waitFor()
   const photos = gallery(product, 'GES3-A-M')
   assert(photos[0] && photos[1] && photos[0] !== photos[1], name + ' needs two distinct images')
@@ -109,6 +112,162 @@ async function checkMultipleImageProduct(page) {
   await checkWidth(page)
 }
 
+function validateProduct(product, slug) {
+  assert.match(slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  assert.equal(product?.duong_dan_tinh, slug)
+  assert(product.ten_san_pham && Array.isArray(product.bien_the) && product.bien_the.length, 'Invalid product ' + slug)
+  for (const row of product.bien_the) {
+    assert.match(row.ma_bien_the, /^[1-9]\d*$/)
+    assert(row.ma_sku && Number.isInteger(row.gia_ban) && Number.isInteger(row.so_luong_ton)
+      && typeof row.trang_thai_ban === 'boolean', 'Invalid SKU in ' + slug)
+  }
+}
+
+async function readCatalog(page, endpoint) {
+  const response = await page.request.get(endpoint)
+  assert.equal(response.status(), 200, endpoint + ' returned HTTP ' + response.status())
+  const body = await response.json()
+  assert(body.data, 'Missing data at ' + endpoint)
+  return body
+}
+
+function available(product) {
+  return product.bien_the.find((row) => row.trang_thai_ban && row.so_luong_ton > 0)
+}
+
+// DemoPurchase only accepts an exact match, even when the API reports stock.
+function demoVariant(row) {
+  return variants.find((v) => v.sku === row.ma_sku && v.price === row.gia_ban && v.stock === row.so_luong_ton)
+}
+
+async function confirmProduct(page, api, item, row) {
+  const slug = item.duong_dan_tinh
+  const { data } = await readCatalog(page, api + '/' + slug)
+  validateProduct(data, slug)
+  assert.equal(data.ma_san_pham, item.ma_san_pham)
+  const sku = data.bien_the.find((v) => v.ma_bien_the === row.ma_bien_the)
+  assert(sku?.trang_thai_ban && sku.so_luong_ton > 0 && sku.ma_sku === row.ma_sku, 'Unavailable SKU ' + row.ma_sku)
+  return { product: data, sku }
+}
+
+async function findAccessory(page, api) {
+  for (let n = 1; ; n++) {
+    const { data, meta } = await readCatalog(page, api + '?danh_muc[]=phu-kien&con_hang=1&sort=gia_tang&page=' + n)
+    assert(Array.isArray(data) && Number.isInteger(meta?.last_page), 'Invalid accessory list')
+    for (const item of data) {
+      validateProduct(item, item.duong_dan_tinh)
+      const row = available(item)
+      // The mock bag starts with one accessory, so leave room for one more.
+      if (!row || (demoVariant(row) && row.so_luong_ton < 2)) continue
+      const fixture = await confirmProduct(page, api, item, row)
+      if (fixture.product.bien_the.every((v) =>
+        v.kich_thuoc_khung === 'khong_ap_dung' && v.kich_thuoc_banh === 'khong_ap_dung'
+      )) return fixture
+    }
+    if (n >= meta.last_page) break
+  }
+  assert.fail('No in-stock accessory without frame and wheel sizes under phu-kien')
+}
+
+async function checkAccessory(page, api) {
+  const { product, sku } = await findAccessory(page, api)
+  const button = buttonsOn(page)
+  const address = url + product.duong_dan_tinh + '?ma_bien_the=' + sku.ma_bien_the
+  await page.goto(address)
+  await page.getByRole('heading', { level: 1, name: product.ten_san_pham, exact: true }).waitFor()
+  assert.equal(page.url(), address)
+  const config = page.locator('.config')
+  await config.getByText('SKU ' + sku.ma_sku, { exact: true }).waitFor()
+  assert.equal(await config.locator('.price').innerText(), sku.gia_ban.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' }))
+  await config.getByText('Còn ' + sku.so_luong_ton + ' sản phẩm', { exact: true }).waitFor()
+  assert.doesNotMatch(await page.locator('main').innerText(), /khong_ap_dung|Kích thước/)
+  const supported = Boolean(demoVariant(sku))
+  if (!supported) await config.getByText('Cấu hình này chưa hỗ trợ mua thử.').waitFor()
+  assert.equal(await button('Mua ngay').isEnabled(), supported)
+  assert.equal(await button('Thêm vào giỏ').isEnabled(), supported)
+  console.log('Accessory OK', product.duong_dan_tinh, sku.ma_sku, 'mock supported', supported)
+  return sku
+}
+
+async function checkInvalidSku(page, bike, foreignSku) {
+  const button = buttonsOn(page)
+  const id = foreignSku.ma_bien_the
+  assert(!bike.bien_the.some((v) => v.ma_bien_the === id), 'Expected an ID outside ' + bike.duong_dan_tinh)
+  const address = url + bike.duong_dan_tinh
+  const invalid = address + '?ma_bien_the=' + id
+  await page.goto(invalid)
+  await page.getByRole('heading', { level: 1, name: bike.ten_san_pham, exact: true }).waitFor()
+  assert.equal(page.url(), invalid)
+  assert.equal(await page.getByText('Không tìm thấy sản phẩm').count(), 0)
+  await page.getByRole('alert').getByText('Cấu hình này không còn được bán.').waitFor()
+  const reset = button('Chọn lại cấu hình')
+  await reset.waitFor()
+  assert.equal(await button('Mua ngay').count(), 0)
+  assert.equal(await button('Thêm vào giỏ').count(), 0)
+  await reset.click()
+  await page.waitForURL(address)
+  await reset.waitFor({ state: 'hidden' })
+  await page.locator('.config').getByText('SKU ' + available(bike).ma_sku, { exact: true }).waitFor()
+  assert(await button('Mua ngay').isEnabled())
+  console.log('Invalid SKU and reset OK', bike.duong_dan_tinh, id)
+}
+
+async function checkRelatedAndCart(page, api, bike) {
+  const { data } = await readCatalog(page, api + '/' + bike.duong_dan_tinh + '/related')
+  assert(Array.isArray(data), 'Expected related products')
+  const item = data.find((candidate) => {
+    validateProduct(candidate, candidate.duong_dan_tinh)
+    const row = available(candidate)
+    return candidate.ma_san_pham !== bike.ma_san_pham && row?.so_luong_ton >= 2 && demoVariant(row)
+  })
+  assert(item, 'No related product with a default mock-compatible SKU and at least two units')
+  const { product, sku } = await confirmProduct(page, api, item, available(item))
+  const demo = demoVariant(sku)
+  assert(demo && sku.so_luong_ton >= 2 && available(product) === sku, 'Related default SKU changed')
+  const slug = product.duong_dan_tinh
+  const link = page.locator('.related a[href="/san-pham/' + slug + '"]')
+  const endpoint = api + '/' + slug
+  const previous = page.url()
+  const button = buttonsOn(page)
+  const hold = () => {} // Keep the detail request pending until navigation cancels it.
+  await page.route(endpoint, hold)
+  try {
+    const [request] = await Promise.all([page.waitForRequest(endpoint), link.click()])
+    await page.getByText('Đang tải sản phẩm…').waitFor()
+    const [failed] = await Promise.all([
+      page.waitForEvent('requestfailed', (req) => req === request),
+      page.goBack(),
+    ])
+    assert.match(failed.failure().errorText, /ABORTED/)
+    await page.waitForURL(previous)
+    await page.getByRole('heading', { level: 1, name: bike.ten_san_pham, exact: true }).waitFor()
+    await page.getByText('Hết hàng', { exact: true }).waitFor()
+    assert.equal(await button('L').getAttribute('aria-pressed'), 'true')
+  } finally {
+    await page.unroute(endpoint, hold)
+  }
+
+  await link.click()
+  await page.waitForURL(url + slug)
+  await page.getByRole('heading', { level: 1, name: product.ten_san_pham, exact: true }).waitFor()
+  const config = page.locator('.config')
+  await config.getByText('SKU ' + sku.ma_sku, { exact: true }).waitFor()
+  assert.match(await config.innerText(), /Giỏ hàng và mua ngay chỉ là bản thử/, 'Start Vite with VITE_CART_MODE=mock')
+  const quantity = config.locator('.quantity strong')
+  assert.equal(await quantity.innerText(), '1')
+  await button('Tăng số lượng').click()
+  assert.equal(await quantity.innerText(), '2')
+  await button('Thêm vào giỏ').click()
+  await page.waitForURL('**/gio-hang')
+  const line = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: product.ten_san_pham, exact: true }),
+  })
+  assert.equal(await line.locator('small').innerText(), spec(demo.bike, demo.size))
+  assert.equal(await line.locator('.quantity strong').innerText(), '2')
+  assert(await line.getByRole('checkbox').isChecked())
+  console.log('Related, abort, back and cart OK', slug, sku.ma_sku)
+}
+
 async function run() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -118,40 +277,23 @@ async function run() {
     page.on('pageerror', (error) => errors.push(error.message))
     const output = await fs.mkdtemp(path.join(os.tmpdir(), 'velo7-product-'))
     console.log('Screenshots', output)
+    let fixture
     for (const width of [360, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 })
       await checkMultipleImageProduct(page)
       // Leave Đi Học 01 on size L for the related-product navigation below.
-      await checkSingleImageProduct(page, output)
+      fixture = await checkSingleImageProduct(page, output)
       assert.deepEqual(errors, [])
       console.log(width, 'single image, multiple images and keyboard zoom OK')
     }
     if (process.argv.includes('--images-only')) return
+    const { api, product: bike } = fixture
+    await checkRelatedAndCart(page, api, bike)
+    const accessorySku = await checkAccessory(page, api)
+    await checkInvalidSku(page, bike, accessorySku)
+    assert.deepEqual(errors, [])
+
     const button = buttonsOn(page)
-    const cityLink = page.getByRole('link', { name: /City S1 Classic/ })
-    // Navigate back while the new product is still loading.
-    const city = '**/api/v1/products/city-s1'
-    const aborted = page.waitForEvent('requestfailed', req => req.url().endsWith('/api/v1/products/city-s1'))
-    await page.route(city, () => {}) // Hold request until the client cancels it.
-    await cityLink.click()
-    await page.getByText('Đang tải sản phẩm…').waitFor()
-    await page.goBack()
-    assert.match((await aborted).failure().errorText, /ABORTED/)
-    await page.unroute(city)
-    await page.getByText('Hết hàng', { exact: true }).waitFor()
-    assert.match(await page.locator('.config h1').textContent(), /Đi Học 01/)
-    await cityLink.click()
-    await page.getByRole('heading', { name: 'City S1 Classic' }).waitFor()
-    await button('Tăng số lượng').click()
-    assert.equal(await page.locator('.quantity strong').innerText(), '2')
-    await button('Thêm vào giỏ').click()
-    await page.waitForURL('**/gio-hang')
-    await page.goto(url + 'mu-v1')
-    await button('Mua ngay').waitFor()
-    assert.doesNotMatch(await page.locator('main').innerText(), /khong_ap_dung|Kích thước/)
-    await page.goto(url + 'xe-mau-di-hoc-01?ma_bien_the=999')
-    await button('Chọn lại cấu hình').waitFor()
-    assert.equal(await button('Mua ngay').count(), 0)
     await page.goto(url + 'missing')
     await page.getByText('Không tìm thấy sản phẩm').waitFor()
     const endpoint = '**/api/v1/products/xe-mau-di-hoc-01'
