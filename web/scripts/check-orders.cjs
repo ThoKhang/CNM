@@ -18,21 +18,26 @@ const line = (id, chosen) => ({
 async function check(browser, origin, width) {
   const buyer = await browser.newContext({ viewport: { width, height: 900 } })
   const admin = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const otherAdmin = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await buyer.newPage()
   const staff = await admin.newPage()
+  const staleStaff = await otherAdmin.newPage()
   page.setDefaultTimeout(6500)
   staff.setDefaultTimeout(6500)
+  staleStaff.setDefaultTimeout(6500)
   const errors = []
-  const logs = { quotes: [], orders: [], lookups: [], sessions: [] }
+  const logs = { quotes: [], orders: [], lookups: [], sessions: [], reviews: [] }
   let owner = '10'
   let cart = [line('11', true), line('12', false)]
-  let price = 2000000
+  let price = 8490000
+  let expireQuote = false
   let dropOrderReply = true
   let unclearPayment = true
-  let rejectTransition = false
   let paymentUnconfigured = true
   const quotes = new Map()
   const orders = new Map()
+  const reviews = []
+  const staleTransition = Promise.withResolvers()
   const now = new Date().toISOString()
   const later = new Date(Date.now() + 60 * 60000).toISOString()
   const pageOf = data => ({ data, current_page: 1, last_page: 1 })
@@ -41,28 +46,44 @@ async function check(browser, origin, width) {
     order.lich_su.push({ trang_thai_moi: status, ngay_tao: now, ghi_chu: null })
   }
   const payment = {
-    ma_thanh_toan: '1', so_tien: 2030000, don_vi_tien_te: 'VND', trang_thai_thanh_toan: 'chua_thanh_toan',
+    ma_thanh_toan: '1', so_tien: 8520000, don_vi_tien_te: 'VND', trang_thai_thanh_toan: 'chua_thanh_toan',
     trang_thai_phien: 'dang_tao', la_giao_dich_chot: false, url: null, het_han_phien: null, ngay_tao: now, hoan_tien: [],
   }
 
-  async function intercept(context, role) {
+  async function intercept(context, role, adminId = '99') {
     context.on('weberror', event => errors.push(event.error().message))
     await context.route('**/sanctum/csrf-cookie', route => route.fulfill({ status: 204 }))
     await context.route('**/api/v1/**', async route => {
       const req = route.request()
       const path = new URL(req.url()).pathname.replace(api, '')
-      const current = role === 'admin' ? '99' : owner
+      const current = role === 'admin' ? adminId : owner
       const send = (json, status = 200) => route.fulfill({ json, status })
       const data = (value, status) => send({ data: value }, status)
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204 })
       if (path === '/me') return data(user(current, role))
+      if (path === '/me/reviews') return send({ data: reviews, meta: { page: 1, per_page: 10, total: reviews.length, last_page: 1 } })
+      if (path === '/reviews' && req.method() === 'POST') {
+        const body = req.postDataJSON()
+        logs.reviews.push(body.ma_chi_tiet_don_hang)
+        const order = orders.get('XD-TEST-2').order
+        const item = order.dong.find(row => row.ma_chi_tiet_don_hang === body.ma_chi_tiet_don_hang)
+        if (role !== 'user' || current !== order.ma_nguoi_dung) return send({}, 403)
+        if (order.trang_thai_don_hang !== 'da_giao' || !item || item.da_danh_gia) return send({}, 422)
+        item.da_danh_gia = true
+        const review = {
+          ...body, ma_danh_gia: '2', ten_san_pham: item.ten_san_pham_luc_mua,
+          duong_dan_tinh: 'xe-thu', ngay_tao: now,
+        }
+        reviews.push(review)
+        return data(review, 201)
+      }
       if (path === '/me/addresses') return data(['21', '22'].map((id, i) => ({
         ma_dia_chi: id, ten_nguoi_nhan: 'Người nhận ' + id, so_dien_thoai_nhan: '0900000000',
         tinh_thanh: 'Đà Nẵng', phuong_xa: 'Hải Châu', dia_chi_chi_tiet: 'Địa chỉ thử ' + id, la_dia_chi_mac_dinh: !i,
       })))
       if (path === '/products/xe-thu') return data({
         ten_san_pham: 'Xe thử mua ngay',
-        bien_the: [{ ma_bien_the: '13', ma_sku: 'SKU-13', gia_ban: price, so_luong_ton: 5, trang_thai_ban: true }],
+        bien_the: [{ ma_bien_the: '13', ma_sku: 'GES3-A-M', gia_ban: price, so_luong_ton: 5, trang_thai_ban: true }],
       })
       const lines = current === '10' ? cart : []
       const selected = lines.filter(item => item.da_chon)
@@ -76,11 +97,15 @@ async function check(browser, origin, width) {
         const input = req.postDataJSON()
         logs.quotes.push(input)
         const sku = input.dong[0].ma_bien_the ?? input.dong[0].ma_chi_tiet_gio_hang
+        const quantity = input.dong[0].so_luong
+        const subtotal = price * quantity
         const quote = {
-          ma_bao_gia: String(logs.quotes.length), het_han: later, tam_tinh: price, phi_van_chuyen: 30000, tong_tien: price + 30000,
+          ma_bao_gia: String(logs.quotes.length), het_han: expireQuote ? now : later,
+          tam_tinh: subtotal, phi_van_chuyen: 30000, tong_tien: subtotal + 30000,
           dong: [{ ma_chi_tiet_gio_hang: sku, ma_sku_luc_mua: 'SKU-' + sku, ten_san_pham_luc_mua: 'Xe thử ' + sku,
-            thong_tin_bien_the_luc_mua: 'Đen', so_luong: 1, don_gia_luc_mua: price, thanh_tien: price }],
+            thong_tin_bien_the_luc_mua: 'Đen', so_luong: quantity, don_gia_luc_mua: price, thanh_tien: subtotal }],
         }
+        expireQuote = false
         quotes.set(quote.ma_bao_gia, quote)
         return data(quote)
       }
@@ -89,14 +114,14 @@ async function check(browser, origin, width) {
         const key = req.headers()['idempotency-key']
         logs.orders.push({ body, key })
         const quote = quotes.get(body.ma_bao_gia)
-        if (quote.tam_tinh !== price) return send({ code: 'BAO_GIA_DA_DOI', message: 'Giá đã đổi, vui lòng xem báo giá mới.' }, 409)
+        if (quote.dong[0].don_gia_luc_mua !== price) return send({ code: 'BAO_GIA_DA_DOI', message: 'Giá đã đổi, vui lòng xem báo giá mới.' }, 409)
         const { tam_tinh, phi_van_chuyen, tong_tien, dong } = quote
         const code = 'XD-TEST-' + (orders.size + 1)
         const order = {
           ma_hien_thi_don_hang: code, ma_nguoi_dung: current, trang_thai_thanh_toan: 'chua_thanh_toan',
           ngay_dat: now, han_thanh_toan: later, ten_nguoi_nhan: 'Người nhận ' + body.ma_dia_chi, so_dien_thoai_nhan: '0900000000',
           dia_chi_giao_hang: 'Địa chỉ thử', tam_tinh, phi_van_chuyen, tong_tien, lich_su: [],
-          dong: dong.map(item => ({ ...item, ma_chi_tiet_don_hang: '1' })),
+          dong: dong.map(item => ({ ...item, ma_chi_tiet_don_hang: '1', da_danh_gia: false })),
         }
         setState(order, 'cho_thanh_toan')
         orders.set(code, { order, key })
@@ -126,8 +151,15 @@ async function check(browser, origin, width) {
         setState(order, 'da_huy')
       }
       if (action === 'transition') {
-        setState(order, req.postDataJSON().trang_thai_don_hang)
-        if (rejectTransition) return send({ code: 'SAI_TRANG_THAI', message: 'Đơn đã được cập nhật ở phiên khác.' }, 409)
+        if (adminId === '98') await staleTransition.promise
+        const target = req.postDataJSON().trang_thai_don_hang
+        const next = { cho_xac_nhan: 'da_xac_nhan', da_xac_nhan: 'dang_giao', dang_giao: 'da_giao' }
+        if (target !== order.trang_thai_don_hang) {
+          if (next[order.trang_thai_don_hang] !== target) {
+            return send({ code: 'SAI_TRANG_THAI', message: 'Đơn đã được cập nhật ở phiên khác.' }, 409)
+          }
+          setState(order, target)
+        }
       }
       return data(order)
     })
@@ -136,6 +168,7 @@ async function check(browser, origin, width) {
   try {
     await intercept(buyer, 'user')
     await intercept(admin, 'admin')
+    await intercept(otherAdmin, 'admin', '98')
     const go = (tab, path) => tab.goto(origin + path, { waitUntil: 'domcontentloaded' })
     const btn = (tab, name) => tab.getByRole('button', { name, exact: true })
     const seen = (tab, text) => tab.getByText(text, { exact: true }).first().waitFor()
@@ -152,7 +185,8 @@ async function check(browser, origin, width) {
     await quote()
     assert.deepEqual(logs.quotes[1], { nguon: 'gio_hang', dong: [{ ma_chi_tiet_gio_hang: '11', so_luong: 1 }], ma_dia_chi: '22' })
     assert.equal(await page.getByRole('radio', { name: /MoMo|nhận hàng/ }).count(), 0)
-    await btn(page, 'Đặt hàng').click()
+    assert.match(await page.locator('[aria-labelledby="order-summary-title"]').innerText(), /8\.520\.000/)
+    await btn(page, 'Đặt hàng').evaluate((button) => { button.click(); button.click() })
     await seen(page, 'Chưa nhận được phản hồi. Kiểm tra kết nối rồi thử lại.')
     owner = '20'
     await page.reload()
@@ -190,8 +224,19 @@ async function check(browser, origin, width) {
     await btn(page, 'Xác nhận hủy').click()
     await seen(page, 'Đã hủy')
 
-    await go(page, '/thanh-toan/mua-ngay/xe-thu?ma_bien_the=13&sl=1')
+    const buyNow = '/thanh-toan/mua-ngay/xe-thu?ma_bien_the=13'
+    await go(page, buyNow + '&sl=2')
     await quote()
+    assert.equal(logs.quotes.at(-1).dong[0].so_luong, 2)
+    assert.match(await page.locator('[aria-labelledby="order-summary-title"]').innerText(), /17\.010\.000/)
+    await go(page, buyNow + '&sl=1')
+    expireQuote = true
+    await btn(page, 'Xem báo giá').click()
+    await seen(page, 'Báo giá đã hết hạn.')
+    assert.equal(await btn(page, 'Đặt hàng').count(), 0)
+    await btn(page, 'Lấy báo giá mới').click()
+    await btn(page, 'Đặt hàng').waitFor()
+    await seen(page, 'Thẻ quốc tế qua Stripe')
     price = 2500000
     await btn(page, 'Đặt hàng').click()
     await seen(page, 'Giá đã đổi, vui lòng xem báo giá mới.')
@@ -210,28 +255,62 @@ async function check(browser, origin, width) {
     setState(second, 'cho_xac_nhan')
     await go(page, '/don-hang/XD-TEST-2')
     await go(staff, '/admin/don-hang/XD-TEST-2')
+    await go(staleStaff, '/admin/don-hang/XD-TEST-2')
+    const oldRequest = staleStaff.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/transition'))
+    await btn(staleStaff, 'Xác nhận đơn').click()
+    await oldRequest
     await btn(staff, 'Xác nhận đơn').click()
     await btn(staff, 'Bắt đầu giao').waitFor()
     await focus(page)
     await seen(page, 'Đã xác nhận')
     await focus(staff)
-    rejectTransition = true
     await btn(staff, 'Bắt đầu giao').click()
-    await seen(staff, 'Đơn đã được cập nhật ở phiên khác.')
     await btn(staff, 'Xác nhận đã giao').waitFor()
+    staleTransition.resolve()
+    await seen(staleStaff, 'Đơn đã được cập nhật ở phiên khác.')
+    await btn(staleStaff, 'Xác nhận đã giao').waitFor()
     await focus(page)
     await seen(page, 'Đang giao')
     const total = new Intl.NumberFormat('vi-VN').format(2530000)
     assert.ok((await page.locator('.order-detail-totals').innerText()).includes(total))
     assert.ok((await staff.locator('.order-detail-totals').innerText()).includes(total))
+    const reviewLink = (tab) => tab.locator('.order-detail-totals').getByRole('link', { name: 'Đánh giá', exact: true })
+    assert.equal(await reviewLink(page).count(), 0)
+    second.dong[0].da_danh_gia = true
+    second.dong.push({ ...second.dong[0], ma_chi_tiet_don_hang: '2', da_danh_gia: false })
+    second.tam_tinh *= 2
+    second.tong_tien = second.tam_tinh + second.phi_van_chuyen
+    await btn(staff, 'Xác nhận đã giao').click()
+    await seen(staff, 'Đã giao')
+    await focus(page)
+    await seen(page, 'Đã giao')
+    await reviewLink(page).waitFor()
+    assert.equal(await reviewLink(page).count(), 1)
+    assert.equal(await reviewLink(page).getAttribute('href'), '/danh-gia/XD-TEST-2?item=2')
+    assert.equal(await reviewLink(staff).count(), 0)
     if (process.env.ORDER_SCREENSHOTS) {
       await page.screenshot({ path: process.env.ORDER_SCREENSHOTS + '/don-khach-' + width + '.png' })
       await staff.screenshot({ path: process.env.ORDER_SCREENSHOTS + '/don-admin-' + width + '.png' })
     }
+    await go(page, '/danh-gia/XD-TEST-2?item=1')
+    await page.getByText('Bạn đã đánh giá sản phẩm này.', { exact: false }).first().waitFor()
+    assert.equal(await btn(page, 'Gửi đánh giá').count(), 0)
+    await go(page, '/danh-gia/XD-TEST-2?item=999')
+    await page.getByText('Dòng đơn hàng này chưa thể đánh giá.', { exact: false }).first().waitFor()
+    assert.equal(await btn(page, 'Gửi đánh giá').count(), 0)
+    await go(page, '/don-hang/XD-TEST-2')
+    await reviewLink(page).click()
+    await btn(page, 'Gửi đánh giá').click()
+    await page.waitForURL('**/tai-khoan/danh-gia')
+    await go(page, '/don-hang/XD-TEST-2')
+    await seen(page, 'Đã giao')
+    assert.equal(await reviewLink(page).count(), 0)
+    assert.deepEqual(logs.reviews, ['2'])
     assert.deepEqual(errors, [])
-    console.log(width + ' px · XD-TEST-1 2.030.000đ, khôi phục đúng chủ và hủy · XD-TEST-2 2.530.000đ, hai phiên cùng hiển thị Đang giao')
+    console.log(width + ' px · XD-TEST-1 8.520.000đ, khôi phục đúng chủ và hủy · Hai admin xử lý 409 · Khách chỉ gửi đánh giá dòng 2')
   } finally {
-    await Promise.all([buyer.close(), admin.close()])
+    staleTransition.resolve()
+    await Promise.all([buyer.close(), admin.close(), otherAdmin.close()])
   }
 }
 

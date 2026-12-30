@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Tự kiểm FE-CH · 30/12/2026](#tu-kiem-3012)** ghi kết quả luồng mua, thanh toán và đồng bộ đơn. **[Rà soát develop · 30/12/2026](#hien-tai)** ghi kết quả hủy, mua lại và các việc cần kiểm tra tiếp. |
+| Trạng thái | **[Kết quả thực hiện](#kiem-thu-danh-gia-don)** · Đã giới hạn đánh giá theo chủ và dòng đơn, kiểm tra báo giá và xung đột giữa hai phiên Admin. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
@@ -75,6 +75,18 @@ npm.cmd run build
 Bổ sung ca khôi phục đơn vào [pendingOrder.test.mjs](../../web/tests/pendingOrder.test.mjs). Lưu ảnh hai vai trò, mã phản hồi báo giá và đặt, cùng số đơn thực khi nhấp hai lần. Phân biệt đặt thành công với đã trả tiền.
 
 Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặc SHA hai repo, ca đạt và ca còn lỗi. Che dữ liệu cá nhân, khóa và thông tin phiên. Theo B05, nếu có thêm thư viện hoặc tài sản, ghi nguồn và cập nhật hướng dẫn cài đặt trong PR.
+
+<a id="kiem-thu-danh-gia-don"></a>
+
+### Kết quả thực hiện trên nhánh `featurefe/conghuy-danhgiadonhang`
+
+| Mã việc | Kết quả Chrome với API mô phỏng |
+| --- | --- |
+| K10-04, A10-02 | Đơn đã giao có hai dòng cùng tên xe và một dòng đã được đánh giá. Khách thấy đúng một nút, Admin thấy 0 nút trong danh sách sản phẩm của đơn. Đường dẫn tới dòng đã đánh giá hoặc mã dòng sai không mở form. Gửi dòng còn lại xong, khách thấy 0 nút. |
+| K08-08, FE-CH-6 | Báo giá 8.490.000 ₫ cộng 30.000 ₫ phí giao thành 8.520.000 ₫. Đổi địa chỉ, đổi số lượng, giá thay đổi và báo giá hết hạn đều được kiểm tra. Bấm đặt hai lần rồi chặn phản hồi chỉ gửi một POST. Đổi A → B → A, chỉ A tra lại được đơn. Mua ngay giữ dòng hàng còn lại trong giỏ. |
+| A10-07 → A10-09, H03-02 | Hai phiên Admin mở cùng đơn. Yêu cầu xác nhận cũ nhận 409 sau khi Admin còn lại bắt đầu giao. Danh sách thao tác được tải lại theo trạng thái mới. Khách chỉ thấy đơn đã hủy sau khi API xác nhận. |
+
+Chrome đạt ở 375 px và 1440 px với [script kiểm đơn](../../web/scripts/check-orders.cjs). Oxlint, TypeScript và build đạt. **173/173 test Node đạt**. Đặt `ORDER_SCREENSHOTS` thành đường dẫn thư mục ảnh trước khi chạy script để lưu ảnh khách và Admin từ dữ liệu mô phỏng.
 
 ---
 
@@ -330,6 +342,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
+| 30/12/2026 | K08-08, K10-04, A10-02, A10-07 → A10-09 | [Kết quả thực hiện](#kiem-thu-danh-gia-don) | `featurefe/conghuy-danhgiadonhang` | `featurebe/conghuy-danhgiadonhang` | 173/173 test, lint, build và hai ca Chrome đạt | Đối chiếu lại trên cặp FE/BE sau tích hợp. |
 | 30/12/2026 (UTC+7) | Kiểm tra chung · FE-CH · K08, K10, A10 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Đặt 201, hủy và mua lại 200. Chi tiết đơn admin vẫn có hai nút viết đánh giá trên đơn đã giao. | Giới hạn nút theo quyền và dòng. Kiểm cả hai đường đặt đơn. |
 | 25/12/2026 · **Kiểm tra chung** | FE-CH-1, 2, 5 · K07, K08 | Kiểm tra luồng mua mẫu và giới hạn của `Shopping.tsx` | `7954182` | `7dcdc53` | K07 mẫu đạt. Đơn vẫn mang mã XD-DEMO | Nối API giỏ, sau đó báo giá và đặt đơn |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-CH-1 đến FE-CH-6 · K06-14, K06-15, K07, K08, K10, A10 | [Rà giỏ, checkout và hai màn hình đơn hàng](#sau-6-pr) | `c274890` | `d6ff801` | Giỏ có 9 API, checkout mới đọc giỏ. Chưa giao mã đơn cho Quốc. | Ghép 3 API đặt và tra đơn trước, tiếp theo 7 API quản lý đơn. |
