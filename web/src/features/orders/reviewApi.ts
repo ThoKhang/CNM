@@ -1,21 +1,24 @@
 import { isAxiosError } from 'axios'
 import { ApiError, http, withCsrf } from '../../lib/http'
 
-export type ReviewItem = {
+export type PublicReviewItem = {
   ma_danh_gia: string
-  ma_chi_tiet_don_hang: string
-  ma_don_hang: string
-  ma_hien_thi_don_hang?: string | null
-  ma_nguoi_dung: string
   ten_nguoi_danh_gia: string
-  ma_san_pham: string
-  ten_san_pham: string
-  duong_dan_tinh: string
-  ma_sku?: string | null
   thong_tin_bien_the?: string | null
   so_sao: number
   noi_dung_danh_gia: string | null
   ngay_tao: string
+}
+
+export type ReviewItem = PublicReviewItem & {
+  ma_chi_tiet_don_hang: string
+  ma_don_hang: string
+  ma_hien_thi_don_hang?: string | null
+  ma_nguoi_dung?: string
+  ma_san_pham: string
+  ten_san_pham: string
+  duong_dan_tinh: string
+  ma_sku?: string | null
 }
 
 export type ReviewSummary = {
@@ -32,7 +35,7 @@ export type ReviewMeta = {
 }
 
 export type ProductReviewsResponse = {
-  data: ReviewItem[]
+  data: PublicReviewItem[]
   meta: ReviewMeta
   summary: ReviewSummary
 }
@@ -58,14 +61,57 @@ export type StoreReviewPayload = {
   noi_dung_danh_gia?: string | null
 }
 
-function toReviewErrorMessage(error: unknown, fallback: string): string {
+export class ReviewApiError extends Error {
+  readonly status?: number
+  readonly code?: string
+
+  constructor(message: string, status?: number, code?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+export function resolveReviewOrderLine<T extends { ma_chi_tiet_don_hang: string }>(
+  lines: T[],
+  itemIdParam: string | null,
+  selectedLineId?: string,
+): { line: T | null; error: string | null } {
+  if (itemIdParam !== null && itemIdParam.trim() !== '') {
+    const matched = lines.find((line) => line.ma_chi_tiet_don_hang === itemIdParam) ?? null
+    if (!matched) {
+      return {
+        line: null,
+        error: 'Không tìm thấy dòng sản phẩm cần đánh giá trong đơn hàng này.',
+      }
+    }
+    return { line: matched, error: null }
+  }
+
+  if (lines.length === 1) {
+    return { line: lines[0], error: null }
+  }
+
+  if (selectedLineId) {
+    const matched = lines.find((line) => line.ma_chi_tiet_don_hang === selectedLineId) ?? null
+    return { line: matched, error: null }
+  }
+
+  return { line: null, error: null }
+}
+
+function toReviewApiError(error: unknown, fallback: string): ReviewApiError {
   if (error instanceof ApiError) {
-    return error.message || fallback
+    return new ReviewApiError(error.message || fallback, error.status, error.code)
   }
-  if (isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message || fallback
+  if (isAxiosError<{ message?: string; code?: string }>(error)) {
+    return new ReviewApiError(
+      error.response?.data?.message || fallback,
+      error.response?.status,
+      error.response?.data?.code,
+    )
   }
-  return fallback
+  return new ReviewApiError(fallback)
 }
 
 export async function fetchProductReviews(
@@ -86,7 +132,7 @@ export async function createReview(payload: StoreReviewPayload): Promise<ReviewI
     )
     return response.data.data
   } catch (error) {
-    throw new Error(toReviewErrorMessage(error, 'Không thể gửi đánh giá.'))
+    throw toReviewApiError(error, 'Không thể gửi đánh giá.')
   }
 }
 
@@ -102,7 +148,7 @@ export async function fetchAdminReviews(
 ): Promise<ReviewListResponse> {
   const params: Record<string, string | number> = {}
   if (filters.so_sao) params.so_sao = filters.so_sao
-  if (filters.ma_san_pham) params.ma_san_pham = filters.ma_san_pham
+  if (filters.ma_san_pham?.trim()) params.ma_san_pham = filters.ma_san_pham.trim()
   if (filters.tu_ngay) params.tu_ngay = filters.tu_ngay
   if (filters.den_ngay) params.den_ngay = filters.den_ngay
   if (filters.q?.trim()) params.q = filters.q.trim()
