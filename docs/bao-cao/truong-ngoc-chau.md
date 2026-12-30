@@ -7,16 +7,62 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Đã ghép hồ sơ và địa chỉ khách. Ưu tiên sửa hai lỗi mất dữ liệu khi lưu, sau đó nối hồ sơ admin, đánh giá và lịch sử thư. |
+| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Sửa mất dữ liệu hồ sơ và chọn sai dòng đánh giá trước khi nối hồ sơ admin và nhật ký thư. |
 | Người duyệt đề xuất | Phạm Minh Huy (MH) |
 | Tên dùng trên nhánh | `ngocchau` |
 | Nhánh FE mẫu | `featurefe/ngocchau-lichsumail` |
 | Commit và tiêu đề PR mẫu | `featurefe/ngocchau-lichsumail: Đối chiếu lịch sử email theo từng lượt gửi` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Châu kiểm tài khoản với Minh Huy, địa chỉ và dòng hàng với Công Huy. Thu bằng chứng tám thư của nhóm. |
+| Phối hợp trong buổi tới | Công Huy kiểm nút đánh giá theo từng dòng đơn. Minh Huy duyệt dữ liệu hồ sơ. Thống nhất phản hồi đánh giá và lịch sử thư với BE. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Việc cần làm sau khi ghép develop · 30/12/2026
+
+**Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
+
+**Kết quả đã ghi nhận** · [FE #35](https://github.com/ThoKhang/CNM/pull/35) đã ghi được đánh giá cho dòng thứ hai, hiển thị lịch sử cá nhân và điểm 5/5 trên sản phẩm. Các bước cần sửa dưới đây tập trung vào hồ sơ và chọn đúng dòng.
+
+**Tiến độ chung của Trương Ngọc Châu ở hai repo** · 13/37 mục có luồng chính, 18 mục làm một phần, 6 mục thiếu tích hợp. Ước tính **59,5%** khi mỗi mục một phần tính 0,5 điểm. Đây là số liệu rà soát kỹ thuật, chưa có xác nhận nghiệm thu.
+
+- Đang làm hoặc còn phải kiểm chứng · K02-02, K06-12, K11-01, K11-04 → K11-06, A12-01 → A12-02, A12-04, H01-01 → H01-09.
+- Chưa có luồng thực tế đầy đủ · A01-04, A14-01 → A14-05.
+
+### 1. Sửa ngay việc ghi lại số đã xóa và mất nội dung đang gõ · K02-02
+
+- [ ] Đăng nhập tài khoản thử. Lưu số điện thoại, tải lại trang, xóa số và lưu. Phản hồi trả `null` nhưng ô vẫn hiện số cũ. Chỉ sửa tên rồi lưu lần nữa, số cũ bị gửi trở lại. Trong [Account.tsx](../../web/src/features/account/Account.tsx#L110), tách hồ sơ đăng nhập khỏi hồ sơ mẫu. Khi đã có phiên, lấy bản nháp nếu có, tiếp đến là `user.so_dien_thoai` và cuối cùng là chuỗi rỗng. Giữ nguyên chuỗi rỗng lúc sửa và gửi giá trị xóa theo hợp đồng API.
+- [ ] Làm chậm `PATCH /api/v1/me` khoảng 950 ms, bấm lưu rồi gõ tên khác. Phản hồi cũ đang xóa phần mới gõ. Chụp giá trị lúc gửi, chỉ dọn trường chưa bị sửa tiếp hoặc khóa trường khi đang lưu. Nếu lưu lỗi, giữ bản nháp và báo đúng trường. Đổi tài khoản phải bỏ bản nháp cũ.
+- [ ] Tải lại và đọc `GET /api/v1/me`. Số vẫn trống sau lần đổi tên. Tên sửa sau cùng phải còn trên ô nhập hoặc đã được lưu đúng.
+
+### 2. Chặn đánh giá nhầm sản phẩm · K06-12, K11, A12
+
+- [ ] Mở đơn đã giao có hai sản phẩm, sửa liên kết thành `?item=999999`. [Orders.tsx](../../web/src/features/orders/Orders.tsx#L223) đang chọn `dong[0]` khi không khớp. Nếu có mã sai, hiện thông báo và chặn gửi. Nếu thiếu mã và có nhiều dòng, yêu cầu chọn. Trước khi gửi, đối chiếu lại mã chi tiết với đơn hiện tại.
+- [ ] Cùng Công Huy chỉ cho phép đánh giá dòng của chính khách, đã giao và chưa đánh giá. Sau HTTP 201 cập nhật dòng, danh sách cá nhân và điểm sản phẩm. Khi gặp 422 do trùng, tải lại trạng thái. Thử thêm tải lại trang và quay về bằng nút Back.
+- [ ] Dùng [reviewApi.ts](../../web/src/features/orders/reviewApi.ts) để nối phân trang ở [trang sản phẩm](../../web/src/features/catalog/Product.tsx) và [quản trị](../../web/src/features/admin/Operations.tsx). Thêm bộ lọc sản phẩm, đưa về trang đầu khi đổi lọc. Tách kiểu dữ liệu công khai để trang sản phẩm vẫn chạy khi BE bỏ mã đơn và mã người dùng.
+
+### 3. Thay dữ liệu mẫu quản trị · A01-04, A14-01 → A14-05
+
+- [ ] Trong [AdminProfile](../../web/src/features/admin/Dashboard.tsx), nối thông tin tài khoản thật sau khi xác nhận quyền sửa. Giữ riêng phần đổi mật khẩu. Trong [MailLog](../../web/src/features/admin/Operations.tsx#L357), thay 8 dòng mẫu bằng danh sách, bộ lọc loại và trạng thái, chi tiết và lý do lỗi đã che. Khi API chưa có, hiển thị chưa khả dụng. Thử danh sách rỗng, từ chối quyền và lỗi tải.
+
+### Kiểm tra và bàn giao FE-NC
+
+Chạy trong [CNM/web](../../web/README.md) sau khi cài phụ thuộc.
+
+```powershell
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+```
+
+Đính kèm hai lần lưu hồ sơ, trường hợp mã sai không phát sinh POST và ảnh trang 2 sau lọc. Kiểm tra khách, admin và người chưa đăng nhập. Cùng Khang thử mở bản bàn giao trên máy khác theo B06.
+
+Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặc SHA hai repo, ca đạt và ca còn lỗi. Che dữ liệu cá nhân, khóa và thông tin phiên. Theo B05, nếu có thêm thư viện hoặc tài sản, ghi nguồn và cập nhật hướng dẫn cài đặt trong PR.
+
+---
+
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+
 <a id="ra-soat-2912"></a>
 
 ## Sau khi ghép BE #44 · 29/12/2026
@@ -285,7 +331,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Ngọc Ch�
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Xem hướng dẫn sau BE #44](#hien-tai). Dòng rà soát tích hợp do người kiểm tra ghi, thành viên tự bổ sung kết quả và PR khi hoàn thành.
+**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
 
 Đã khôi phục hai dòng tự báo cáo và kiểm thử của Châu từ [272a965](https://github.com/ThoKhang/CNM/commit/272a9653532fe6891c5bdb2b011ffb4c98b275a9). Các ghi chú chờ PR hoặc chờ kiểm tra ở hai dòng đó thuộc thời điểm trước merge. Phần ký xác nhận cuối phiếu dành cho thành viên và người duyệt.
 
@@ -293,6 +339,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-NC · K02, K06, K11, A01, A12, A14 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Xóa số vẫn hiện số cũ. Mã dòng lạ chọn sản phẩm đầu. Gửi dòng đúng được 201, gửi trùng trả 422. | Sửa hồ sơ, chọn đúng dòng và phân trang. Hai màn admin còn dùng mẫu. |
 | 20/12/2026 | `FE-NC-1` · `K03-01..05`, `K08-03` | Triển khai tại `CNM-be/web/src` (`demo.ts`, `addressModel.ts`, `addressApi.ts`, `AddressBook.tsx`, `Account.tsx`, `Shopping.tsx`, `account.css`, `tests/addresses.test.mjs`): trang địa chỉ thêm/sửa/xóa/đặt mặc định, bỏ ô nhập quận/huyện trên UI theo bộ máy 2 cấp (gửi `quan_huyen: null`), hiển thị lỗi từng trường (validation + `422`), trạng thái chưa có địa chỉ ở cả trang địa chỉ và checkout, chọn địa chỉ mới ngay khi checkout, đồng bộ mặc định khi mở lại checkout (`FE-NC-T1`). | Chưa commit trên `CNM` (đang ở `CNM-be/web` nhánh `featurebe/ngocchau-diachi`) | `BE-NC-1` cục bộ (`http://localhost:8080`, fallback xem trước khi `401`) | `oxlint`: **0 cảnh báo, 0 lỗi**; `node --test`: **11/11 đạt**; `tsc -b && vite build`: **thành công**. | Chờ đồng bộ mã FE sang `CNM` nhánh `featurefe/ngocchau-diachi` và test E2E với đăng nhập MH thật. |
 | 25/12/2026 · **Kiểm tra chung** | FE-NC-1 · K03, K08-03 | Đồng bộ mã vào CNM qua `cf51ae5`, `9426a05` | `7954182` | `7dcdc53` | 4/4 bài đạt. Giao diện chuyển sang xem trước khi API trả 401 | Kiểm tra phiên và lưu địa chỉ sau tải lại |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-NC-1 đến FE-NC-6 · K02, K03, K08-03, K11, A12, A14 | [Đọc sổ địa chỉ và kiểm tra nguồn dữ liệu các màn](#sau-6-pr) | `c274890` | `d6ff801` | Có 5 thao tác địa chỉ. Xem trước khi mất mạng có thể trả ID tạm. | Thử T1 trước khi giao checkout, nối hồ sơ, đánh giá và lịch sử. |

@@ -7,16 +7,61 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Sau BE #44](#hien-tai) · 29/12/2026** · Đặt đơn đã tới trang thanh toán. Cần ẩn các phương thức chưa hỗ trợ và thông báo khi Stripe chưa sẵn sàng. |
+| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Sửa lựa chọn COD, MoMo, chuyển khoản và thông báo khi Stripe chưa sẵn sàng. Kiểm lại cả nhánh mất phản hồi. |
 | Người duyệt đề xuất | Trần Văn Thọ Khang (TK) |
 | Tên dùng trên nhánh | `duyquoc` |
 | Nhánh FE mẫu | `featurefe/duyquoc-thanhtoan` |
 | Commit và tiêu đề PR mẫu | `featurefe/duyquoc-thanhtoan: Hiển thị kết quả thanh toán Stripe` |
 | Giờ dự kiến | 17 giờ FE ở mức cơ sở, tổng hai repo 45–59 giờ |
-| Phối hợp trong buổi tới | Quốc sửa phần thanh toán, Công Huy kiểm cả hai lối vào. Khang đã ghép bản sửa BE #44. |
+| Phối hợp trong buổi tới | Ghép với Công Huy ở bước xem báo giá và tạo đơn. Chốt mã lỗi, thời điểm thử lại và kết quả hoàn tiền với BE. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
+
+## Việc cần làm sau khi ghép develop · 30/12/2026
+
+**Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
+
+**Kết quả đã ghi nhận** · [FE #32](https://github.com/ThoKhang/CNM/pull/32) đã có trang thanh toán, quản trị giao dịch và webhook. Đã kiểm bước chuyển từ đơn tới thanh toán bằng Laravel thiếu khóa. Chưa thử thu hoặc hoàn trên Stripe Sandbox.
+
+**Tiến độ chung của Lê Duy Quốc ở hai repo** · 17/28 mục có luồng chính, 11 mục làm một phần, 0 mục thiếu tích hợp. Ước tính **80,4%** khi mỗi mục một phần tính 0,5 điểm. Đây là số liệu rà soát kỹ thuật, chưa có xác nhận nghiệm thu.
+
+- Đang làm hoặc còn phải kiểm chứng · K09-01 → K09-03, K09-05 → K09-06, K09-08, A11-06 → A11-08, H02-01, H02-08.
+
+### 1. Chỉ cho chọn phương thức có thể thanh toán · K09-01, K08-08
+
+- [ ] Đăng nhập khách, mua ngay Giant Escape 3, chọn COD, xem báo giá rồi đặt. Nút COD vẫn được chọn trong khi trang báo thanh toán qua Stripe. Sau HTTP 201 trình duyệt tới `/orders/{mã}/payment`. Chưa phát sinh khoản thu.
+- [ ] Trong [PaymentMethods.tsx](../../web/src/features/payment/PaymentMethods.tsx), bỏ lựa chọn cục bộ cho COD, MoMo và chuyển khoản hoặc vô hiệu hóa kèm lý do. K09 hiện chỉ mô tả Stripe. Thống nhất một giá trị được hỗ trợ giữa bước chọn, phần xác nhận và [OrderCheckout](../../web/src/features/orders/OrderCheckout.tsx). Xóa trạng thái lựa chọn cũ khi quay lại trang.
+- [ ] Thử cả giỏ và mua ngay, màn hình nhỏ, bàn phím, tải lại và Back. Khách phải biết sẽ dùng Stripe từ trước khi đặt. Mỗi lượt xác nhận chỉ tạo một đơn.
+
+### 2. Phân biệt lỗi cấu hình với kết quả chưa xác định · K09-02 → K09-06
+
+- [ ] Dùng Laravel thử thiếu cấu hình. Bấm thanh toán, kiểm `POST /api/v1/orders/{ma}/checkout-session`. Với `503 STRIPE_CHUA_SAN_SANG`, [CheckoutButton](../../web/src/features/payment/CheckoutButton.tsx) hiện “Lần trước chưa nhận được phản hồi” dù đã nhận lỗi cụ thể.
+- [ ] Giữ mã lỗi từ [API](../../web/src/features/payment/api.ts) qua [lớp xử lý lỗi](../../web/src/features/payment/errors.ts). Ưu tiên thông báo Stripe tạm chưa sẵn sàng, cho xem đơn và kiểm tra lại sau. Chỉ dọn trạng thái chờ của yêu cầu đã biết chắc chưa mở phiên. Không áp dụng nhánh này cho mọi 503.
+- [ ] Với 202, mất mạng hoặc phiên chưa rõ kết quả, khóa thao tác trùng, đọc lại giao dịch của đơn và dùng lại khóa của lần gửi nếu cần. Kiểm hai tab, tải lại, đổi tài khoản, hết hạn, quay lại từ Stripe trước khi webhook tới. [Trang thanh toán](../../web/src/features/payment/OrderPaymentPage.tsx) phải căn cứ vào trạng thái BE.
+
+### 3. Đối soát và hoàn tiền · K09-08, A11-06 → A11-08
+
+- [ ] Mở [chi tiết quản trị](../../web/src/features/payment/AdminPaymentDetailPage.tsx) với giao dịch thử đã thu. Đối soát, xác nhận hoàn toàn phần, khóa nút trong lúc chờ rồi tải lại. So sánh trang khách, admin và lịch sử webhook ở trạng thái chờ, thành công, thất bại. Danh sách trả 200 nhưng trống chưa chứng minh luồng hoàn.
+
+### Kiểm tra và bàn giao FE-DQ
+
+Chạy trong [CNM/web](../../web/README.md) sau khi cài phụ thuộc.
+
+```powershell
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+```
+
+Bổ sung ca 503 có mã, 503 chưa biết kết quả và 202 vào [payment.test.mjs](../../web/tests/payment.test.mjs). Đính kèm ảnh trước đặt, sau lỗi, trạng thái cuối và số lần tạo đơn, mở phiên. Ghi riêng kết quả kiểm thử mô phỏng và Sandbox.
+
+Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặc SHA hai repo, ca đạt và ca còn lỗi. Che dữ liệu cá nhân, khóa và thông tin phiên. Theo B05, nếu có thêm thư viện hoặc tài sản, ghi nguồn và cập nhật hướng dẫn cài đặt trong PR.
+
+---
+
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+
 <a id="ra-soat-2912"></a>
 
 ## Sau khi ghép BE #44 · 29/12/2026
@@ -243,7 +288,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Lê Duy Quốc qua 
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Xem hướng dẫn sau BE #44](#hien-tai). Dòng rà soát tích hợp do người kiểm tra ghi, thành viên tự bổ sung kết quả và PR khi hoàn thành.
+**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -251,6 +296,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-DQ · K09, A11 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | COD vẫn mở trang chờ Stripe. 503 có mã cấu hình lại hiện thông báo mất phản hồi. | Chặn lựa chọn chưa hỗ trợ, kiểm lại chuyển hướng và thu hoàn Sandbox. |
 | 21/12/2026 (UTC+7) | FE-DQ-1…FE-DQ-6 · K09, A11, H02 | Thêm `src/features/payment`: lớp API Laravel (CSRF Sanctum, khóa chống lặp, ánh xạ lỗi) và bản mô phỏng bám luật BE. Trang đơn, trang quay về Stripe, quản trị giao dịch, chi tiết đối soát và hoàn, bảng webhook. Sửa `App.tsx`, `Modal.tsx`, `.env.example`, `README.md`. Thêm `tests/payment.test.mjs` | Chưa commit | `462870f` (đối chiếu route và TrinhBay) | lint sạch, 24/24 test đạt, build đạt. Chạy trên mô phỏng | Chưa có ảnh màn hình và clip. Chưa chạy với Laravel thật (chờ đăng nhập, đơn) |
 | 25/12/2026 · **Kiểm tra chung** | FE-DQ-1–6 · K09, A11 | Mô-đun `c15ff29` đã ghép tại `5a63788` | `7954182` | `7dcdc53` | 21/21 bài mô phỏng đạt, gồm T1–T4 | Chờ phiên, mã đơn, Stripe thử nghiệm |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-DQ-1 đến FE-DQ-6 · K09, A11, H02 | [Đối chiếu chế độ gọi API và liên kết quản trị](#sau-6-pr) | `c274890` | `d6ff801` | 9 hàm đã có, mặc định mô phỏng. Có lối vào quản trị cũ. | Bật môi trường thử, ghép đơn, đối chiếu thu và hoàn. |
