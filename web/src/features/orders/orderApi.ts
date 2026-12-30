@@ -46,7 +46,7 @@ export type OrderDetail = OrderSummary & {
   ghi_chu: string | null
   ly_do_huy: string | null
   lich_su: { trang_thai_moi: string; ghi_chu: string | null; ngay_tao: string }[]
-  dong: (PurchasedLine & { ma_chi_tiet_don_hang: string })[]
+  dong: (PurchasedLine & { ma_chi_tiet_don_hang: string; da_danh_gia?: boolean })[]
 }
 
 export type OrderAttempt = {

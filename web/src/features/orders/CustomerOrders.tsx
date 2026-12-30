@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Empty } from '../../components/UI'
 import { getSessionEpoch } from '../../lib/http'
 import { Account } from '../account/Account'
+import { useAuth } from '../auth/useAuth'
 import { formatPrice } from '../catalog/sample'
 import { useRefreshCart } from '../cart/queries'
 import { paymentMode } from '../payment/mode'
@@ -66,6 +67,7 @@ export function CustomerOrderDetail() {
 }
 
 function OrderDetails({ id }: { id: string }) {
+  const { user, isUser } = useAuth()
   const { state } = useLocation()
   const client = useQueryClient()
   const navigate = useNavigate()
@@ -101,6 +103,7 @@ function OrderDetails({ id }: { id: string }) {
   const order = result.isError ? undefined : result.data
   const canPay = order?.trang_thai_don_hang === 'cho_thanh_toan' && paymentMode === 'api'
   const canCancel = order?.trang_thai_don_hang === 'cho_thanh_toan' || order?.trang_thai_don_hang === 'cho_xac_nhan'
+  const canReview = isUser && order?.trang_thai_don_hang === 'da_giao' && order.ma_nguoi_dung === user?.ma_nguoi_dung
   const unclearPayment = cancel.error instanceof OrderApiError && cancel.error.code === 'THANH_TOAN_CHUA_RO'
   const paymentCheckLink = order && unclearPayment && paymentMode === 'api' ? (
     <p className="muted">
@@ -136,7 +139,11 @@ function OrderDetails({ id }: { id: string }) {
             {!canCancel && cancel.error && <p className="danger" role="alert">{cancel.error.message}</p>}
           </section>
           <OrderHistory order={order} />
-          <OrderItems order={order} />
+          <OrderItems order={order} lineAction={canReview ? (line) => line.da_danh_gia === false && (
+            <Link className="secondary" to={`/danh-gia/${encodeURIComponent(id)}?item=${encodeURIComponent(line.ma_chi_tiet_don_hang)}`}>
+              Đánh giá
+            </Link>
+          ) : undefined} />
           <OrderDelivery order={order} />
           {showCancel && (canCancel || cancel.isPending) && <CancelOrderDialog code={id} busy={cancel.isPending}
             error={cancel.error?.message} action={paymentCheckLink} close={() => setShowCancel(false)} confirm={(reason) => cancel.mutate(reason)} />}
