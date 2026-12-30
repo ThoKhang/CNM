@@ -268,6 +268,84 @@ async function checkRelatedAndCart(page, api, bike) {
   console.log('Related, abort, back and cart OK', slug, sku.ma_sku)
 }
 
+async function checkDetailResponse(page, endpoint, status, action) {
+  const [response] = await Promise.all([
+    page.waitForResponse((res) => res.url() === endpoint && res.request().method() === 'GET'),
+    action(),
+  ])
+  assert.equal(response.status(), status, endpoint + ' returned HTTP ' + response.status())
+  return response
+}
+
+async function checkMissingProduct(page, api, previous) {
+  const slug = 'velo7-qa-product-not-found'
+  const endpoint = api + '/' + slug
+  const probe = await page.request.get(endpoint)
+  assert.equal(probe.status(), 404, 'Expected a missing product at ' + endpoint)
+  await checkDetailResponse(page, endpoint, 404, () => page.goto(url + slug))
+  const main = page.locator('main')
+  await main.getByRole('heading', { name: 'Không tìm thấy sản phẩm', exact: true }).waitFor()
+  assert.equal(await main.getByText(previous.ten_san_pham).count(), 0)
+  assert.equal(await main.locator('.config, .main-image, .price').count(), 0)
+  for (const name of ['Chọn lại cấu hình', 'Thử lại', 'Mua ngay', 'Thêm vào giỏ']) {
+    assert.equal(await buttonsOn(page)(name).count(), 0, name + ' on missing product')
+  }
+  console.log('Missing product OK', slug, 'HTTP 404')
+}
+
+async function checkRetryAndBuyNow(page, api, bike) {
+  const slug = bike.duong_dan_tinh
+  const endpoint = api + '/' + slug
+  const { data: product } = await readCatalog(page, endpoint)
+  validateProduct(product, slug)
+  const sku = available(product)
+  assert(sku && demoVariant(sku), 'Expected a purchasable default mock SKU for ' + slug)
+  const button = buttonsOn(page)
+  const retry = button('Thử lại')
+  const alert = page.getByRole('alert').filter({ hasText: 'Không tải được dữ liệu sản phẩm.' })
+  const unavailable = (route) => route.fulfill({
+    status: 503,
+    headers: { 'x-velo7-test': 'unavailable' },
+    json: { message: 'Dịch vụ tạm thời không khả dụng.' },
+  })
+  await page.route(endpoint, unavailable)
+  try {
+    const response = await checkDetailResponse(page, endpoint, 503, () => page.goto(url + slug))
+    assert.equal(await response.headerValue('x-velo7-test'), 'unavailable')
+    await alert.waitFor()
+    await retry.waitFor()
+    assert.equal(await button('Mua ngay').count(), 0)
+  } finally {
+    await page.unroute(endpoint, unavailable)
+  }
+
+  const response = await checkDetailResponse(page, endpoint, 200, () => retry.click())
+  const { data } = await response.json()
+  validateProduct(data, slug)
+  assert.equal(data.ma_san_pham, product.ma_san_pham)
+  assert.deepEqual(available(data), sku)
+  await alert.waitFor({ state: 'hidden' })
+  await retry.waitFor({ state: 'hidden' })
+  await page.getByRole('heading', { level: 1, name: product.ten_san_pham, exact: true }).waitFor()
+  await checkImage(button('Phóng to ảnh').locator('img'), gallery(product, sku.ma_sku)[0])
+  const config = page.locator('.config')
+  await config.getByText('SKU ' + sku.ma_sku, { exact: true }).waitFor()
+  const quantity = await config.locator('.quantity strong').innerText()
+  assert.equal(quantity, '1')
+  assert(Number(quantity) <= sku.so_luong_ton)
+  const buy = button('Mua ngay')
+  assert(await buy.isEnabled())
+  await buy.click()
+  await page.waitForURL('**/thanh-toan?*')
+  const checkout = new URL(page.url())
+  assert.equal(checkout.pathname, '/thanh-toan')
+  assert.equal(checkout.searchParams.get('sku'), sku.ma_sku)
+  assert.equal(checkout.searchParams.get('ma_bien_the'), sku.ma_bien_the)
+  assert.equal(checkout.searchParams.get('sl'), quantity)
+  console.log('HTTP 503, retry 200 and buy now OK', checkout.pathname + checkout.search)
+}
+
+
 async function run() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -293,19 +371,8 @@ async function run() {
     await checkInvalidSku(page, bike, accessorySku)
     assert.deepEqual(errors, [])
 
-    const button = buttonsOn(page)
-    await page.goto(url + 'missing')
-    await page.getByText('Không tìm thấy sản phẩm').waitFor()
-    const endpoint = '**/api/v1/products/xe-mau-di-hoc-01'
-    await page.route(endpoint, (route) => route.fulfill({ status: 503, json: {} }))
-    await page.goto(url + 'xe-mau-di-hoc-01')
-    await button('Thử lại').waitFor()
-    await page.unroute(endpoint)
-    await button('Thử lại').click()
-    await button('Mua ngay').click()
-    await page.waitForURL('**/thanh-toan?*')
-    assert.equal(new URL(page.url()).searchParams.get('ma_bien_the'), '101')
-    assert.equal(new URL(page.url()).searchParams.get('sl'), '1')
+    await checkMissingProduct(page, api, bike)
+    await checkRetryAndBuyNow(page, api, bike)
     assert.deepEqual(errors, [])
     console.log('Related, cart, accessory, invalid SKU, 404, retry and buy now OK')
   } finally {
