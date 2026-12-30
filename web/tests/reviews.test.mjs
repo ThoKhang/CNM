@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveReviewOrderLine } from '../src/features/orders/reviewApi.ts'
+import { resolveReviewOrderLine } from '../src/features/orders/reviewModel.ts'
 
 const sampleLines = [
   { ma_chi_tiet_don_hang: '101', ten_san_pham_luc_mua: 'Xe A' },
