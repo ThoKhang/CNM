@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Check, Mail, RefreshCw } from 'lucide-react'
 import { states, addressLine, orderTotal, useDemo } from '../../demo'
@@ -6,6 +7,8 @@ import { Status, Field, Stars } from '../../components/UI'
 import { Modal } from '../../components/Modal'
 import { Heading, SummaryCard, Table } from './Layout'
 import { formatPrice, bikes, skuInfo } from '../catalog/sample'
+import { useAuth } from '../auth/useAuth'
+import { fetchAdminReviews } from '../orders/reviewApi'
 import { ItemRow } from '../orders/Shopping'
 import { Progress } from '../orders/Orders'
 import { BikeImage } from '../catalog/ShopPanels'
@@ -162,8 +165,139 @@ export function Sales() {
   )
 }
 export function Ratings() {
-  const [i, select] = useState(0)
+  const { isAdmin } = useAuth()
   const { reviews } = useDemo()
+  const [selectedIdx, select] = useState(0)
+  const [q, setQ] = useState('')
+  const [star, setStar] = useState<string>('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+
+  const adminReviewsQuery = useQuery({
+    queryKey: ['admin-reviews', q, star, fromDate, toDate],
+    queryFn: () =>
+      fetchAdminReviews({
+        q: q || undefined,
+        so_sao: star ? Number(star) : undefined,
+        tu_ngay: fromDate || undefined,
+        den_ngay: toDate || undefined,
+      }),
+    enabled: isAdmin,
+  })
+
+  if (isAdmin) {
+    const apiRows = adminReviewsQuery.data?.data ?? []
+    const current = apiRows[selectedIdx] ?? apiRows[0]
+    return (
+      <>
+        <Heading>Đánh giá sản phẩm</Heading>
+        <div className="panel">
+          <div className="actions">
+            <Field title="Tìm kiếm">
+              <input
+                value={q}
+                placeholder="Tìm nội dung, sản phẩm hoặc người viết"
+                onChange={(e) => {
+                  setQ(e.target.value)
+                  select(0)
+                }}
+              />
+            </Field>
+            <Field title="Số sao">
+              <select
+                value={star}
+                onChange={(e) => {
+                  setStar(e.target.value)
+                  select(0)
+                }}
+              >
+                <option value="">Tất cả</option>
+                {[5, 4, 3, 2, 1].map((s) => (
+                  <option key={s} value={String(s)}>{s} sao</option>
+                ))}
+              </select>
+            </Field>
+            <Field title="Từ ngày">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value)
+                  select(0)
+                }}
+              />
+            </Field>
+            <Field title="Đến ngày">
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value)
+                  select(0)
+                }}
+              />
+            </Field>
+          </div>
+        </div>
+        {adminReviewsQuery.isPending && <p className="panel" role="status">Đang tải danh sách đánh giá…</p>}
+        {adminReviewsQuery.isError && <p className="notice" role="alert">Không thể tải đánh giá từ máy chủ.</p>}
+        {!adminReviewsQuery.isPending && !adminReviewsQuery.isError && (
+          <>
+            <div className="panel">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th>Người viết</th>
+                    <th>Số sao</th>
+                    <th>Nội dung</th>
+                    <th>Ngày gửi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {apiRows.map((r, idx) => (
+                    <tr
+                      key={r.ma_danh_gia}
+                      className={idx === selectedIdx ? 'active' : undefined}
+                      onClick={() => select(idx)}
+                    >
+                      <td>{r.ten_san_pham}</td>
+                      <td>{r.ten_nguoi_danh_gia}</td>
+                      <td><Stars value={r.so_sao} /></td>
+                      <td>{r.noi_dung_danh_gia || '—'}</td>
+                      <td>{new Date(r.ngay_tao).toLocaleDateString('vi-VN')}</td>
+                    </tr>
+                  ))}
+                  {!apiRows.length && (
+                    <tr>
+                      <td colSpan={5} className="muted">Không có đánh giá phù hợp.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {current && (
+              <div className="panel">
+                <div className="row">
+                  <h3>Nội dung đánh giá</h3>
+                  <Link className="link" to={'/san-pham/' + current.duong_dan_tinh}>
+                    Xem xe →
+                  </Link>
+                </div>
+                <div className="actions">
+                  <strong>{current.ten_nguoi_danh_gia}</strong>
+                  <Stars value={current.so_sao} />
+                  {current.ma_sku && <span>{current.ma_sku}</span>}
+                </div>
+                <p>{current.noi_dung_danh_gia || 'Không có nhận xét chữ.'}</p>
+              </div>
+            )}
+          </>
+        )}
+      </>
+    )
+  }
+
   const rows = [
     ...reviews.map((r) => ({ ...r, name: 'Minh An' })),
     {
@@ -175,7 +309,7 @@ export function Ratings() {
     },
     { sku: 'AERO-R1-54', name: 'Đức Lâm', stars: 4, text: 'Khung nhẹ, sang số êm.', date: '15/12/2026' },
   ]
-  const item = rows[i] || rows[0]
+  const item = rows[selectedIdx] || rows[0]
   const product = skuInfo(item.sku).bike
   return (
     <>
@@ -183,7 +317,7 @@ export function Ratings() {
       <Table
         placeholder="Tìm nội dung hoặc người đánh giá"
         columns={['Sản phẩm', 'Người viết', 'Số sao', 'Nội dung', 'Ngày gửi']}
-        selected={i}
+        selected={selectedIdx}
         onSelect={select}
         filters={['Sản phẩm', 'Số sao', 'Ngày gửi']}
         rows={rows.map((r) => {

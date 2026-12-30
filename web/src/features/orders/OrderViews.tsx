@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Modal } from '../../components/Modal'
 import { Field, Status } from '../../components/UI'
@@ -80,6 +82,7 @@ export function OrderPagination({ page, lastPage, change }: { page: number; last
 }
 
 export function OrderItems({ order }: { order: OrderDetail }) {
+  const delivered = order.trang_thai_don_hang === 'da_giao'
   return (
     <section className="panel cart-summary order-detail-totals">
       <h2>Sản phẩm</h2>
@@ -89,7 +92,17 @@ export function OrderItems({ order }: { order: OrderDetail }) {
             <strong>{line.ten_san_pham_luc_mua}</strong>
             <p className="muted">{line.ma_sku_luc_mua} · {line.thong_tin_bien_the_luc_mua} · SL {line.so_luong}</p>
           </div>
-          <strong>{formatPrice(line.thanh_tien)}</strong>
+          <div className="actions">
+            <strong>{formatPrice(line.thanh_tien)}</strong>
+            {delivered && (
+              <Link
+                className="secondary"
+                to={`/danh-gia/${encodeURIComponent(order.ma_hien_thi_don_hang)}?item=${encodeURIComponent(line.ma_chi_tiet_don_hang)}`}
+              >
+                Đánh giá
+              </Link>
+            )}
+          </div>
         </div>
       ))}
       <OrderTotalsDisplay totals={order} />

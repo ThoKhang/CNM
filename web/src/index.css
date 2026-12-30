@@ -443,7 +443,7 @@ select {
   margin: 16vh auto;
   align-items: start;
 }
-body:has(dialog[open]) {
+body:has(dialog:modal) {
   overflow: hidden;
 }
 dialog {
