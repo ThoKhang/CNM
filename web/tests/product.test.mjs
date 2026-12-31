@@ -10,7 +10,7 @@ const m = {
   gia_ban: 6400000,
   so_luong_ton: 1,
   trang_thai_ban: true,
-  hinh_anh: ['private'],
+  hinh_anh: [],
 }
 const l = { ...m, ma_bien_the: '102', kich_thuoc_khung: 'L', gia_ban: 7200000, so_luong_ton: 0, hinh_anh: [] }
 const red = { ...m, ma_bien_the: '103', mau_sac: 'Đỏ', kich_thuoc_banh: '29', so_luong_ton: 3 }
@@ -33,10 +33,34 @@ test('K06 không gửi SKU ẩn, sai ID, hết hàng hoặc quá tồn', () => {
   assert.deepEqual(purchase(rows, '103', 2), { ma_bien_the: '103', so_luong: 2 })
 })
 
-test('K06 ưu tiên ảnh SKU và ẩn kích thước phụ kiện', () => {
-  const product = { hinh_anh: ['common'] }
-  assert.deepEqual(gallery(product, m), ['private', 'common'])
-  assert.deepEqual(gallery(product, l), ['common'])
+test('K06 đổi đen → đỏ → đen không lặp ảnh bìa hoặc ghép ảnh khác màu', () => {
+  const cover = { ma_hinh_anh: '1', duong_dan_anh: '/img1.jpg' }
+  const blackMain = { ...cover, ma_hinh_anh: '2' }
+  const detail = { ma_hinh_anh: '3', duong_dan_anh: '/img2.jpg' }
+  const redMain = { ma_hinh_anh: '4', duong_dan_anh: '/img3.jpg' }
+  const black = { ...m, hinh_anh: [blackMain, detail, detail] }
+  const scarlet = { ...red, hinh_anh: [redMain] }
+  const product = { bien_the: [black, scarlet, l], hinh_anh: [cover] }
+
+  assert.deepEqual(gallery(product, black), [blackMain, detail])
+  assert.deepEqual(gallery(product, scarlet), [redMain])
+  assert.deepEqual(gallery(product, black), [blackMain, detail])
+  assert.deepEqual(gallery(product, l), [cover])
+  assert.deepEqual(product.hinh_anh, [cover])
+})
+
+test('K06 giữ ảnh chung phù hợp theo thứ tự và dùng ảnh chung khi SKU thiếu ảnh', () => {
+  const main = { duong_dan_anh: '/red.jpg' }
+  const shared = { duong_dan_anh: '/spec.jpg' }
+  const side = { duong_dan_anh: '/side.jpg' }
+  const sku = { ...red, hinh_anh: [main] }
+  const product = { bien_the: [sku, m], hinh_anh: [main, shared, shared, side] }
+  assert.deepEqual(gallery(product, sku), [main, shared, side])
+  assert.deepEqual(gallery(product, m), [shared, side])
+  assert.deepEqual(gallery({ ...product, hinh_anh: [] }, m), [])
+})
+
+test('K06 ẩn kích thước phụ kiện', () => {
   const hat = { ...m, kich_thuoc_khung: 'khong_ap_dung', kich_thuoc_banh: 'khong_ap_dung' }
   for (const field of [1, 2]) assert.equal(choices([hat], hat, field).size, 0)
 })

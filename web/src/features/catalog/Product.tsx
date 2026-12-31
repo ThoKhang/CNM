@@ -190,6 +190,7 @@ export function Product() {
               ? model
               : undefined
           }
+          illustrative={active?.hinh_anh.length === 0}
           photos={active ? gallery(product, active) : product.hinh_anh}
           name={product.ten_san_pham}
           zoom={params.has('zoom')}
@@ -272,11 +273,13 @@ export function Product() {
 
 function Gallery({
   photos,
+  illustrative,
   name,
   zoom,
   model,
 }: {
   photos: Photo[]
+  illustrative?: boolean
   name: string
   zoom: boolean
   model?: Bike
@@ -297,6 +300,7 @@ function Gallery({
           <Expand size={22} />
         </button>
       )}
+      {!is3D && illustrative && <p className="preview-caption">Ảnh minh họa của sản phẩm</p>}
       {(model || photos.length > 1) && (
         <div className="actions thumb">
           {model && (
