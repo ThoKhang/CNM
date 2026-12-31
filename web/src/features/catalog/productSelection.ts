@@ -65,5 +65,20 @@ export function purchase(rows: Sku[], id: string, quantity: number) {
 }
 
 export function gallery(product: ProductData, sku: Sku) {
-  return [...sku.hinh_anh, ...product.hinh_anh]
+  // Ảnh bìa chung cũng có thể là ảnh riêng của một màu khác.
+  const otherColors = new Set<string>()
+  for (const variant of product.bien_the) {
+    if (variant.mau_sac === sku.mau_sac) continue
+    for (const photo of variant.hinh_anh) otherColors.add(photo.duong_dan_anh)
+  }
+
+  const photos = new Map<string, Photo>()
+  for (const photo of sku.hinh_anh) {
+    if (!photos.has(photo.duong_dan_anh)) photos.set(photo.duong_dan_anh, photo)
+  }
+  for (const photo of product.hinh_anh) {
+    const path = photo.duong_dan_anh
+    if (!otherColors.has(path) && !photos.has(path)) photos.set(path, photo)
+  }
+  return [...photos.values()]
 }
