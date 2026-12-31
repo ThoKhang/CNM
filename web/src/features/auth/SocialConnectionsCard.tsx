@@ -81,7 +81,11 @@ export function SocialConnectionsCard() {
         return
       }
       setPrompt(null)
-      if (code === 'KHONG_THE_GO_PHUONG_THUC_CUOI') setBlocked({ user, provider })
+      if (action === 'unlink' && status === 409 && code === 'KHONG_THE_GO_PHUONG_THUC_CUOI') {
+        setBlocked({ user, provider })
+        setFeedback({ message: 'Không thể gỡ phương thức đăng nhập cuối cùng.', requestId })
+        return
+      }
       const detail = status === 422 && Object.values(errors).flat().join(' ')
       setFeedback({ message: detail || error.message, requestId })
     } finally {

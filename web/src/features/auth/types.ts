@@ -41,7 +41,7 @@ export type AuthUser = {
     nha_cung_cap: SocialProvider
     ngay_lien_ket: string | null
   }>
-  // UserResource hiện chưa cung cấp cờ này.
+  // Chỉ hồ sơ từ API cũ mới thiếu cờ này.
   co_mat_khau?: boolean
 }
 

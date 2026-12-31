@@ -33,7 +33,24 @@ test('FE-MH-3 chỉ chặn gỡ phương thức cuối cùng đang liên kết',
   assert.equal(evaluateSignInMethods({ co_mat_khau: false }).isLastSignInMethod('google'), false)
 })
 
-test('UserResource hợp nhất danh sách, bỏ trùng và bỏ giá trị lạ, mặc định có mật khẩu', () => {
+test('K02-05 ưu tiên danh sách liên kết từ /me khi dữ liệu cũ còn nhà cung cấp đã gỡ', () => {
+  const user = {
+    co_mat_khau: false, nha_cung_cap_da_lien_ket: ['google'],
+    socialAccounts: [{ nha_cung_cap: 'google' }, { nha_cung_cap: 'facebook' }],
+  }
+  const only = evaluateSignInMethods(user)
+  assert.deepEqual(only.linkedProviders, ['google'])
+  assert.equal(only.isLastSignInMethod('google'), true)
+  assert.equal(only.isLastSignInMethod('facebook'), false)
+  const both = evaluateSignInMethods({ ...user, nha_cung_cap_da_lien_ket: ['google', 'facebook'] })
+  assert.equal(both.isLastSignInMethod('google'), false)
+  assert.equal(both.isLastSignInMethod('facebook'), false)
+  const none = evaluateSignInMethods({ ...user, nha_cung_cap_da_lien_ket: [] })
+  assert.deepEqual(none.linkedProviders, [])
+  assert.equal(none.totalMethods, 0)
+})
+
+test('UserResource hợp nhất danh sách cũ, bỏ trùng và bỏ giá trị lạ, mặc định có mật khẩu', () => {
   const methods = evaluateSignInMethods({
     nha_cung_cap_da_lien_ket: [' GOOGLE ', 'unknown', null, {}],
     socialAccounts: [{ nha_cung_cap: 'google' }],

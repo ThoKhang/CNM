@@ -5,9 +5,10 @@ import { retryDeadline } from '../auth/retryAfter'
 function userErrorMessage(error: unknown) {
   if (!(error instanceof ApiError)) return 'Không thể xử lý yêu cầu. Vui lòng thử lại.'
   if (error.status === 429) return 'Bạn đã gửi quá nhiều yêu cầu.'
-  if (error.status === 403) return 'Bạn không có quyền thực hiện thao tác này.'
+  if (error.sessionIssue === 'locked') return error.message
+  if (error.status === 403 && error.code === 'KHONG_CO_QUYEN') return 'Bạn không có quyền truy cập khu vực quản trị.'
   if (error.status === 404) return 'Không tìm thấy tài khoản.'
-  if (error.status === 422) return 'Vui lòng kiểm tra lại thông tin đã nhập.'
+  if (error.status === 422) return error.errors.page?.[0] ?? error.errors.per_page?.[0] ?? 'Vui lòng kiểm tra lại thông tin đã nhập.'
   return error.message
 }
 

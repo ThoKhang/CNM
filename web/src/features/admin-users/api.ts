@@ -1,9 +1,11 @@
 import { http } from '../../lib/http'
+import type { OrderSummary } from '../orders/orderApi'
 import type {
   AdminUserAction, AdminUserDetail, AdminUserItem, AdminUsersQuery, CreateAdminUserPayload, PaginationMeta, UpdateAdminUserPayload,
 } from './types'
 import {
-  type AdminUserResponse, normalizeAdminUserDetail, normalizeAdminUserItem, normalizeAdminUsersQuery, prepareAdminUserAction,
+  type AdminUserResponse, normalizeAdminUserDetail, normalizeAdminUserItem, normalizeAdminUsersQuery, normalizeOrder,
+  prepareAdminUserAction,
 } from './userAdminRules'
 
 const users = '/api/v1/admin/users'
@@ -23,6 +25,26 @@ export async function fetchAdminUserDetail(userId: string, signal?: AbortSignal)
   const detail = normalizeAdminUserDetail(data)
   if (detail.ma_nguoi_dung !== userId) throw new Error('Hồ sơ không khớp với tài khoản được chọn.')
   return detail
+}
+
+type UserOrderPage = {
+  data: (OrderSummary & { ma_don_hang: string; don_vi_tien_te: 'VND' })[]
+  meta: PaginationMeta
+}
+
+export async function fetchAdminUserOrders(
+  user: Pick<AdminUserDetail, 'ma_nguoi_dung' | 'don_hang_url'>, page: number, perPage: number, signal?: AbortSignal,
+) {
+  const expectedPath = userPath(user.ma_nguoi_dung) + '/orders'
+  const path = user.don_hang_url ?? expectedPath
+  if (path !== expectedPath) throw new Error('Đường dẫn đơn hàng không khớp với tài khoản.')
+  const { data: { data, meta } } = await http.get<UserOrderPage>(path, { params: { page, per_page: perPage }, signal })
+  if (meta?.page !== page || meta.per_page !== perPage || !Number.isSafeInteger(meta.total) || meta.total < 0 ||
+      meta.last_page !== Math.max(1, Math.ceil(meta.total / perPage)) || !Array.isArray(data) ||
+      data.some(order => order.ma_nguoi_dung !== user.ma_nguoi_dung)) {
+    throw new Error('Không xác nhận được lịch sử đơn hàng của tài khoản.')
+  }
+  return { items: data.map(normalizeOrder), meta }
 }
 
 type PaidOrderPage = {

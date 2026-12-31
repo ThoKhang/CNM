@@ -137,6 +137,15 @@
 .user-totals .link {
   display: block;
 }
+.recent-orders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.recent-orders .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .recent-orders ul {
   padding: 0;
   list-style: none;
@@ -178,6 +187,14 @@
   }
   .recent-orders li > strong {
     grid-area: 1 / 2;
+  }
+  .recent-orders .order-pages small {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+  .recent-orders .chip {
+    padding-inline: 10px;
   }
   .recent-orders li > div:nth-child(2) {
     grid-column: span 2;

@@ -184,6 +184,91 @@ test('A03-08 chỉ lấy đơn đúng chủ, chuẩn hóa trạng thái và gi�
   assert.equal(normalizeAdminUserDetail(raw).tong_chi_tieu, null)
 })
 
+const orderPath = root + '/13/orders'
+const orders = Array.from({ length: 6 }, (_, index) => ({
+  ma_don_hang: String(6 - index), ma_hien_thi_don_hang: 'DH-' + (6 - index), ma_nguoi_dung: '13',
+  trang_thai_don_hang: 'da_giao', trang_thai_thanh_toan: 'da_thanh_toan',
+  tam_tinh: 700000, phi_van_chuyen: 20000, tong_tien: 720000, don_vi_tien_te: 'VND',
+  ngay_dat: '2026-12-30T03:00:00Z', han_thanh_toan: '2026-12-30T03:15:00Z',
+}))
+
+test('A03-08 hồ sơ có 6 đơn chỉ tóm tắt 5 đơn, lịch sử trả đủ hai trang theo thứ tự API', async () => {
+  const calls = []
+  respond = async config => {
+    calls.push([config.method, config.url, config.params])
+    if (config.url === root + '/13') {
+      const data = { ...customer, so_don_hang: 6, don_hang_url: orderPath, don_hang_gan_day: orders.slice(0, 5) }
+      return { config, status: 200, headers: {}, data: { data } }
+    }
+    const { page } = config.params
+    const meta = { page, per_page: 5, total: 6, last_page: 2 }
+    return { config, status: 200, headers: {}, data: { data: page === 1 ? orders.slice(0, 5) : orders.slice(5), meta } }
+  }
+  const detail = await api.fetchAdminUserDetail('13')
+  assert.equal(detail.so_don_hang, 6)
+  assert.equal(detail.don_hang_url, orderPath)
+  assert.equal(detail.don_hang_gan_day.length, 5)
+  const first = await api.fetchAdminUserOrders(detail, 1, 5)
+  const last = await api.fetchAdminUserOrders(detail, 2, 5)
+  assert.deepEqual(calls, [
+    ['get', root + '/13', undefined],
+    ['get', orderPath, { page: 1, per_page: 5 }],
+    ['get', orderPath, { page: 2, per_page: 5 }],
+  ])
+  assert.deepEqual(first.meta, { page: 1, per_page: 5, total: 6, last_page: 2 })
+  assert.deepEqual(last.meta, { page: 2, per_page: 5, total: 6, last_page: 2 })
+  assert.deepEqual(first.items, detail.don_hang_gan_day)
+  assert.deepEqual([...first.items, ...last.items].map(item => item.ma_don_hang), ['6', '5', '4', '3', '2', '1'])
+  assert.deepEqual(last.items, [{
+    ma_don_hang: '1', ma_hien_thi: 'DH-1', trang_thai_don_hang: 'da_giao',
+    trang_thai_thanh_toan: 'da_thanh_toan', tong_thanh_toan: 720000, ngay_tao: orders[5].ngay_dat,
+  }])
+})
+
+test('A03-08 lịch sử rỗng có một trang, hồ sơ cũ thiếu URL vẫn gọi đúng tài khoản', async () => {
+  const meta = { page: 1, per_page: 12, total: 0, last_page: 1 }
+  respond = async config => {
+    assert.equal(config.url, orderPath)
+    assert.deepEqual(config.params, { page: 1, per_page: 12 })
+    return { config, status: 200, headers: {}, data: { data: [], meta } }
+  }
+  assert.deepEqual(await api.fetchAdminUserOrders(customer, 1, 12), { items: [], meta })
+})
+
+test('A03-08 từ chối đường dẫn sai trước khi gửi, không nhận đơn khác chủ hoặc sai phân trang', async () => {
+  respond = () => assert.fail('Không được gửi yêu cầu đến URL khác')
+  for (const don_hang_url of [root + '/12/orders', 'https://example.test' + orderPath]) {
+    await assert.rejects(api.fetchAdminUserOrders({ ...customer, don_hang_url }, 1, 5), /không khớp/)
+  }
+  const meta = { page: 1, per_page: 5, total: 1, last_page: 1 }
+  for (const data of [
+    { data: [{ ...orders[0], ma_nguoi_dung: '12' }], meta },
+    { data: [orders[0]], meta: { ...meta, page: 2 } },
+    { data: [orders[0]], meta: { ...meta, per_page: 12 } },
+    { data: [orders[0]], meta: { ...meta, total: -1 } },
+    { data: [orders[0]], meta: { ...meta, last_page: 2 } },
+  ]) {
+    respond = async config => ({ config, status: 200, headers: {}, data })
+    await assert.rejects(api.fetchAdminUserOrders(customer, 1, 5), /Không xác nhận được lịch sử/)
+  }
+})
+
+test('A03-08 giữ mã tra cứu và lỗi theo trường khi tải lịch sử gặp 404 hoặc 422', async () => {
+  const requestId = '164100d4-386e-4b66-9900-6ad849189a89'
+  for (const [status, code, message, errors, perPage] of [
+    [404, 'KHONG_TIM_THAY', 'Không tìm thấy tài nguyên.', {}, 5],
+    [422, 'DU_LIEU_KHONG_HOP_LE', 'Dữ liệu không hợp lệ.', { per_page: ['Tối đa 50 đơn mỗi trang.'] }, 51],
+  ]) {
+    respond = async config => {
+      assert.equal(config.url, orderPath)
+      assert.deepEqual(config.params, { page: 1, per_page: perPage })
+      const data = { message, code, errors, request_id: requestId }
+      throw new AxiosError('HTTP', undefined, config, null, { config, status, data, headers: { 'X-Request-Id': requestId } })
+    }
+    await assert.rejects(api.fetchAdminUserOrders(customer, 1, perPage), { status, message, code, errors, requestId })
+  }
+})
+
 test('Tổng chi tiêu đọc đủ các trang đơn đã thanh toán, từ chối đơn sai chủ hoặc bị trùng', async () => {
   const order = { ma_nguoi_dung: '13', trang_thai_thanh_toan: 'da_thanh_toan', tong_tien: 300000 }
   const second = { ...order, ma_don_hang: '2' }
@@ -285,11 +370,12 @@ test('Bốn API ghi lấy CSRF một lần mỗi lượt, thử lại đúng m�
   }
 })
 
-test('AbortSignal đã hủy ngăn cả sáu API gửi yêu cầu', async () => {
+test('AbortSignal đã hủy ngăn gửi yêu cầu quản trị tài khoản và lịch sử đơn', async () => {
   const signal = AbortSignal.abort()
   respond = () => assert.fail('Không được gửi yêu cầu đã hủy')
   for (const request of [
     () => api.fetchAdminUsers({}, signal), () => api.fetchAdminUserDetail('12', signal),
+    () => api.fetchAdminUserOrders(customer, 1, 5, signal),
     () => api.createAdminUser(account, signal), () => api.updateAdminUser('12', {}, signal),
     () => api.updateAdminUserStatus('12', { trang_thai_hoat_dong: true }, signal),
     () => api.deactivateAdminUser('12', undefined, signal),

@@ -6,11 +6,13 @@ const key = 'cnm_oauth_return'
 const linkKey = 'cnm_oauth_link_provider'
 
 export function evaluateSignInMethods(user?: Partial<AuthUser> | null) {
-  const hasPassword = user?.co_mat_khau !== false
+  const linked = user?.nha_cung_cap_da_lien_ket
+  // Hồ sơ mới là nguồn chính. Không cộng thêm liên kết cũ đã bị gỡ.
+  const canonical = Array.isArray(linked) && linked.every(value => value === 'google' || value === 'facebook')
+  const hasPassword = user?.co_mat_khau ?? !canonical
   const providers = new Set<SocialProvider>()
-  for (const entries of [
-    user?.nha_cung_cap_da_lien_ket, user?.tai_khoan_mang_xa_hoi, user?.social_providers, user?.socialAccounts,
-  ]) {
+  const sources = canonical ? [linked] : [linked, user?.tai_khoan_mang_xa_hoi, user?.social_providers, user?.socialAccounts]
+  for (const entries of sources) {
     if (!Array.isArray(entries)) continue
     for (const entry of entries) {
       const raw = typeof entry === 'string' ? entry : entry?.nha_cung_cap ?? entry?.provider
@@ -22,7 +24,7 @@ export function evaluateSignInMethods(user?: Partial<AuthUser> | null) {
   const totalMethods = Number(hasPassword) + linkedProviders.length
   return {
     hasPassword, linkedProviders, totalMethods,
-    isLastSignInMethod: (provider: SocialProvider) => providers.has(provider) && totalMethods <= 1,
+    isLastSignInMethod: (provider: SocialProvider) => !hasPassword && linkedProviders.length <= 1 && providers.has(provider),
   }
 }
 

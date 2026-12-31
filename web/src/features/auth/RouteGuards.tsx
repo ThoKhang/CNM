@@ -26,6 +26,7 @@ export function RequireAdmin({ children }: Props) {
     return (
       <main className="status-page">
         <h1>403 — Không có quyền truy cập</h1>
+        <p>Tài khoản của bạn không có quyền truy cập khu vực quản trị.</p>
         <Link className="primary" to="/">Về trang chủ</Link>
       </main>
     )
