@@ -204,14 +204,19 @@ export function deriveCustomerView(result: OrderPayments, now = Date.now()): Cus
 
   const view = { state, ...VIEW_TEXT[state], canPay, current, settled }
   // Stripe có thể báo hoàn thất bại sau khi đã báo thành công: khách từng thấy "Đã hoàn tiền" cần lời giải thích.
-  if (state === 'paid' && newestRefund(settled)?.trang_thai_hoan === 'that_bai') {
+  const refund = newestRefund(current?.hoan_tien)?.trang_thai_hoan
+  if (state === 'paid' && refund === 'that_bai') {
     view.description = 'Khoản thu vẫn được ghi nhận. Lần hoàn tiền gần nhất không thành công, cửa hàng sẽ kiểm tra và xử lý lại.'
+  } else if (state === 'late' && refund === 'that_bai') {
+    view.description = 'Lần hoàn tiền gần nhất không thành công nên tiền chưa về phương thức thanh toán của bạn. Cửa hàng sẽ kiểm tra và hoàn lại. Vui lòng không thanh toán lại.'
+  } else if (state === 'refunding' && refund === 'can_kiem_tra') {
+    view.description = 'Cửa hàng đang đối chiếu kết quả hoàn tiền với Stripe. Trạng thái sẽ cập nhật khi có kết quả.'
   }
   return view
 }
 
-const newestRefund = (payment: Payment | null) =>
-  [...(payment?.hoan_tien ?? [])].sort((a, b) => Number(b.ma_yeu_cau_hoan) - Number(a.ma_yeu_cau_hoan))[0]
+const newestRefund = (refunds: Refund[] | null | undefined) =>
+  [...(refunds ?? [])].sort((a, b) => Number(b.ma_yeu_cau_hoan) - Number(a.ma_yeu_cau_hoan))[0]
 
 /** Stripe đã thu tiền, kể cả khoản không chốt hoặc đã hoàn. */
 export const isMoneyReceived = (state: CustomerState) => ['paid', 'refunding', 'refunded', 'late'].includes(state)
@@ -313,7 +318,9 @@ export function canRefund(payment: Pick<AdminPayment, 'trang_thai_thanh_toan' | 
       allowed: false,
       reason: holding.trang_thai_hoan === 'thanh_cong'
         ? 'Giao dịch đã được hoàn tiền.'
-        : `Đã có yêu cầu hoàn #${holding.ma_yeu_cau_hoan} đang xử lý.`,
+        : holding.trang_thai_hoan === 'can_kiem_tra'
+          ? `Chưa rõ kết quả yêu cầu hoàn #${holding.ma_yeu_cau_hoan}, cần đối soát trước.`
+          : `Đã có yêu cầu hoàn #${holding.ma_yeu_cau_hoan} đang xử lý.`,
     }
   }
   if (payment.trang_thai_thanh_toan !== 'da_thanh_toan') {
@@ -323,6 +330,20 @@ export function canRefund(payment: Pick<AdminPayment, 'trang_thai_thanh_toan' | 
     return { allowed: false, reason: 'Giao dịch chưa có mã payment intent Stripe.' }
   }
   return { allowed: true }
+}
+
+export type RefundFollowUp = { kind: 'waiting' | 'unclear' | 'failed'; id: string }
+
+/**
+ * Việc còn phải theo dõi của lần hoàn gần nhất.
+ * - `unclear`: BE ghi `can_kiem_tra` khi mất phản hồi hoặc Stripe từ chối tra lại yêu cầu đã gửi. Tiền có thể đã hoàn.
+ * - `failed`: gồm cả khoản Stripe từng báo thành công rồi đảo sang thất bại. Tiền vẫn ở cửa hàng.
+ */
+export function refundFollowUp(refunds: Refund[] | null | undefined): RefundFollowUp | null {
+  const last = newestRefund(refunds)
+  if (!last || last.trang_thai_hoan === 'thanh_cong') return null
+  const kind = last.trang_thai_hoan === 'that_bai' ? 'failed' : last.trang_thai_hoan === 'can_kiem_tra' ? 'unclear' : 'waiting'
+  return { kind, id: last.ma_yeu_cau_hoan }
 }
 
 /** Chỉ cho xử lý lại sự kiện chưa xử lý xong (BE trả 409 DA_XU_LY cho sự kiện đã xong). */
