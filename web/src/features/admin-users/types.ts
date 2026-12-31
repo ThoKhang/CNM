@@ -33,6 +33,7 @@ export type AdminUserDetail = AdminUserItem & {
   so_dia_chi: number
   tong_don_hang: number
   tong_chi_tieu: number | null
+  don_hang_url?: string
   don_hang_gan_day: AdminUserOrderSummary[]
 }
 

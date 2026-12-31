@@ -21,8 +21,8 @@ const lockedAccount = /^tài khoản(?: của bạn)? (?:hiện )?(?:(?:đã |đ
 function sessionIssue(status: number, code: string | null, confirmsLock: boolean) {
   if (status === 401) return 'expired'
   if (status !== 403) return null
-  if (code === 'TAI_KHOAN_BI_KHOA' || code === 'TAI_KHOAN_BI_VO_HIEU_HOA' || confirmsLock) return 'locked'
   if (code === 'KHONG_CO_QUYEN') return null
+  if (code === 'TAI_KHOAN_BI_KHOA' || code === 'TAI_KHOAN_BI_VO_HIEU_HOA' || (!code && confirmsLock)) return 'locked'
   return 'check'
 }
 
@@ -79,7 +79,7 @@ export class ApiError extends Error {
     // Không hiển thị chi tiết ngoại lệ máy chủ (mục 4 hợp đồng API).
     let detail = message ?? fallback
     if (canceled) detail = 'Yêu cầu đã bị hủy.'
-    else if (status >= 500 || (status === 401 && confirmsLock)) detail = fallback
+    else if (status >= 500 || (confirmsLock && (issue === 'expired' || code === 'KHONG_CO_QUYEN'))) detail = fallback
     else if (issue === 'locked' && !confirmsLock) detail = ApiError.lockedMessage
     super(detail)
     this.name = 'ApiError'

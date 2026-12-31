@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Modal } from '../../components/Modal'
 import { Status } from '../../components/UI'
 import { formatMoney, formatTime, orderStatusLabel, paymentStatusLabel } from '../payment/status'
 import { AdminUserActions, type UserActions } from './AdminUserActions'
 import { AdminUserError } from './AdminUserError'
-import { fetchAdminUserSpending } from './api'
+import { fetchAdminUserOrders, fetchAdminUserSpending } from './api'
 import type { AdminUserDetail, AdminUserOrderSummary } from './types'
 
 const paymentLabels: Record<string, { label: string }> = paymentStatusLabel
@@ -28,29 +30,81 @@ function Spending({ user }: { user: AdminUserDetail }) {
   return <>{formatMoney(amount.data)}<small>Đơn đã thanh toán</small></>
 }
 
-function RecentOrders({ orders }: { orders: AdminUserOrderSummary[] }) {
+function OrderList({ orders }: { orders: AdminUserOrderSummary[] }) {
+  if (!orders.length) return <p role="status" className="muted">Tài khoản chưa phát sinh đơn hàng.</p>
+  return (
+    <ul>
+      {orders.map(order => {
+        const payment = order.trang_thai_thanh_toan
+        return (
+          <li key={order.ma_don_hang}>
+            <div>
+              <strong>{order.ma_hien_thi}</strong>
+              <small>{formatTime(order.ngay_tao)}</small>
+            </div>
+            <div>
+              <span>{orderLabels[order.trang_thai_don_hang] ?? order.trang_thai_don_hang}</span>
+              <small>{payment ? paymentLabels[payment]?.label ?? payment : 'Chưa rõ thanh toán'}</small>
+            </div>
+            <strong>{formatMoney(order.tong_thanh_toan)}</strong>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+const ordersPerPage = 5
+
+function OrderHistory({ user }: { user: AdminUserDetail }) {
+  const [page, setPage] = useState(1)
+  const history = useQuery({
+    queryKey: ['admin', 'users', 'orders', user.ma_nguoi_dung, page, ordersPerPage],
+    queryFn: ({ signal }) => fetchAdminUserOrders(user, page, ordersPerPage, signal),
+    retry: false, refetchOnWindowFocus: false, networkMode: 'always',
+  })
+  if (history.isPending || history.isFetching) return <p role="status">Đang tải đơn hàng trang {page}…</p>
+  if (history.error) return (
+    <AdminUserError error={history.error} updatedAt={history.errorUpdatedAt} retry={() => void history.refetch()} />
+  )
+  const { items, meta } = history.data
+  if (page > meta.last_page) return (
+    <div className="row">
+      <p role="status">Trang này không còn đơn hàng.</p>
+      <button type="button" className="chip" onClick={() => setPage(1)}>Về trang đầu</button>
+    </div>
+  )
+  return (
+    <>
+      <nav className="row order-pages" aria-label="Phân trang đơn hàng">
+        <button type="button" className="chip" disabled={page === 1} onClick={() => setPage(page - 1)}>
+          <ChevronLeft size={16} />Trang trước
+        </button>
+        <small role="status">{meta.total} đơn · Trang {page} / {meta.last_page}</small>
+        <button type="button" className="chip" disabled={page >= meta.last_page} onClick={() => setPage(page + 1)}>
+          Trang sau<ChevronRight size={16} />
+        </button>
+      </nav>
+      <OrderList orders={items} />
+    </>
+  )
+}
+
+function UserOrders({ user }: { user: AdminUserDetail }) {
+  const [expanded, setExpanded] = useState(false)
+  const recent = user.don_hang_gan_day
+  const hasMore = (user.so_don_hang ?? user.tong_don_hang) > recent.length
   return (
     <section className="recent-orders">
-      <h3>Đơn hàng gần nhất</h3>
-      {!orders.length ? <p className="muted">Tài khoản chưa phát sinh đơn hàng.</p> :
-        <ul>
-          {orders.map(order => {
-            const payment = order.trang_thai_thanh_toan
-            return (
-              <li key={order.ma_don_hang}>
-                <div>
-                  <strong>{order.ma_hien_thi}</strong>
-                  <small>{formatTime(order.ngay_tao)}</small>
-                </div>
-                <div>
-                  <span>{orderLabels[order.trang_thai_don_hang] ?? order.trang_thai_don_hang}</span>
-                  <small>{payment ? paymentLabels[payment]?.label ?? payment : 'Chưa rõ thanh toán'}</small>
-                </div>
-                <strong>{formatMoney(order.tong_thanh_toan)}</strong>
-              </li>
-            )
-          })}
-        </ul>}
+      <div className="row">
+        <h3>{expanded ? 'Lịch sử đơn hàng' : 'Đơn hàng gần nhất'}</h3>
+        {hasMore && (
+          <button type="button" className="chip" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Thu gọn' : 'Xem thêm đơn hàng'}
+          </button>
+        )}
+      </div>
+      {expanded ? <OrderHistory user={user} /> : <OrderList orders={recent} />}
     </section>
   )
 }
@@ -82,11 +136,11 @@ function Profile({ user, guard, onAction }: UserActions & { user: AdminUserDetai
       </dl>
       <dl className="user-totals">
         <div><dt>Địa chỉ</dt><dd>{user.so_dia_chi}</dd></div>
-        <div><dt>Đơn hàng</dt><dd>{user.so_don_hang ?? user.tong_don_hang}</dd></div>
+        <div><dt>Tổng số đơn</dt><dd>{user.so_don_hang ?? user.tong_don_hang}</dd></div>
         <div><dt>Tổng chi tiêu</dt><dd><Spending user={user} /></dd></div>
       </dl>
       <AdminUserActions user={user} guard={guard} onAction={onAction} />
-      <RecentOrders orders={user.don_hang_gan_day} />
+      <UserOrders user={user} />
     </>
   )
 }

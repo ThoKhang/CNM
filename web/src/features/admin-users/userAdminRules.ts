@@ -41,6 +41,7 @@ type RawUser = Omit<AdminUserItem, 'ma_nguoi_dung' | 'nha_cung_cap_da_lien_ket' 
   so_dia_chi?: number
   tong_don_hang?: number
   tong_chi_tieu?: number | string | null
+  don_hang_url?: string
   don_hang_gan_day?: RawOrder[]
   recent_orders?: RawOrder[]
 }
@@ -84,7 +85,7 @@ export function normalizeAdminUserItem(raw: AdminUserResponse): AdminUserItem {
   }
 }
 
-function normalizeOrder(order: RawOrder): AdminUserOrderSummary {
+export function normalizeOrder(order: RawOrder): AdminUserOrderSummary {
   // OrderQueries::summary trả ma_hien_thi_don_hang, tong_tien và ngay_dat.
   return {
     ma_don_hang: String(order.ma_don_hang),
@@ -106,6 +107,7 @@ export function normalizeAdminUserDetail(raw: AdminUserResponse): AdminUserDetai
     so_dia_chi: user.so_dia_chi ?? 0,
     tong_don_hang: user.tong_don_hang ?? user.so_don_hang ?? orders.length,
     tong_chi_tieu: Number.isSafeInteger(total) ? total : null,
+    don_hang_url: user.don_hang_url,
     don_hang_gan_day: orders.slice(0, 5).map(normalizeOrder),
   }
 }
