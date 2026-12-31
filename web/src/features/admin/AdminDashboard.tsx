@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Bike, Package, ShoppingBag, Users, Wallet } from 'lucide-react'
-import { useState } from 'react'
-import { Field, Status } from '../../components/UI'
+import { useId, useState } from 'react'
+import { Status } from '../../components/UI'
 import { ApiError, http } from '../../lib/http'
 import { formatPrice } from '../catalog/sample'
 import { Heading, Table } from './Layout'
@@ -50,6 +50,7 @@ function initialPeriod(): Period {
 }
 
 export function Dashboard() {
+  const dateId = useId()
   const [period, setPeriod] = useState(initialPeriod)
   const [draft, setDraft] = useState(period)
   const { data, error, isPending, isFetching, refetch } = useQuery({
@@ -59,6 +60,11 @@ export function Dashboard() {
     })).data.data,
     retry: false,
   })
+  const isAppliedPeriod = draft.tu_ngay === period.tu_ngay && draft.den_ngay === period.den_ngay
+  const dateErrors = error instanceof ApiError && error.status === 422 ? error.errors : undefined
+  const startError = isAppliedPeriod ? dateErrors?.tu_ngay?.join(' ') : undefined
+  const endError = isAppliedPeriod ? dateErrors?.den_ngay?.join(' ') : undefined
+  const hasDateErrors = dateErrors?.tu_ngay?.length || dateErrors?.den_ngay?.length
   const message = error instanceof ApiError
     ? Object.values(error.errors).flat()[0] ?? error.message
     : 'Không tải được thống kê. Vui lòng thử lại.'
@@ -68,22 +74,28 @@ export function Dashboard() {
       <Heading>Tổng quan</Heading>
       <form className="panel dashboard-period" onSubmit={(event) => {
         event.preventDefault()
-        if (draft.tu_ngay === period.tu_ngay && draft.den_ngay === period.den_ngay) void refetch()
+        if (isAppliedPeriod) void refetch()
         else setPeriod(draft)
       }}>
-        <Field title="Từ ngày">
-          <input type="date" required value={draft.tu_ngay} max={draft.den_ngay}
+        <div className="field">
+          <label htmlFor={dateId + '-start'}>Từ ngày</label>
+          <input id={dateId + '-start'} type="date" required value={draft.tu_ngay} max={draft.den_ngay}
+            aria-invalid={!!startError} aria-describedby={startError ? dateId + '-start-error' : undefined}
             onChange={(e) => setDraft({ ...draft, tu_ngay: e.target.value })} />
-        </Field>
-        <Field title="Đến ngày">
-          <input type="date" required value={draft.den_ngay} min={draft.tu_ngay}
+          {startError && <span id={dateId + '-start-error'} className="field-error" role="alert">{startError}</span>}
+        </div>
+        <div className="field">
+          <label htmlFor={dateId + '-end'}>Đến ngày</label>
+          <input id={dateId + '-end'} type="date" required value={draft.den_ngay} min={draft.tu_ngay}
+            aria-invalid={!!endError} aria-describedby={endError ? dateId + '-end-error' : undefined}
             onChange={(e) => setDraft({ ...draft, den_ngay: e.target.value })} />
-        </Field>
+          {endError && <span id={dateId + '-end-error'} className="field-error" role="alert">{endError}</span>}
+        </div>
         <button className="primary" disabled={isFetching}>Áp dụng</button>
         <small>Giờ Việt Nam (UTC+7)</small>
       </form>
       {isPending && <p role="status">Đang tải thống kê…</p>}
-      {error && <p className="panel" role="alert">{message}</p>}
+      {error && !hasDateErrors && <p className="panel" role="alert">{message}</p>}
       {data && !error && <DashboardResults data={data} />}
     </>
   )
