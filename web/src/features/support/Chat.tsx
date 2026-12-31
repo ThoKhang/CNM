@@ -9,7 +9,7 @@ import { previewBike } from '../catalog/sample'
 import { Modal } from '../../components/Modal'
 import { SearchBox } from '../../components/UI'
 import { loadCitation } from './api'
-import { budgetChoices, criteria, money, sessionTitle, type ChatMessage, type ChatSession, type Citation, type ProductCard } from './conversation'
+import { budgetChoices, criteria, evidenceLabel, money, sessionTitle, type ChatMessage, type ChatSession, type Citation, type ProductCard } from './conversation'
 import { useChat, useSessionList } from './useChat'
 import './support.css'
 
@@ -114,6 +114,11 @@ function SourceDialog({ source, close }: { source: Citation; close: () => void }
   )
 }
 
+function frameLabel(card: ProductCard) {
+  const frame = card.kich_thuoc_khung
+  return frame && frame !== 'khong_ap_dung' ? 'Khung ' + frame : null
+}
+
 function ProductSuggestion({ card, position, target }: { card: ProductCard; position: number; target?: string }) {
   const preview = card.co_3d === true && previewBike(card.duong_dan_tinh)
   const ranking = card.xep_hang
@@ -122,7 +127,7 @@ function ProductSuggestion({ card, position, target }: { card: ProductCard; posi
       <Link className="chat-sku" to={productUrl(card)} target={target} rel="noopener">
         <strong>{position}. {card.ten_san_pham}</strong>
         <b>{money(card.gia_ban)}</b>
-        <small>{[card.ma_sku, card.mau_sac, card.kich_thuoc_khung, card.con_hang ? 'Còn hàng' : 'Hết hàng',
+        <small>{[card.ma_sku, card.mau_sac, frameLabel(card), card.con_hang ? 'Còn hàng' : 'Hết hàng',
           card.minh_hoa && 'Minh họa'].filter(Boolean).join(' · ')}</small>
         {!!card.khung_tham_khao?.length && <small>Cỡ tham khảo {card.khung_tham_khao.join(' hoặc ')}</small>}
         {ranking?.ly_do.length ? <small>{ranking.ly_do.join(' · ')}</small>
@@ -140,10 +145,12 @@ type BubbleProps = { message: ChatMessage; latest: boolean; target?: string; chi
 function MessageBubble({ message, latest, target, children }: BubbleProps) {
   const [citation, setCitation] = useState<Citation | null>(null)
   const customer = message.nguoi_gui === 'nguoi_dung'
+  const evidence = evidenceLabel(message)
   const offer = message.ngoai_ngan_sach
   return (
     <article className={'bubble ' + (customer ? 'customer' : 'bot')}>
       {message.nguoi_gui === 'quan_tri_vien' && <strong>Nhân viên</strong>}
+      {evidence && <small className="chat-evidence">{evidence}</small>}
       {offer && <div className="chat-budget-note">
         <strong>Ngoài ngân sách</strong>
         <span>{offer.chenh_lech > 0 ? '+' + money(offer.chenh_lech) : 'Bằng mốc giá đã loại'}</span>
@@ -154,7 +161,7 @@ function MessageBubble({ message, latest, target, children }: BubbleProps) {
         {message.mau_tham_khao.map((card, index) => (
           <Link key={card.ma_bien_the} to={productUrl(card)} target={target} rel="noopener">
             <strong>{index + 1}. {card.ten_san_pham}</strong>
-            <span>{[card.mau_sac, card.kich_thuoc_khung, card.minh_hoa && 'Minh họa'].filter(Boolean).join(' · ')}</span>
+            <span>{[card.mau_sac, frameLabel(card), card.minh_hoa && 'Minh họa'].filter(Boolean).join(' · ')}</span>
             <b>{money(card.gia_ban)}</b>
             <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
@@ -325,7 +332,7 @@ export function ChatPanel({ chat, select, minimize }: ChatPanelProps) {
             <button className="link" disabled={!!activity} onClick={() => chat.edit(draft)}>Sửa tin</button>
           </div> : <label className="chat-consent">
             <input type="checkbox" checked={chat.consent} disabled={disabled} onChange={e => chat.setConsent(e.target.checked)} />
-            <span>Tra kho tri thức cho câu này. Nếu được bật, Gemini có thể nhận câu hỏi công khai.</span>
+            <span>Cho phép gửi câu hỏi công khai này tới Gemini nếu cần. VELO7 tự tra tài liệu khi bạn để trống.</span>
           </label>}
           <form className="compose" onSubmit={async event => {
             event.preventDefault()

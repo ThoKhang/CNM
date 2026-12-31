@@ -7,14 +7,56 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Tích hợp đánh giá · 31/12/2026](#hien-tai)** · Đã giới hạn nút đánh giá theo chủ đơn và trạng thái từng dòng. |
+| Trạng thái | **[Rà soát 01/01/2027](#hien-tai)** · Lỗi nút đánh giá đã xử lý. Kiểm đơn nhiều dòng, hai tab và khôi phục đơn khi thanh toán gián đoạn. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
 | Commit và tiêu đề PR mẫu | `featurefe/conghuy-dathang: Khôi phục đơn khi mất kết nối` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 47–61 giờ |
-| Phối hợp trong buổi tới | Chốt trạng thái đánh giá từng dòng với Châu. Quốc kiểm phiên thanh toán. Đức Huy kiểm tồn và sổ kho. |
+| Phối hợp trong buổi tới | Châu kiểm đánh giá, Quốc kiểm thu và hoàn, Đức Huy đối chiếu sổ kho. Cùng Khang kiểm lại ca chuyển tài khoản. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="hien-tai"></a>
+
+## Việc cần làm sau khi ghép develop · 01/01/2027
+
+[FE e0b9385](https://github.com/ThoKhang/CNM/commit/e0b93853d9c9f4d801f4c1e334b291a5affc5b61) · [BE 7abc19e](https://github.com/ThoKhang/CNM-be/commit/7abc19e7396639df264a9ea04dc8730cc0477de1) · [Sáu mã việc FE](#pham-vi) · [Nhật ký và minh chứng](#bao-cao)
+
+**Ước tính chung hai repo · 47/47 mục có luồng chính · 100%.** K10-04 và A10-02 đã qua kiểm tra lại. Còn thử liên thông với thanh toán và kho. Mỗi mục hoàn thành một phần được tính 0,5 điểm. Mức này phản ánh tiến độ kỹ thuật. Nhóm vẫn cần nghiệm thu trên bản demo.
+
+### Đã hoàn thành và kiểm tra
+
+Đã có giỏ, mua ngay, báo giá, đặt và hủy đơn. FE #45 ghép với BE 88e56e0. Trên đơn thử đã giao, dòng vừa gửi đánh giá không còn liên kết viết ở cả [trang khách](../../web/src/features/orders/CustomerOrders.tsx) và [trang admin](../../web/src/features/admin/AdminOrders.tsx). Script đơn hàng mô phỏng đạt ở 375 và 1440 px, gồm xung đột 409 và hai tab gửi cùng dòng.
+
+Bản FE đã ghép đạt 214/214 kiểm thử Node, lint và build. Kết quả trình duyệt được ghi riêng.
+
+### Lỗi hiện tại và việc chưa hoàn thành
+
+**Không tái hiện lỗi nút đánh giá.** Chưa kiểm trọn vòng thanh toán bên ngoài đến giao hàng vì thiếu cấu hình Stripe trên máy. Đơn kiểm đánh giá được đặt trạng thái đã giao trong DB thử. Lỗi hiển thị ngày đánh giá của khách do Châu phụ trách.
+
+### Thứ tự xử lý đề xuất
+
+1. **FE-CH-4 và 5 · 01–02/01.** Dùng đơn đã giao có hai dòng A và B. Chủ đơn gửi A ở tab 1, trở lại chi tiết rồi F5. A phải ẩn nút, B còn nút. Admin và người khác không được viết. Nếu tái hiện, kiểm `canReview`, `line.da_danh_gia === false`, khóa bộ nhớ đệm theo mã đơn và việc tải lại sau 201 hoặc 422 trùng.
+2. **FE-CH-1 đến 3.** Thử đặt từ giỏ và mua ngay. Thay giá, địa chỉ hoặc tồn trước khi xác nhận. Nếu báo giá hết hiệu lực, lấy báo giá mới và cho người mua xem lại tổng. Thử mất phản hồi ngay khi tạo đơn, tra cứu đơn đã tạo bằng cùng khóa của lần đặt, tránh tạo đơn thứ hai.
+3. **FE-CH-5 và 6 · 03–04/01.** Mở cùng đơn ở hai tab. Cho tab A hủy hoặc đổi trạng thái rồi thao tác ở B. Khi gặp 409, đọc lại đơn trước khi cho thao tác tiếp. Thử nhánh 503 thiếu Stripe, nút xem đơn và hủy. Khi Quốc có Sandbox, so đơn sau thanh toán và sau tải lại.
+
+### Cách kiểm lại và điều kiện bàn giao
+
+Từ `CNM/web`, dùng các lệnh dưới đây sau khi cài gói phụ thuộc.
+
+```powershell
+node --test tests/shopping.test.mjs tests/pendingOrder.test.mjs tests/reviews.test.mjs
+npm run build
+node scripts/check-orders.cjs
+```
+
+Script Chrome cần `playwright-core`. Ghi trạng thái từng dòng trước và sau gửi, phản hồi 201 và 422, kết quả của hai tab cùng số đơn sinh ra. Dùng dữ liệu thử, che tên, số điện thoại và địa chỉ.
+
+Trước 05/01, bổ sung vào [nhật ký](#bao-cao) mã việc, SHA hai repo, kết quả thực tế, bằng chứng đã che dữ liệu và việc còn vướng. Khi duyệt ngày 06/01, chạy lại ca trọng tâm trên bản dự kiến chốt 07/01. Đề xuất dành 08–10/01 cho diễn tập và kiểm tra lại lỗi phát sinh.
+
+---
+
+> **Lịch sử đến 31/12/2026.** Các phần bên dưới ghi nhận từng phiên bản cũ. Dùng [việc sau merge ngày 01/01](#hien-tai) để chọn việc tiếp theo hoặc mở [bảng phân công đã cập nhật](#pham-vi).
 
 <a id="tu-kiem-3012"></a>
 
@@ -35,7 +77,7 @@ Trên Laravel và MySQL thử, Chrome tạo đơn từ một dòng giỏ `XD…J
 
 Stripe Sandbox xác nhận đã thu 2.030.000 đ. Chuyển tiếp sự kiện Sandbox `evt…LrjFpJ` vào webhook localhost hai lần cho đúng một khoản thu được chốt. Phiên khách và phiên quản trị cùng hiển thị đơn Mua ngay đã giao. Đơn từ giỏ mở được phiên thử, sau đó hủy thành công hai lần với cùng mã. Chrome chưa xác nhận được lượt tự quay về localhost từ trang Stripe. Kết quả thu được đối chiếu qua API và kiểm lại trong trang thanh toán của ứng dụng.
 
-<a id="hien-tai"></a>
+<a id="kiem-tra-3112"></a>
 
 ## Giới hạn nút đánh giá đúng vai trò và dòng đơn · 31/12/2026
 
@@ -346,13 +388,13 @@ DH gửi SKU được chọn. NC giao form địa chỉ 23/12. DQ nhận mã đ�
 
 ## Việc phải giao tại FE
 
-Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi [tiến độ ngày 01/01/2027](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
 - [ ] **FE-CH-1 · 21–24/12** — **Đã có giỏ và mua ngay.** Tạo nút thêm và mua ngay dùng chung với DH. Giỏ có chỉnh lượng, xóa một dòng, chọn một số hoặc tất cả, bỏ toàn bộ có xác nhận. Hiển thị tổng phần chọn, giá thay đổi và hết hàng.
 - [ ] **FE-CH-2 · 25–26/12** — **Đã tạo đơn từ báo giá và địa chỉ qua API.** Checkout hiển thị sản phẩm, địa chỉ mặc định, thêm mới tại chỗ, ghi chú, phí và tổng từ quote. Vô hiệu nút đang gửi, giữ khóa khi mất kết nối. Chuyển mã đơn cho DQ.
 - [ ] **FE-CH-3 · 27–28/12** — **Đã thử mua ngay, thay đổi giá và khôi phục đơn.** Tích hợp cả hai nút tại chi tiết và mua ngay không làm mất giỏ. Xử lý báo giá hết hạn, xác nhận lại trước khi thay đổi tổng. Màn hình lịch sử theo tài khoản.
-- [ ] **FE-CH-4 · 29–30/12** — **Đã có hai màn chi tiết đơn, cần giới hạn nút đánh giá.** Danh sách và chi tiết đơn, tìm mã, lọc, timeline, yêu cầu hủy, lý do, mua lại theo giá mới. Trang admin lọc ngày, trạng thái đơn và tiền, hiển thị thao tác hợp lệ.
-- [ ] **FE-CH-5 · 30/12** — **Đã kiểm tải trạng thái ở hai phiên với API mô phỏng.** Kết hợp DQ để tránh báo thành công trước xác nhận. Khi trạng thái đã đổi ở tab khác thì tải mới và giải thích xung đột.
+- [ ] **FE-CH-4 · 29–30/12** — **Đã ẩn nút đánh giá cho admin và cho dòng khách đã gửi.** Danh sách và chi tiết đơn, tìm mã, lọc, timeline, yêu cầu hủy, lý do, mua lại theo giá mới. Trang admin lọc ngày, trạng thái đơn và tiền, hiển thị thao tác hợp lệ.
+- [ ] **FE-CH-5 · 30/12** — **Đã thử xung đột 409 và hai tab đánh giá bằng mô phỏng. Chờ thử Sandbox.** Kết hợp DQ để tránh báo thành công trước xác nhận. Khi trạng thái đã đổi ở tab khác thì tải mới và giải thích xung đột.
 - [ ] **FE-CH-6 · 25–30/12** — **Đã có tra cứu theo chủ và xử lý mất phản hồi.** Lưu mã ý định và trạng thái chờ theo phiên tài khoản, không lưu địa chỉ hay bí mật. Nếu mất phản hồi, gửi lại đúng khóa cùng nội dung khi còn dữ liệu, nếu đã tải lại thì tra đơn theo khóa qua API của chủ. Đổi nội dung phải xác nhận báo giá mới.
 
 ## Trách nhiệm đối chiếu với Word
@@ -386,7 +428,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trần Công Huy qu
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Kiểm tra chung ngày 31/12 sau PR #38](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
+**Kết quả hiện tại** · [Kiểm tra chung ngày 01/01/2027](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -394,7 +436,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-CH | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | PR #38 đạt 375 và 1440 px. Laravel tạo và hủy đơn thành công. | Giới hạn nút theo vai trò và trạng thái từng dòng cùng Châu. |
+| 01/01/2027 (UTC+7) | Kiểm tra chung · FE-CH · K10-04, A10-02 | [Rà soát sau merge](#hien-tai) | `e0b9385` | `7abc19e` | Đã ẩn liên kết đánh giá trên dòng đã gửi và ở admin. Hai kích thước qua script mô phỏng. | Thử đơn nhiều dòng và Sandbox với Quốc. |
+| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-CH | [Sau khi ghép PR #38](#kiem-tra-3112) | `91af4a5` | `a6e655f` | PR #38 đạt 375 và 1440 px. Laravel tạo và hủy đơn thành công. | Giới hạn nút theo vai trò và trạng thái từng dòng cùng Châu. |
 | 30/12/2026 | K08-08, K10-04, A10-02, A10-07 → A10-09 | [Kết quả thực hiện](#kiem-thu-danh-gia-don) | `featurefe/conghuy-danhgiadonhang` | `featurebe/conghuy-danhgiadonhang` | 173/173 test, lint, build và hai ca Chrome đạt | Đối chiếu lại trên cặp FE/BE sau tích hợp. |
 | 30/12/2026 (UTC+7) | Kiểm tra chung · FE-CH · K08, K10, A10 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Đặt 201, hủy và mua lại 200. Chi tiết đơn admin vẫn có hai nút viết đánh giá trên đơn đã giao. | Giới hạn nút theo quyền và dòng. Kiểm cả hai đường đặt đơn. |
 | 25/12/2026 · **Kiểm tra chung** | FE-CH-1, 2, 5 · K07, K08 | Kiểm tra luồng mua mẫu và giới hạn của `Shopping.tsx` | `7954182` | `7dcdc53` | K07 mẫu đạt. Đơn vẫn mang mã XD-DEMO | Nối API giỏ, sau đó báo giá và đặt đơn |
@@ -411,7 +454,8 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
-| K10-04 và A10-02 · 31/12/2026 | Mở dòng đã đánh giá bằng khách và admin | Không hiện nút viết cho cả hai | Cả hai màn vẫn có liên kết viết | Lỗi hiển thị | [Kết quả chung](#hien-tai) |
+| K10-04, A10-02 · 01/01/2027 | Mở lại đơn đã giao sau đánh giá bằng khách và admin | Không hiện nút viết lại trên dòng đã gửi | Cả hai màn đều có 0 liên kết viết đánh giá trên đơn thử | Đạt | [Kiểm tra chung](#hien-tai) |
+| K10-04 và A10-02 · 31/12/2026 | Mở dòng đã đánh giá bằng khách và admin | Không hiện nút viết cho cả hai | Cả hai màn vẫn có liên kết viết | Lỗi hiển thị | [Kết quả chung](#kiem-tra-3112) |
 | FE-CH-T1 | — | — | — | Chưa chạy | — |
 | FE-CH-T2 | — | — | — | Chưa chạy | — |
 | FE-CH-T3 | — | — | — | Chưa chạy | — |

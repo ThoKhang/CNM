@@ -499,6 +499,13 @@
 .chat-grid.container .threads {
   min-width: 0;
 }
+.chat-evidence {
+  display: block;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
 .chat-consent {
   display: flex;
   align-items: center;

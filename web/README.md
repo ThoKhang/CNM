@@ -48,7 +48,7 @@ Chạy [backend và kiểm tra kết nối](#2-thử-kết-nối-backend) trư�
 
 1. Gửi **Xe địa hình**. Nếu có ít nhất hai gợi ý, hỏi tiếp **Chiếc thứ hai**, rồi **Còn khung và lốp thì sao?** trong cùng cuộc trò chuyện. Đối chiếu tên xe, giá, SKU và nguồn nếu có. Bấm thẻ xe để xem biến thể được chọn.
 2. Tải lại trang hoặc chọn phiên trong lịch sử. Với khách vãng lai, dùng lại trình duyệt và phiên đã gửi tin. Tài khoản khách hàng có thêm [Lịch sử tư vấn](http://localhost:5173/tai-khoan/tu-van).
-3. Để thử truy hồi, nhập **Chọn xe gravel cho đường hỗn hợp** rồi chọn **Tra kho tri thức cho câu này** trước khi gửi. Tùy chọn chỉ áp dụng cho lượt đó. Khi BE bật gọi Gemini, câu hỏi công khai có thể được chuyển cho Gemini. Không nhập thông tin riêng hay đặt khóa API vào React.
+3. Nhập **Chọn xe gravel cho đường hỗn hợp** và để trống ô Gemini. Bạn vẫn thấy **Tài liệu VELO7** khi có bài phù hợp đã duyệt. Nếu đồng ý gửi riêng câu hỏi công khai này cho Gemini khi cần, hãy tích ô trước khi gửi. Không nhập thông tin riêng hay đặt khóa API vào React.
 4. Chọn **Xóa bộ nhớ** và xác nhận để bỏ các tiêu chí, xe đang tham chiếu trong phiên. Lịch sử tin nhắn vẫn còn. Chọn **Trò chuyện mới** nếu muốn tách hẳn cuộc trò chuyện.
 
 Nếu mất phản hồi, bấm **Gửi lại** để dùng lại mã yêu cầu. Khi có thông báo phiên đã thay đổi, đọc lại thứ tự xe trong phiên vừa tải rồi chủ động gửi câu hỏi. Màn nhân viên ở quản trị vẫn là bản mô phỏng.
@@ -64,13 +64,51 @@ Mở [trang chủ VELO7](http://localhost:5173/) với phiên khách hoặc tài
 3. Chọn thẻ xe để xem đúng biến thể trong tab mới. **Xem 3D** chỉ hiện trên thẻ có mô hình do API xác nhận và phòng 3D hỗ trợ. Khi có nhãn nguồn, bấm nhãn để đọc đúng đoạn trích. Nếu nguồn không còn được công bố, hãy hỏi lại để lấy thông tin mới.
 4. Bấm biểu tượng mở rộng để tiếp tục đúng phiên trên [trang tư vấn](http://localhost:5173/tu-van). Gửi hoặc xóa bản nháp trước khi chuyển. Bấm **+** nếu muốn bắt đầu cuộc trò chuyện khác.
 
-Khung chat giữ nội dung đang soạn khi thu nhỏ trên cùng trang. Khi tải lại hoặc rời trang, bản nháp sẽ mất. Tin đã gửi có thể mở lại trong **Lịch sử** của trang tư vấn bằng đúng phiên khách hoặc tài khoản. Tùy chọn **Tra kho tri thức cho câu này** mặc định tắt, áp dụng cho từng tin.
+Khung chat giữ nội dung đang soạn khi thu nhỏ trên cùng trang. Khi tải lại hoặc rời trang, bản nháp sẽ mất. Tin đã gửi có thể mở lại trong **Lịch sử** của trang tư vấn bằng đúng phiên khách hoặc tài khoản. Quyền gửi câu hỏi tới Gemini mặc định tắt, áp dụng cho từng tin.
 
 Kịch bản [Chrome 7B](scripts/check-home-chat.cjs) dùng cùng môi trường thử riêng và bộ dữ liệu như 7A.1 bên dưới. Chạy `node scripts/check-home-chat.cjs http://localhost:5173 http://localhost:8186` trong `CNM/web`. Cần hạn mức cho một phiên và ba lượt gửi. Kịch bản thử nguồn thật, sau đó giả lập nguồn hết hiệu lực. Đợi hạn mức ghi phục hồi nếu vừa chạy 7A.1.
 
+### Kiểm định hội thoại và thời gian 8D
+
+Chuẩn bị máy chủ thử tại `localhost:8187` theo `CNM-be/docs/chat/CHAT_8D.md`. Cần Vite, Chrome và `playwright-core` như mục 8C. Các bài 8D không gọi Gemini. Chạy từng kịch bản riêng trong `CNM/web` và chờ ít nhất 61 giây giữa hai lần để tuân thủ hạn mức.
+
+- [Kiểm tra hội thoại](scripts/check-chat-routing.cjs) bằng `node scripts/check-chat-routing.cjs http://localhost:5173 http://localhost:8187 --acceptance`. Gồm chín tin trên hai kích thước màn hình. Kiểm tra câu ngoài chủ đề, giá xe thứ hai, mục đích sử dụng SKU, tóm tắt và điều kiện đặt hàng.
+- Dùng `node scripts/check-chat-routing.cjs http://localhost:5173 http://localhost:8187 --accessories` để thử mua xe dưới 10 triệu, hỏi phụ kiện và bình nước rẻ nhất, kiểm tra nhãn lọc trên màn hình 360 px rồi quay lại xe.
+- [Đo thời gian](scripts/benchmark-chat.cjs) bằng `node scripts/benchmark-chat.cjs | Set-Content -Encoding ascii "$env:TEMP/velo7-latency.jsonl"`. Dùng năm hồ sơ Chrome, mỗi hồ sơ gửi mười câu. Thêm `--pilot` để thử kết nối hoặc `--full` cho bảy vòng. Kiểm tra đủ số dòng và kết quả từng lượt trước khi so p95.
+- [Chấm số liệu](scripts/chat-metrics.mjs) bằng `node scripts/chat-metrics.mjs "$env:TEMP/velo7-latency.jsonl"`. Mã thoát 0 khi đạt đủ cả ba tuyến, 1 khi có lỗi hoặc vượt ngưỡng, 2 nếu chưa đủ mẫu và 3 khi tệp không hợp lệ.
+
+Khi chạy `--full`, kiểm tra đủ 350 dòng và tiến trình đo phải kết thúc thành công. Kịch bản đợi giữa từng đợt mười tin theo cả đồng hồ Node và đồng hồ trong container API. Nếu bị gián đoạn, giữ tệp lỗi gốc. Dùng `--round=7` để kiểm tra riêng vòng 7 hoặc thay 7 bằng số vòng cần điều tra. Ghi kết quả riêng, tránh gộp đè lên lượt đã trượt.
+
+### Kiểm tra Gemini trên web 8C
+
+Trên [trang chủ](http://localhost:5173/), hỏi **Chọn xe gravel cho đường hỗn hợp** khi để trống ô đồng ý. Gửi lại câu đó sau khi tích ô. Nếu API đã bật Gemini và câu trả lời qua bước kiểm tra nguồn, nhãn đổi từ **Tài liệu VELO7** sang **Gemini · Theo tài liệu VELO7**. Mở **[S1]** và đối chiếu nội dung. Ô tự bỏ tích sau mỗi lượt. Trên [trang Tư vấn](http://localhost:5173/tu-van?phien=moi), thử **Nên chọn road hay gravel khi đường nhựa xen đường sỏi?**. Chỉ nhập câu hỏi công khai.
+
+Cấu hình trong `CNM-be/.env` theo `CNM-be/docs/chat/CHAT_8C.md`. Không đặt khóa trong React. [Kịch bản Chrome 8C](scripts/check-chat-gemini.cjs) cần hai repo cạnh nhau, Docker CLI, API phát triển tại `localhost:8080`, dữ liệu mẫu có nguồn và vector, Vite tại `localhost:5173` và Google Chrome. Nếu thiếu `playwright-core`, có thể cài riêng cho PowerShell hiện tại từ `CNM/web`.
+
+```powershell
+$tools = Join-Path $env:TEMP 'velo7-chat-check'
+npm.cmd install --prefix $tools --no-save --no-package-lock playwright-core@1.66.1
+$env:NODE_PATH = Join-Path $tools 'node_modules'
+node scripts/check-chat-gemini.cjs
+```
+
+Lệnh mặc định gửi 4 tin trong một phiên khách và kiểm tra bộ đếm Gemini không tăng. Để gọi thật, chọn `node scripts/check-chat-gemini.cjs --live` cho trang chủ hoặc thêm `--compare` để thử trang Tư vấn. Mỗi lần chạy với `--live` ghi 6 cặp tin, kiểm tra gửi lại, đổi quyền trên cùng mã và tải lại lịch sử. Kỳ vọng dùng 1 lượt embedding và 1 lượt sinh. Chờ ít nhất một phút giữa các lần chạy và tránh dùng chung bộ đếm với tiến trình khác trong lúc đo.
+
+### Kiểm tra cỡ xe và mã hãng 8B.6
+
+Mở khung chat rồi hỏi **Cao 175 cm chọn Escape 3 size S được không?**. Với bảng hiện tại, xem giải thích về khoảng của S và phương án M. Thử **Domane AL 2 Gen 4 cao 165cm kiểm tra giúp khung 50**. Khi chưa có bảng đã duyệt, bot phải báo rõ giới hạn, không tự chọn cỡ thay thế.
+
+Để kiểm tra tự động trên cùng môi trường thử riêng như 8B.5, chạy `node scripts/check-chat-routing.cjs http://localhost:5173 http://localhost:8186 --evidence`. Kịch bản tạo một phiên thử với bảy lượt. Giữ Gemini tắt trên API thử.
+
+### Thử tự chọn nguồn trả lời 8B.5
+
+Thử **Đi học dưới 7 triệu**, **Xe road là gì?**, rồi **Xem lại danh sách**. Kiểm tra nhãn nguồn và mức giá ở đầu cuộc trò chuyện. Bot chỉ gắn nhãn Gemini khi câu trả lời từ Gemini đã qua kiểm tra và còn nguồn. Nếu có cả thẻ xe lẫn tài liệu, nhãn là **Danh mục và tài liệu VELO7**.
+
+Kịch bản [Chrome 8B.5](scripts/check-chat-routing.cjs) chạy bằng `node scripts/check-chat-routing.cjs http://localhost:5173 http://localhost:8186` trong `CNM/web`. Dùng Chrome và `playwright-core` với Vite gọi localhost cổng 8080. Kịch bản chuyển yêu cầu qua API thử riêng tại cổng 8186, cần dữ liệu mẫu, tài liệu đã duyệt và Gemini tắt ở máy chủ thử. Kịch bản ghi một phiên và mười câu hỏi.
+
 ### Thử tư vấn theo ngân sách và chiều cao
 
-Mở [cuộc trò chuyện mới](http://localhost:5173/tu-van?phien=moi). Không cần chọn tra kho tri thức cho luồng này.
+Mở [cuộc trò chuyện mới](http://localhost:5173/tu-van?phien=moi). Để trống ô Gemini cho luồng này.
 
 1. Gửi **Đi học dưới 7 triệu**, **Tôi cao 1m75, tôi nên đi xe nào?** rồi **Tôi muốn một chiếc xe đẹp để đi học**. Mở danh sách tham khảo để xem lại từng xe. Khi chưa có bảng cỡ, các dòng này chỉ giúp xem màu sắc, nhãn khung và giá bán.
 2. Chọn **Xem xe ngoài ngân sách** để xem một phương án cùng số tiền chênh lệch. Nếu xe có bảng cỡ, hãy kiểm tra tên nguồn bên dưới thẻ. Giá trần cũ vẫn ở đầu cuộc trò chuyện.

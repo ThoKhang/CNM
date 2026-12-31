@@ -174,7 +174,6 @@ export function useChat(selected: string, onCreated: (id: string) => void) {
         setRoom(base)
         created.current = session.ma_phien_chat
         onCreated(session.ma_phien_chat)
-        refreshList()
       }
       const id = base.session.ma_phien_chat
       if (action === 'forget') {
@@ -208,6 +207,8 @@ export function useChat(selected: string, onCreated: (id: string) => void) {
         return
       }
       if (!sent && turn && (!status || status >= 500 || status === 429)) setRetry(turn)
+      // Phiên đã tạo vẫn phải xuất hiện trong lịch sử nếu tin đầu gặp lỗi.
+      if (!room && base && ![401, 403, 404].includes(status)) refreshList()
       report(error, sent || action === 'forget' && (!status || status >= 500))
       if (sent) {
         setDraft('')

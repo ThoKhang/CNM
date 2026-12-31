@@ -1,4 +1,4 @@
-// Dùng Chrome và một backend thử riêng. Ghi một phiên khách, chín lượt tư vấn.
+// Dùng Chrome và một backend thử riêng. Ghi một phiên khách, mười bốn lượt tư vấn.
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')
 
@@ -63,8 +63,24 @@ async function run() {
     await ask('Xem xe ngoài ngân sách')
     assert.match(await ask('Tối đa 8.490.000 ₫', true), /GES3-A-M/)
     assert.match(await page.locator('.chat-criteria').innerText(), /Đến 8\.490\.000/)
+    const short = await ask('Nói ngắn gọn', true)
+    assert.match(short, /GES3-A-M/)
+    assert.match(short, /tham khảo/)
+    const detail = await ask('Giải thích kỹ hơn', true)
+    assert.match(detail, /175 cm/)
+    assert.match(detail, /Bảng cỡ Giant Escape 3/)
+    assert.ok(detail.length > short.length)
+    const summary = await ask('Tóm tắt nhu cầu của mình')
+    assert.match(summary, /đi học/)
+    assert.match(summary, /tối đa 8\.490\.000/)
+    assert.match(await ask('Nó giá bao nhiêu?'), /GES3-A-M/)
+    assert.match(await answers.last().locator('.chat-sku').innerText(), /Khung M/)
+    const accessories = await ask('Xem mũ bảo hiểm dưới 2 triệu')
+    assert.match(accessories, /mẫu phụ kiện/)
+    assert.doesNotMatch(accessories, /khong_ap_dung|Khung /)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     assert.deepEqual(errors, [])
-    console.log('Đạt 7A.1 · Tải lại, chọn theo thứ tự, kiểm cỡ, giữ và đổi ngân sách.')
+    console.log('Đạt 7A.1 và 8B.4 · Kiểm tra cỡ, ngân sách, độ dài câu trả lời và xe sau khi tóm tắt.')
   } finally {
     await browser.close()
   }

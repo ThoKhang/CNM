@@ -35,6 +35,7 @@ export type ChatMessage = {
   nguoi_gui: 'nguoi_dung' | 'bot' | 'quan_tri_vien'
   noi_dung: string
   che_do?: string
+  kenh_tra_loi?: 'noi_bo' | 'mysql' | 'rag' | 'mysql_rag' | 'gemini'
   san_pham?: ProductCard[]
   mau_tham_khao?: ProductCard[]
   cho_xem_them?: boolean
@@ -43,6 +44,20 @@ export type ChatMessage = {
   phien_ban_bo_loc?: number
   nguon?: Citation[]
   vi_tri_tham_chieu?: number[]
+}
+
+// Chỉ hiển thị nhãn khi thẻ hoặc nguồn còn tồn tại trong phiên bản đang đọc.
+export function evidenceLabel(message: ChatMessage): string | null {
+  if (message.nguoi_gui !== 'bot') return null
+  const hasCards = message.san_pham?.length || message.mau_tham_khao?.length
+  const hasSources = message.nguon?.length
+  switch (message.kenh_tra_loi) {
+    case 'mysql': return hasCards ? 'Danh mục VELO7' : null
+    case 'mysql_rag': return hasCards && hasSources ? 'Danh mục và tài liệu VELO7' : null
+    case 'rag': return hasSources ? 'Tài liệu VELO7' : null
+    case 'gemini': return hasSources ? 'Gemini · Theo tài liệu VELO7' : null
+    default: return null
+  }
 }
 
 export type ChatTurn = Versions & { ma_yeu_cau: string; noi_dung: string; xac_nhan_cong_khai?: true }
@@ -130,6 +145,7 @@ function sameEvidence(a: ChatMessage, b: ChatMessage) {
   const card = (p: ProductCard) => [p.ma_san_pham, p.ma_bien_the, p.ma_sku, p.ten_san_pham, p.duong_dan_tinh,
     p.gia_ban, p.con_hang, p.minh_hoa, p.mau_sac, p.kich_thuoc_khung, p.co_3d]
   const signature = (message: ChatMessage) => JSON.stringify([
+    message.kenh_tra_loi,
     message.san_pham?.map(card), message.mau_tham_khao?.map(card),
     message.ngoai_ngan_sach?.moc_gia, message.ngoai_ngan_sach?.chenh_lech, message.cho_xem_them,
     message.nguon?.map(s => [s.ma_nguon, s.phien_ban, s.ma_doan]),
@@ -145,6 +161,17 @@ export function budgetChoices(session: ChatSession, last?: ChatMessage): string[
       || session.chi_doc || session.che_do !== 'bot'
       || last.phien_ban_ngu_canh !== session.phien_ban_ngu_canh
       || last.phien_ban_bo_loc !== session.phien_ban_bo_loc) return []
+  if (session.bo_loc.nhom === 'xe-dap' && last.che_do === 'tu_van'
+      && !last.ngoai_ngan_sach && !last.cho_xem_them && last.san_pham?.length === 1
+      && last.san_pham[0].con_hang && last.san_pham[0].xep_hang
+      && (!last.vi_tri_tham_chieu || last.vi_tri_tham_chieu.length === 1)) {
+    return ['Nói ngắn gọn', 'Giải thích kỹ hơn']
+  }
+  if (session.bo_loc.nhom === 'xe-dap' && !last.vi_tri_tham_chieu && !last.ngoai_ngan_sach
+      && !last.cho_xem_them && (last.che_do === 'tu_van' || last.che_do === 'so_sanh')
+      && (last.san_pham?.filter(card => card.con_hang).length ?? 0) >= 2) {
+    return ['Bạn chọn xe nào và vì sao?']
+  }
   const limit = session.bo_loc.gia_den
   if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit <= 0) return []
   const offer = last.ngoai_ngan_sach
@@ -170,8 +197,10 @@ export function sessionTitle(session: ChatSession) {
 }
 
 const labels: Record<string, string> = {
+  tiet_kiem: 'Ưu tiên tiết kiệm', moi_tap: 'Mới tập', mang_xe: 'Cần xe nhẹ',
+  doc: 'Có dốc', bang: 'Đường bằng', nhua: 'Đường nhựa', go_ghe: 'Đường gồ ghề',
   di_hoc: 'Đi học', di_lam: 'Đi làm', duong_mon: 'Đường mòn', di_tour: 'Đi tour',
-  toc_do: 'Tốc độ', the_thao: 'Thể thao', 'dia-hinh': 'Xe địa hình', 'duong-truong': 'Xe đường trường',
+  toc_do: 'Tốc độ', the_thao: 'Tập thể thao', 'dia-hinh': 'Xe địa hình', 'duong-truong': 'Xe đường trường',
   'do-thi': 'Xe đô thị', gravel: 'Gravel', 'mu-bao-hiem': 'Mũ bảo hiểm', 'binh-nuoc': 'Bình nước',
   'bom-xe': 'Bơm xe', 'den-xe': 'Đèn xe',
 }
@@ -181,10 +210,18 @@ export function criteria({ bo_loc: filters }: ChatSession) {
     ...(Array.isArray(filters.muc_dich) ? filters.muc_dich.map(p => labels[p]) : []),
     labels[String(filters.danh_muc)] ?? (filters.nhom === 'phu-kien' ? 'Phụ kiện' : null),
     filters.gia_tu && (filters.gom_gia_tu ? 'Từ ' : 'Trên ') + money(Number(filters.gia_tu)),
+    filters.gia_mong_muon && filters.gia_mong_muon !== filters.gia_den && !filters.gia_re_nhat
+      && 'Ưu tiên gần ' + money(Number(filters.gia_mong_muon)),
     filters.gia_den && (filters.gom_gia_den ? 'Đến ' : 'Dưới ') + money(Number(filters.gia_den)),
+    filters.gia_re_nhat && 'Giá thấp nhất',
     filters.chieu_cao_cm && filters.chieu_cao_cm + ' cm',
+    filters.quang_duong_km && String(filters.quang_duong_km).replace('.', ',') + ' km',
+    ...(Array.isArray(filters.boi_canh_di_xe) ? filters.boi_canh_di_xe.map(key => labels[key]) : []),
     filters.kich_thuoc_khung && 'Khung ' + filters.kich_thuoc_khung,
+    filters.phong_cach === 'the_thao' && 'Thích dáng thể thao',
     filters.mau_sac, filters.uu_tien_mau_sac && 'Ưu tiên màu ' + String(filters.uu_tien_mau_sac).toLowerCase(),
+    Array.isArray(filters.loai_tru_mau_sac) && filters.loai_tru_mau_sac.length > 0
+      && 'Loại màu ' + filters.loai_tru_mau_sac.join(', ').toLowerCase(),
     filters.co_3d && 'Có 3D',
   ].filter(Boolean).join(' · ')
 }

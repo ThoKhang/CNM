@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { budgetChoices, citationPath, citedText, criteria, isChatId, newTurn, readHistory, versions } from '../src/features/support/conversation.ts'
+import { budgetChoices, citationPath, citedText, criteria, evidenceLabel, isChatId, newTurn, readHistory, versions } from '../src/features/support/conversation.ts'
 
 const id = '18446744073709551614'
 const session = {
@@ -18,6 +18,39 @@ const bot = {
   nguon: [{ ma_nguon: 'sp', phien_ban: 2, ma_doan: '3' }],
 }
 const signal = new AbortController().signal
+
+test('Chỉ hiện bộ lọc giá của nhóm đang xem khi chuyển sang bình nước', () => {
+  const bo_loc = { nhom: 'phu-kien', danh_muc: 'binh-nuoc', gia_re_nhat: true }
+  assert.equal(criteria({ ...session, bo_loc }), 'Bình nước · Giá thấp nhất')
+  assert.equal(criteria({ ...session, bo_loc: { ...bo_loc, mau_sac: 'Đen' } }), 'Bình nước · Giá thấp nhất · Đen')
+})
+
+test('Nhãn tùy thuộc nguồn trả lời thật và biến mất khi máy chủ thu hồi bằng chứng', () => {
+  assert.equal(evidenceLabel({ ...bot, kenh_tra_loi: 'mysql' }), 'Danh mục VELO7')
+  assert.equal(evidenceLabel({ ...bot, kenh_tra_loi: 'rag' }), 'Tài liệu VELO7')
+  assert.equal(evidenceLabel({ ...bot, kenh_tra_loi: 'mysql_rag' }), 'Danh mục và tài liệu VELO7')
+  assert.match(evidenceLabel({ ...bot, kenh_tra_loi: 'gemini' }), /Gemini/)
+  for (const kenh_tra_loi of ['mysql_rag', 'gemini', 'rag', 'noi_bo', 'unknown', undefined]) {
+    assert.equal(evidenceLabel({ ...bot, kenh_tra_loi, nguon: [] }), null)
+  }
+  assert.equal(evidenceLabel({ ...bot, kenh_tra_loi: 'mysql', san_pham: [] }), null)
+  assert.equal(evidenceLabel({ ...bot, kenh_tra_loi: 'gemini', nguoi_gui: 'nguoi_dung' }), null)
+})
+
+test('Tách dáng xe khỏi mục đích, giá mong muốn khỏi trần và màu thích khỏi màu loại', () => {
+  const filters = {
+    ...session.bo_loc, muc_dich: ['di_hoc', 'di_lam'], phong_cach: 'the_thao',
+    gia_mong_muon: 6400000, uu_tien_mau_sac: 'Đen', loai_tru_mau_sac: ['Đỏ', 'Trắng'],
+  }
+  const summary = criteria({ ...session, bo_loc: filters })
+  assert.match(summary, /Đi học · Đi làm · Ưu tiên gần 6\.400\.000.*Dưới 7\.000\.000.*Thích dáng thể thao/)
+  assert.match(summary, /Ưu tiên màu đen · Loại màu đỏ, trắng/)
+  assert.doesNotMatch(summary, /Tập thể thao/)
+  const exercise = criteria({ ...session, bo_loc: { muc_dich: ['the_thao'], gia_mong_muon: 7000000, gia_den: 7000000, gom_gia_den: true } })
+  assert.match(exercise, /Tập thể thao · Đến 7\.000\.000/)
+  assert.doesNotMatch(exercise, /Ưu tiên gần|Thích dáng/)
+})
+
 const page = (data, has_more = false) => ({ data, meta: { after_id: data.at(-1)?.ma_tin_nhan ?? '0', has_more } })
 
 test('Nhãn nguồn chỉ tra API nội bộ và lấy đúng đoạn trong đúng phiên bản', () => {
@@ -31,6 +64,34 @@ test('Nhãn nguồn chỉ tra API nội bộ và lấy đúng đoạn trong đú
   for (const change of [{ ma_nguon: 'khac' }, { phien_ban: 2 }, { doan: [] }, { doan: [{ ma_doan: id, noi_dung: ' ' }] }]) {
     assert.throws(() => citedText(ref, { ...source, ...change }))
   }
+})
+
+test('Chỉ mời chọn xe khi còn ít nhất hai lựa chọn hợp lệ trong cùng lượt tư vấn', () => {
+  const bike = { ...session, bo_loc: { nhom: 'xe-dap', boi_canh_di_xe: ['moi_tap', 'doc', 'mang_xe'], quang_duong_km: 12.5 } }
+  const reply = { ...bot, ...versions(session), san_pham: [...bot.san_pham, { ma_bien_the: '7', con_hang: true }] }
+  assert.match(criteria(bike), /12,5 km · Mới tập · Có dốc · Cần xe nhẹ/)
+  assert.deepEqual(budgetChoices(bike, reply), ['Bạn chọn xe nào và vì sao?'])
+  for (const change of [{ phien_ban_ngu_canh: 5 }, { vi_tri_tham_chieu: [1, 2] },
+    { che_do: 'thieu_nguon' }, { san_pham: [...bot.san_pham, { con_hang: false }] }]) {
+    assert.deepEqual(budgetChoices(bike, { ...reply, ...change }), [])
+  }
+  assert.deepEqual(budgetChoices({ ...bike, bo_loc: { nhom: 'phu-kien' } }, reply), [])
+})
+
+test('Chọn độ dài chỉ áp dụng cho một xe đã xếp hạng còn hàng trong đúng phiên', () => {
+  const bike = { ...session, bo_loc: { nhom: 'xe-dap', gia_den: 8000000 } }
+  const card = { ...bot.san_pham[0], xep_hang: { ly_do: [], uu_tien_chua_dat: [] } }
+  const reply = { ...bot, ...versions(session), san_pham: [card] }
+  const choices = ['Nói ngắn gọn', 'Giải thích kỹ hơn']
+  assert.deepEqual(budgetChoices(bike, reply), choices)
+  assert.deepEqual(budgetChoices(bike, { ...reply, vi_tri_tham_chieu: [2] }), choices)
+  for (const change of [{ phien_ban_ngu_canh: 1 }, { phien_ban_bo_loc: 1 }, { che_do: 'sku' },
+    { che_do: 'thieu_nguon' }, { san_pham: [{ ...card, con_hang: false }] },
+    { san_pham: bot.san_pham }, { vi_tri_tham_chieu: [1, 2] }, { ma_phien_chat: '7' }]) {
+    assert.deepEqual(budgetChoices(bike, { ...reply, ...change }), [])
+  }
+  assert.deepEqual(budgetChoices({ ...bike, bo_loc: { nhom: 'phu-kien' } }, reply), [])
+  assert.deepEqual(budgetChoices({ ...bike, chi_doc: true }, reply), [])
 })
 
 test('Chỉ mời đổi ngân sách khi đúng phiên, đúng mức cũ và giá bán còn hợp lệ', () => {

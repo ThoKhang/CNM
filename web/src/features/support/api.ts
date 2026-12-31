@@ -37,13 +37,27 @@ export async function createSession(signal: AbortSignal) {
 
 export async function loadRoom(id: string, signal: AbortSignal, previous?: Room, live?: ChatMessage): Promise<Room> {
   const url = path(id)
-  const { data } = await http.get<{ data: ChatSession }>(url, { signal })
-  const session = sessionData(data.data, id)
-  const history = await readHistory(id, async after_id => {
-    const response = await http.get<HistoryPage>(url + '/messages', { params: { after_id, per_page: 50 }, signal })
+  const session = async (request: AbortSignal) => {
+    const { data } = await http.get<{ data: ChatSession }>(url, { signal: request })
+    return sessionData(data.data, id)
+  }
+  const history = (request: AbortSignal) => readHistory(id, async after_id => {
+    const response = await http.get<HistoryPage>(url + '/messages', { params: { after_id, per_page: 50 }, signal: request })
     return response.data
-  }, signal, previous, live)
-  return { session, ...history }
+  }, request, previous, live)
+  // Mở lịch sử vẫn kiểm tra phiên trước. Sau một POST thành công, hai GET
+  // cùng kiểm quyền và chỉ hiển thị khi đã đối chiếu đủ cả hai kết quả.
+  if (!live || !previous) return { session: await session(signal), ...await history(signal) }
+
+  const cancel = new AbortController()
+  const request = AbortSignal.any([signal, cancel.signal])
+  try {
+    const [current, messages] = await Promise.all([session(request), history(request)])
+    return { session: current, ...messages }
+  } catch (error) {
+    cancel.abort()
+    throw error
+  }
 }
 
 export async function sendMessage(id: string, turn: ChatTurn, signal: AbortSignal) {
