@@ -8,6 +8,7 @@ import { validId } from '../products/form'
 import { Loading, PickProduct } from '../products/ProductPicker'
 import { ProductError } from '../products/productUI'
 import { productQueries } from '../products/queries'
+import { ImageEditor, type EditTarget } from './ImageEditor'
 import { ImageGallery } from './ImageGallery'
 import { ImageUpload } from './ImageUpload'
 import { imageVariantsQuery } from './queries'
@@ -18,6 +19,7 @@ const path = '/admin/hinh-anh'
 
 function Library({ id, page }: { id: string; page: number }) {
   const [params, setParams] = useSearchParams()
+  const [target, setTarget] = useState<EditTarget>()
   const [adding, setAdding] = useState(false)
   const product = useQuery(productQueries.detail(id))
   const variants = useQuery({ ...imageVariantsQuery(id), enabled: product.data?.ma_san_pham === id })
@@ -57,6 +59,8 @@ function Library({ id, page }: { id: string; page: number }) {
         <Plus size={18} /> Thêm hình ảnh
       </button>}
     </section>
+    {target && variants.data && <ImageEditor key={target.id} productId={id} name={product.data.ten_san_pham}
+      target={target} variants={variants.data} close={() => setTarget(undefined)} />}
     {adding && variants.data && <ImageUpload productId={id} name={product.data.ten_san_pham}
       variants={variants.data} initialSku={filter.ma_bien_the} close={() => setAdding(false)}
       saved={(value, last) => {
@@ -72,7 +76,7 @@ function Library({ id, page }: { id: string; page: number }) {
         sku !== null && !scope && !variants.data.has(sku) ?
           <p role="alert">Biến thể không thuộc sản phẩm này. <Link className="link" to={path + '?xe=' + id}>Xem tất cả ảnh</Link></p> :
           <ImageGallery key={params.toString()} productId={id} name={product.data.ten_san_pham}
-            page={page} variants={variants.data} filter={filter} />}
+            edit={setTarget} page={page} variants={variants.data} filter={filter} />}
   </div>
 }
 

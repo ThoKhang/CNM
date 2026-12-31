@@ -157,3 +157,39 @@ dialog.image-upload {
   width: 100%;
   accent-color: var(--accent);
 }
+
+.image-info .actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 10px;
+}
+.image-info button.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+dialog.image-editor {
+  overflow-wrap: anywhere;
+}
+.image-editor img,
+.image-editor .image-unavailable {
+  width: 100%;
+  height: min(24vh, 190px);
+  object-fit: contain;
+  background: #f7f9fc;
+  border-radius: 8px;
+}
+.image-editor .field {
+  width: 100%;
+  min-width: 0;
+}
+.image-editor .actions {
+  justify-content: flex-end;
+}
+.image-editor .notice button {
+  display: block;
+  margin-top: 8px;
+}

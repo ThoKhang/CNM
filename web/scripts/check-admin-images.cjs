@@ -85,7 +85,7 @@ async function check(page, origin) {
   assert.equal(await cards.count(), 12)
   assert.deepEqual(calls.at(-1), { page: '1', per_page: '12' })
   await page.getByText('Ảnh không khả dụng').nth(1).waitFor()
-  assert.equal(await cards.getByText('Ảnh chính').count(), 2)
+  assert.equal(await cards.getByText('Ảnh chính', { exact: true }).count(), 2)
   await page.locator('.image-preview img').first().evaluate(i => i.decode())
   for (const width of [1280, 768, 360]) {
     await page.setViewportSize({ width, height: 900 })
@@ -93,7 +93,7 @@ async function check(page, origin) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     if (process.env.A08_OUTPUT) await page.screenshot({ path: process.env.A08_OUTPUT + '/a08-' + width + '.jpg' })
   }
-  await cards.first().getByRole('button').click()
+  await cards.first().getByRole('button', { name: /Phóng to/ }).click()
   await page.locator('dialog img').evaluate(i => i.decode())
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
@@ -137,6 +137,7 @@ async function check(page, origin) {
     await cards.first().waitFor()
   }
   failure = undefined
+  await checkEdit(page, url, origin)
   await checkUpload(page, url, origin)
   await page.goto(url + '?xe=999')
   await page.getByText(/Không tìm thấy sản phẩm/).waitFor()
@@ -149,6 +150,139 @@ async function check(page, origin) {
   assert.equal(new URL(page.url()).searchParams.get('returnTo'), '/admin/hinh-anh?xe=' + id)
   assert.deepEqual(errors, [])
   console.log('A08 OK · chọn sản phẩm, ảnh, SKU, phân trang, modal, đổi sản phẩm, lỗi, thử lại, phân quyền')
+}
+
+async function checkEdit(page, url, origin) {
+  const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }
+  await page.route('**/sanctum/csrf-cookie', route => route.fulfill({ status: 204, headers }))
+  const product = '12'
+  const choices = variants.map((row, i) => ({ ...row, ma_san_pham: product,
+    kich_thuoc_khung: i === 0 ? 'S' : 'M', trang_thai_ban: true, gia_ban: 100000, so_luong_ton: 2 }))
+  const rows = [null, null, '1', id, '1'].map((sku, i) => ({
+    ...images[0], ma_hinh_anh: String(i + 1), ma_san_pham: product, ma_bien_the: sku,
+    la_anh_chinh: [0, 2, 3].includes(i), duong_dan_anh: '/images/xe' + (i % 4) + '.jpg',
+  }))
+  const patches = []
+  let failure
+  await page.route('**/products/12/**', route => {
+    const req = route.request()
+    const { pathname, searchParams } = new URL(req.url())
+    const send = (json, status = 200) => route.fulfill({ json, headers, status })
+    const list = data => {
+      const page = Number(searchParams.get('page'))
+      const size = Number(searchParams.get('per_page'))
+      return send({ data: data.slice((page - 1) * size, page * size),
+        meta: { page, per_page: size, total: data.length, last_page: Math.ceil(data.length / size) } })
+    }
+    if (pathname.endsWith('/variants')) return list(choices)
+    if (pathname.endsWith('/images')) return list(rows)
+    const row = rows.find(item => item.ma_hinh_anh === pathname.split('/').at(-1))
+    if (!row || failure === 404) return send({}, 404)
+    if (req.method() === 'GET') return send({ data: row })
+    if (req.method() !== 'PATCH') return send({}, 405)
+    const patch = req.postDataJSON()
+    patches.push(patch)
+    if (failure === 'network') return route.abort()
+    if (failure) return send({ errors: { ma_bien_the: ['Ảnh đã có trong phạm vi đích.'] } }, failure)
+    const next = 'ma_bien_the' in patch ? patch.ma_bien_the : row.ma_bien_the
+    const others = rows.filter(item => item !== row && item.ma_bien_the === next)
+    if (patch.la_anh_chinh) others.forEach(item => { item.la_anh_chinh = false })
+    if (row.ma_bien_the !== next && others.some(item => item.la_anh_chinh)) row.la_anh_chinh = false
+    Object.assign(row, patch)
+    return send({ data: row })
+  })
+  await page.goto(url + '?xe=' + product)
+  const modal = page.getByRole('dialog')
+  const scope = modal.getByLabel('Phạm vi mới')
+  const cover = modal.getByLabel('Ảnh chính trong phạm vi đã chọn')
+  const save = modal.getByText('Lưu thay đổi')
+  const card = n => page.locator('.image-grid article').filter({ hasText: '#' + n + ' ·' })
+  async function open(n, star = false) {
+    await card(n).getByText(star ? 'Đặt làm ảnh chính' : 'Chỉnh sửa', { exact: true }).click()
+    await scope.waitFor()
+  }
+  async function submit(expected) {
+    const before = patches.length
+    await save.click()
+    await modal.waitFor({ state: 'hidden' })
+    assert.equal(patches.length, before + 1)
+    assert.deepEqual(patches.at(-1), expected)
+  }
+  await open(2)
+  assert.ok(await save.isDisabled())
+  assert.equal(await scope.locator('option').count(), 52)
+  assert.match(await scope.locator('option').nth(1).textContent(), /Xanh ngọc – S/)
+  assert.match(await scope.locator('option').last().textContent(), /Xanh ngọc – M/)
+  await scope.selectOption(id)
+  await page.keyboard.press('Escape')
+  await open(3)
+  assert.equal(await scope.inputValue(), '1')
+  await modal.getByText('Hủy').click()
+  assert.equal(patches.length, 0)
+  await open(2)
+  await scope.selectOption(id)
+  if (process.env.A08_OUTPUT) await page.screenshot({ animations: 'disabled', path: process.env.A08_OUTPUT + '/a08-edit.jpg' })
+  await submit({ ma_bien_the: id })
+  await open(2)
+  await scope.selectOption('1')
+  await submit({ ma_bien_the: '1' })
+  await open(2)
+  await scope.selectOption('')
+  await submit({ ma_bien_the: null })
+  await open(2, true)
+  await submit({ la_anh_chinh: true })
+  await card(2).getByText('Ảnh chính', { exact: true }).waitFor()
+  await open(1, true)
+  await submit({ la_anh_chinh: true })
+  await open(5, true)
+  await submit({ la_anh_chinh: true })
+  assert.deepEqual(rows.map(r => r.la_anh_chinh), [true, false, false, true, true])
+  await open(5)
+  await scope.selectOption(id)
+  await submit({ ma_bien_the: id })
+  await card(5).getByText('Đặt làm ảnh chính').waitFor()
+  await open(2)
+  await scope.selectOption(id)
+  await cover.selectOption('primary')
+  await submit({ ma_bien_the: id, la_anh_chinh: true })
+  await page.reload()
+  await card(2).getByText('Ảnh chính', { exact: true }).waitFor()
+  assert.match(await card(2).innerText(), /SKU-51/)
+  await open(3)
+  await scope.evaluate(el => el.add(new Option('Ngoài sản phẩm', '9999')))
+  await scope.selectOption('9999')
+  assert.ok(await save.isDisabled())
+  await scope.selectOption(id)
+  for (const [code, pattern] of [[422, /Ảnh đã có/], [500, /Máy chủ/], ['network', /Mất kết nối/], [409, /Xung đột/]]) {
+    failure = code
+    await save.click()
+    await modal.getByText(pattern).waitFor()
+    assert.equal(await scope.inputValue(), id)
+  }
+  failure = undefined
+  await modal.getByText('Tải lại ảnh').click()
+  await scope.selectOption(id)
+  const before = patches.length
+  rows[2].thu_tu_hien_thi++
+  await save.click()
+  await modal.getByText(/Dữ liệu ảnh đã thay đổi/).waitFor()
+  assert.equal(patches.length, before)
+  await modal.getByText('Hủy').click()
+  failure = 404
+  await card(3).getByText('Chỉnh sửa').click()
+  await modal.getByText(/Không tìm thấy ảnh/).waitFor()
+  await page.keyboard.press('Escape')
+
+  const photos = sku => rows.filter(row => row.ma_bien_the === sku)
+    .sort((a, b) => Number(b.la_anh_chinh) - Number(a.la_anh_chinh))
+  await page.route('**/api/v1/products/xe-thu-a08', route => route.fulfill({ headers, json: { data: {
+    ...products[11], duong_dan_tinh: 'xe-thu-a08', danh_muc: { ten_danh_muc: 'Xe', duong_dan_tinh: 'xe' },
+    thuong_hieu: { ten_thuong_hieu: 'Xe thử' }, hinh_anh: photos(null),
+    bien_the: [{ ...choices.at(-1), hinh_anh: photos(id) }],
+  } } }))
+  await page.goto(origin + '/san-pham/xe-thu-a08')
+  assert.equal(await page.locator('.main-image img').getAttribute('src'), rows[1].duong_dan_anh)
+  console.log('A08 OK · chi tiết, PATCH, đổi SKU, ảnh chính, xung đột, F5 và K06')
 }
 
 async function checkUpload(page, url, origin) {

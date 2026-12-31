@@ -7,6 +7,7 @@ import { API_ORIGIN, ApiError } from '../../../lib/http'
 import { Loading, Paging } from '../products/ProductPicker'
 import { ProductError } from '../products/productUI'
 import type { ProductVariant } from '../products/types'
+import type { EditTarget } from './ImageEditor'
 import { imageQuery, type ProductImage } from './queries'
 import { imageUrl, variantLabel, type ImageFilter } from './imageSupport'
 
@@ -33,10 +34,11 @@ type Props = {
   name: string
   variants: Map<string, ProductVariant>
   filter: ImageFilter
+  edit: (target: EditTarget) => void
   page: number
 }
 
-export function ImageGallery({ productId, name, variants, filter, page }: Props) {
+export function ImageGallery({ productId, name, variants, filter, page, edit }: Props) {
   const [params] = useSearchParams()
   const { data, error, refetch, isPaused, isFetching } = useQuery(imageQuery(productId, page, filter))
   if (error instanceof ApiError && error.status === 422) return <p className="panel" role="alert">
@@ -69,6 +71,12 @@ export function ImageGallery({ productId, name, variants, filter, page }: Props)
               {image.la_anh_chinh && <span><Star size={13} fill="currentColor" /> Ảnh chính</span>}
             </div>
             <strong>{id !== null && 'SKU · '}{label}</strong>
+            <div className="actions">
+              <button className="link" onClick={() => edit({ id: image.ma_hinh_anh, primary: false })}>Chỉnh sửa</button>
+              {!image.la_anh_chinh && <button className="link" onClick={() => edit({ id: image.ma_hinh_anh, primary: true })}>
+                <Star size={15} /> Đặt làm ảnh chính
+              </button>}
+            </div>
           </div>
         </article>
       })}

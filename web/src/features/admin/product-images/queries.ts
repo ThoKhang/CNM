@@ -3,7 +3,7 @@ import { http } from '../../../lib/http'
 import { listVariants } from '../products/api'
 import { productKeys } from '../products/queries'
 import type { Page, ProductVariant } from '../products/types'
-import type { ImageFilter } from './imageSupport'
+import { imageChanged, type ImageFilter, type ImagePatch } from './imageSupport'
 import { uploadBody } from './upload'
 
 export type ProductImage = {
@@ -18,7 +18,7 @@ export type ProductImage = {
 export function imageQuery(productId: string, page: number, filter: ImageFilter) {
   const params = { page, per_page: 12, ...filter }
   return queryOptions({
-    queryKey: [...productKeys.detail(productId), 'images', params],
+    queryKey: [...imageKey(productId), 'list', params],
     queryFn: async ({ signal }) => {
       const path = '/api/v1/admin/products/' + encodeURIComponent(productId) + '/images'
       const response = await http.get<Page<ProductImage>>(path, { params, signal })
@@ -49,7 +49,6 @@ export function imageVariantsQuery(productId: string) {
 }
 
 export function uploadImages(client: QueryClient, productId: string) {
-  const key = [...productKeys.detail(productId), 'images']
   return mutationOptions({
     networkMode: 'always',
     retry: false,
@@ -75,9 +74,7 @@ export function uploadImages(client: QueryClient, productId: string) {
       return images
     },
     onSuccess: async (_, { sku }) => {
-      await client.cancelQueries({ queryKey: key })
-      await Promise.all([key, productKeys.lists, ['products'], ['catalog'], ['store-home']].map(queryKey =>
-        client.invalidateQueries({ queryKey })))
+      await refreshImages(client, productId)
       // Laravel nối ảnh mới vào cuối phạm vi. Đọc metadata ngay cả khi đang xem bộ lọc khác.
       await client.prefetchQuery({ ...imageQuery(productId, 1, uploadFilter(sku)), staleTime: 1000, networkMode: 'always' })
     },
@@ -86,4 +83,63 @@ export function uploadImages(client: QueryClient, productId: string) {
 
 export function uploadFilter(sku: string): ImageFilter {
   return sku ? { ma_bien_the: sku } : { pham_vi: 'chung' }
+}
+
+const imageKey = (id: string) => [...productKeys.detail(id), 'images'] as const
+
+async function refreshImages(client: QueryClient, productId: string) {
+  await client.cancelQueries({ queryKey: imageKey(productId) })
+  await Promise.all([productKeys.detail(productId), productKeys.lists, ['products'], ['catalog'], ['store-home']]
+    .map(queryKey => client.invalidateQueries({ queryKey })))
+}
+
+function imagePath(productId: string, imageId: string) {
+  return '/api/v1/admin/products/' + encodeURIComponent(productId) + '/images/' + encodeURIComponent(imageId)
+}
+
+function checkedImage(data: ProductImage, productId: string, imageId: string) {
+  if (data?.ma_san_pham !== productId || data.ma_hinh_anh !== imageId || typeof data.la_anh_chinh !== 'boolean' ||
+      (data.ma_bien_the !== null && typeof data.ma_bien_the !== 'string')) {
+    throw new Error('Không xác nhận được dữ liệu ảnh. Vui lòng tải lại.')
+  }
+  return data
+}
+
+async function getImage(productId: string, imageId: string, signal?: AbortSignal) {
+  const response = await http.get<{ data: ProductImage }>(imagePath(productId, imageId), { signal })
+  return checkedImage(response.data.data, productId, imageId)
+}
+
+export function imageDetail(productId: string, imageId: string) {
+  return queryOptions({
+    queryKey: [...imageKey(productId), 'detail', imageId],
+    queryFn: ({ signal }) => getImage(productId, imageId, signal),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+}
+
+export class ImageConflict extends Error {}
+
+export function editImage(client: QueryClient, productId: string, imageId: string) {
+  return mutationOptions({
+    retry: false,
+    networkMode: 'always',
+    mutationFn: async ({ original, patch }: { original: ProductImage; patch: ImagePatch }) => {
+      if (!Object.keys(patch).length) throw new Error('Chưa có thay đổi để lưu.')
+      // API chưa hỗ trợ If-Match. Kiểm tra bản ghi trước khi gửi thay đổi.
+      if (imageChanged(original, await getImage(productId, imageId))) {
+        throw new ImageConflict('Dữ liệu ảnh đã thay đổi. Hãy tải lại ảnh trước khi chỉnh sửa tiếp.')
+      }
+      const response = await http.patch<{ data: ProductImage }>(imagePath(productId, imageId), patch)
+      return checkedImage(response.data.data, productId, imageId)
+    },
+    onSuccess: async image => {
+      client.setQueryData(imageDetail(productId, imageId).queryKey, image)
+      await refreshImages(client, productId)
+    },
+  })
 }

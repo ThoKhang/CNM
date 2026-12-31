@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addImages, uploadBody } from '../src/features/admin/product-images/upload.ts'
-import { imageUrl, variantLabel } from '../src/features/admin/product-images/imageSupport.ts'
+import { imageChanged, imagePatch, imageUrl, variantLabel } from '../src/features/admin/product-images/imageSupport.ts'
 
 const origin = 'https://api.example.test'
 
@@ -48,4 +48,29 @@ test('A08-01 giữ nguyên lựa chọn cũ nếu chọn bổ sung vượt 10 t�
   const result = await addImages(selected, Array(10).fill(selected[0]))
   assert.deepEqual(result.files, selected)
   assert.match(result.errors[0], /tối đa 10 ảnh/)
+})
+
+const common = { ma_bien_the: null, la_anh_chinh: false, thu_tu_hien_thi: 3, duong_dan_anh: '/images/a.jpg' }
+const id = '18446744073709551615'
+const primary = { ...common, ma_bien_the: id, la_anh_chinh: true }
+
+test('A08 bỏ qua trường không đổi và chỉ gửi null khi gỡ SKU', () => {
+  assert.deepEqual(imagePatch(common, '', 'auto'), {})
+  assert.deepEqual(imagePatch(primary, id, 'primary'), {})
+  assert.deepEqual(imagePatch(common, id, 'auto'), { ma_bien_the: id })
+  assert.deepEqual(imagePatch(primary, '', 'auto'), { ma_bien_the: null })
+  assert.deepEqual(imagePatch(primary, '115', 'auto'), { ma_bien_the: '115' })
+})
+
+test('A08 dùng boolean JSON cho ảnh chính, kể cả khi chuyển phạm vi và yêu cầu thay ảnh chính', () => {
+  assert.deepEqual(imagePatch(common, '', 'primary'), { la_anh_chinh: true })
+  assert.deepEqual(imagePatch(primary, id, 'secondary'), { la_anh_chinh: false })
+  assert.deepEqual(imagePatch(common, id, 'primary'), { ma_bien_the: id, la_anh_chinh: true })
+  assert.deepEqual(imagePatch(primary, '', 'primary'), { ma_bien_the: null, la_anh_chinh: true })
+})
+
+test('A08 phát hiện thay đổi của quản trị viên khác trước khi ghi', () => {
+  assert.equal(imageChanged(common, { ...common }), false)
+  for (const change of [{ ma_bien_the: id }, { la_anh_chinh: true }, { thu_tu_hien_thi: 1 }, { duong_dan_anh: null }])
+    assert.equal(imageChanged(common, { ...common, ...change }), true)
 })
