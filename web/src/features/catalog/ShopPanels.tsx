@@ -151,6 +151,23 @@ export function ProductCard({
   )
 }
 export function Header() {
+  const { pathname } = useLocation()
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 32)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+
+  return (
+    <header className={'shop-header' + (pathname === '/' ? ' home-header' : '') + (scrolled ? ' scrolled' : '')}>
+      <HeaderContents key={pathname} />
+    </header>
+  )
+}
+
+function HeaderContents() {
   const [panel, open] = useState('')
   const [q, setQ] = useState('')
   const { bag, saved } = useDemo()
@@ -160,15 +177,6 @@ export function Header() {
   const count = isDemoCart ? itemCount(bag) : apiCount
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const home = pathname === '/'
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    if (!home) return
-    const update = () => setScrolled(window.scrollY > 32)
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [home])
   const favorites = panel === 'Xe yêu thích'
   const list = favorites ? filterBikes(new URLSearchParams()).filter(({ bike }) => saved.includes(bike.id)) : []
   const searchSection = pathname === '/phu-kien' ? 'phu-kien' : 'xe-dap'
@@ -204,7 +212,7 @@ export function Header() {
     </>
   )
   return (
-    <header className={'shop-header' + (home ? ' home-header' : '') + (scrolled ? ' scrolled' : '')}>
+    <>
       <div className="container row">
         <button className="mobile icon-button" aria-label="Menu" onClick={() => open('Danh mục')}>
           <Menu />
@@ -316,7 +324,7 @@ export function Header() {
           )}
         </Modal>
       )}
-    </header>
+    </>
   )
 }
 export function Footer() {
@@ -367,7 +375,7 @@ export function ShopLayout() {
   const { pathname } = useLocation()
   return (
     <>
-      <Header key={pathname} />
+      <Header />
       <Outlet />
       {['/', '/xe-dap', '/phu-kien', '/gioi-thieu', '/xe-3d'].includes(pathname) ||
       pathname.startsWith('/san-pham/') ||

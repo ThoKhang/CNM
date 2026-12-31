@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight, Orbit } from 'lucide-react'
 import { featuredBikes as models, previewBike, type Bike } from '../catalog/sample'
@@ -16,7 +16,7 @@ export function Showroom() {
   )
 }
 
-export function Studio({ selected }: { selected?: Bike }) {
+export function Studio({ selected, children }: { selected?: Bike; children?: ReactNode }) {
   const [local, choose] = useState(models[0])
   const current = selected || local
   const navigate = useNavigate()
@@ -76,6 +76,7 @@ export function Studio({ selected }: { selected?: Bike }) {
         <small className="model-note">
           Mô hình minh họa theo ảnh sản phẩm. Xem kích thước và cấu hình tại trang chi tiết xe.
         </small>
+        {children}
       </div>
     </section>
   )

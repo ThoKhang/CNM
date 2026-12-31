@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 
+const easing = 'cubic-bezier(.22,.76,.24,1)'
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 export const scrollBehavior = (): ScrollBehavior => (reducedMotion() ? 'instant' : 'smooth')
 
@@ -11,7 +12,6 @@ export function useStoreMotion(pathname: string) {
     const main = document.querySelector('.shop-header + main')
     if (!main || reducedMotion()) return
 
-    const easing = 'cubic-bezier(.22,.76,.24,1)'
     // The home cover has its own entrance. Never hide content while awaiting observation.
     const entrance =
       page === '/'
@@ -23,28 +23,35 @@ export function useStoreMotion(pathname: string) {
             ],
             { duration: 440, easing },
           )
-    const observer = new IntersectionObserver((entries) => {
-      let delay = 0
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue
-        observer.unobserve(target)
-        if (reducedMotion()) continue
-        target.animate(
-          [
-            { opacity: 0.1, translate: '0 36px' },
-            { opacity: 1, translate: '0 0' },
-          ],
-          { duration: 740, easing, delay, fill: 'backwards' },
-        )
-        delay = Math.min(delay + 80, 160)
-      }
-    })
-    main.querySelectorAll('[data-reveal], .highlight-rail .product-card').forEach((element) => {
-      if (element.getBoundingClientRect().top >= window.innerHeight) observer.observe(element)
-    })
+    // Trang chủ tự đăng ký sau khi danh mục từ API đã được gắn vào DOM.
+    const stop = page === '/' ? undefined : observeReveals(main)
     return () => {
-      observer.disconnect()
+      stop?.()
       entrance?.cancel()
     }
   }, [page])
+}
+
+export function observeReveals(main: Element) {
+  if (reducedMotion()) return
+  const observer = new IntersectionObserver((entries) => {
+    let delay = 0
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue
+      observer.unobserve(target)
+      if (reducedMotion()) continue
+      target.animate(
+        [
+          { opacity: 0.1, translate: '0 36px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { duration: 740, easing, delay, fill: 'backwards' },
+      )
+      delay = Math.min(delay + 80, 160)
+    }
+  })
+  main.querySelectorAll('[data-reveal], .highlight-rail .product-card').forEach((element) => {
+    if (element.getBoundingClientRect().top >= window.innerHeight) observer.observe(element)
+  })
+  return () => observer.disconnect()
 }

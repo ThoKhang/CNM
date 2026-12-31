@@ -40,8 +40,7 @@
   .cover-text .kicker,
   .cover-description,
   .cover-links,
-  .studio-caption :is(h1, h2),
-  .collection-name {
+  .studio-caption :is(h1, h2) {
     animation: rise 0.62s var(--out) backwards;
   }
   .cover-text h1 > span > span {
@@ -55,9 +54,6 @@
   }
   .cover-links {
     animation-delay: 0.28s;
-  }
-  .collection-name {
-    animation-delay: 0.16s;
   }
   @keyframes focus-photo {
     from {
@@ -87,9 +83,15 @@
   .like[aria-pressed='true'] svg {
     animation: like 0.4s var(--out);
   }
-  .shop-header > .row {
-    transition: height 0.33s var(--out);
+  .shop-header {
+    transition:
+      height .33s var(--out),
+      margin-bottom .33s var(--out),
+      background-color .25s,
+      color .25s,
+      border-color .25s;
   }
+  .shop-header .logo { transition: filter .25s; }
   .primary,
   .secondary,
   .cta,

@@ -9,7 +9,7 @@ import { OAuthCallback } from './features/auth/OAuthCallback'
 import { oauthResult } from './features/auth/oauth'
 import { GuestOnlyRoute, RequireAuth, RequireAdmin } from './features/auth/RouteGuards'
 import { useEffect, lazy, Suspense } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router'
+import { Link, Route, Routes, useLocation, useMatch } from 'react-router'
 import { useStoreMotion } from './components/storeMotion'
 import { About } from './features/catalog/About'
 import { Showroom } from './features/studio/Showroom'
@@ -55,6 +55,7 @@ export default function App() {
 function SessionRoutes() {
   const data = useDemoState()
   const { pathname } = useLocation()
+  const consultation = useMatch('/tu-van')
   const { toast, notify } = data
   useStoreMotion(pathname)
   useEffect(() => {
@@ -68,7 +69,7 @@ function SessionRoutes() {
     <Suspense fallback={loading}>
       <Routes>
         <Route element={<ShopLayout />}>
-          <Route index element={<><Storefront /><HomeChat /></>} />
+          <Route index element={<Storefront />} />
           <Route path="/xe-3d/:slug?" element={<Showroom />} />
           <Route path="/gioi-thieu" element={<About />} />
           <Route path="/xe-dap" element={<Catalog />} />
@@ -106,7 +107,7 @@ function SessionRoutes() {
           <Route
             path="/tu-van"
             element={
-              <main>
+              <main className="consultation">
                 <Chat />
               </main>
             }
@@ -146,6 +147,7 @@ function SessionRoutes() {
         />
       </Routes>
     </Suspense>
+    {!consultation && <HomeChat />}
 
     {toast && (
       <div role="status" className="toast">

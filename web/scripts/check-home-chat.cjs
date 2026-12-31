@@ -83,7 +83,8 @@ async function run() {
     await page.locator('.chat-model').first().click()
     const model = await showroom
     await model.getByRole('heading', { level: 1, name: 'Đi Học 01' }).waitFor()
-    assert.equal(await model.locator('.chat-launcher').count(), 0)
+    await model.locator('.chat-launcher').waitFor()
+    assert.equal(await model.locator('.chat-launcher').count(), 1)
     await model.close()
     assert.ok(await panel.isVisible())
     await page.setViewportSize({ width: 360, height: 740 })

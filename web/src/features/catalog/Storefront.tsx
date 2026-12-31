@@ -5,7 +5,9 @@ import { Navigate, useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
 import { http } from '../../lib/http'
+import { scrollBehavior } from '../../components/storeMotion'
 import { CatalogCard } from './CatalogCard'
+import { CatalogPagination, FilterChoice, FilterGroup } from './CatalogControls'
 import { ColorDot } from './ColorDot'
 import { brandLabel, catalogBrandGroups, fallbackDemoBrands } from './brands'
 import { brandParams, catalogRequest, compareSizes, wheelLabel, type BrandOption, type CategoryOption } from './catalogApi'
@@ -51,6 +53,11 @@ function filterText(key: string, value: string, categories: CategoryOption[], br
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const [params, setParams] = useSearchParams()
   const [show, setShow] = useState(false)
+  const results = useRef<HTMLElement>(null)
+  function viewResults() {
+    results.current?.focus({ preventScroll: true })
+    results.current?.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
+  }
   const term = params.get('q') || ''
   const lastTyping = useRef(0)
   const settled = useSettledSearch(term)
@@ -87,7 +94,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     selectedBrandSlugs,
   )
   const loading = !settled || products.isPending || products.isPlaceholderData
-  const rows = loading ? [] : products.data?.data ?? []
+  const rows = products.data?.data ?? []
   const slug = params.getAll('danh_muc').length === 1 ? params.get('danh_muc') : root
   const selected = categories.find((item) => item.duong_dan_tinh === slug)
   const selectedArt = categoryArt.find((item) => item.slug === (accessories ? root : slug))?.cover
@@ -142,36 +149,38 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     ),
     ...selectedBrandSlugs.map((brandSlug): [string, string] => ['thuong_hieu', brandSlug]),
   ]
-  const chips = (title: string, key: 'mau' | 'khung' | 'banh', options: string[]) => {
+  const variantFilter = (title: string, key: 'mau' | 'khung' | 'banh', options: string[]) => {
     const values = [...new Set([...options, ...params.getAll(key)])]
     if (!values.length) return null
     if (key === 'khung') values.sort(compareSizes)
     return (
-      <fieldset className={'filter-' + key}>
-        <legend>{title}</legend>
-        <div className="filter-choices">
-          {values.map((v) => (
-            <button
-              key={v}
-              className="chip"
-              aria-pressed={params.has(key, v)}
-              onClick={() => change(key, v, true)}
-            >
-              {key === 'mau' && <ColorDot name={v} />}
-              {key === 'banh' ? wheelLabel(v) : v}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <FilterGroup title={title} count={params.getAll(key).length}>
+        {values.map(value => (
+          <FilterChoice key={value} selected={params.has(key, value)} toggle={() => change(key, value, true)}>
+            {key === 'mau' && <ColorDot name={value} />}
+            {key === 'banh' ? wheelLabel(value) : value}
+          </FilterChoice>
+        ))}
+      </FilterGroup>
     )
   }
+  const brandFilter = (title: string, brands: BrandOption[]) => brands.length > 0 && (
+    <FilterGroup title={title} count={brands.filter(b => selectedBrandSet.has(b.duong_dan_tinh)).length}>
+      {brands.map(brand => (
+        <FilterChoice key={brand.ma_thuong_hieu} selected={selectedBrandSet.has(brand.duong_dan_tinh)}
+          toggle={() => change('thuong_hieu', brand.duong_dan_tinh, true)}>
+          {brand.ten_thuong_hieu}
+        </FilterChoice>
+      ))}
+    </FilterGroup>
+  )
+  const priceFrom = params.get('gia_tu') || ''
+  const priceTo = params.get('gia_den') || params.get('gia') || ''
   const groups = (
     <>
-      <div className="row">
-        <h3>Bộ lọc</h3>
-        <button className="link" onClick={() => setParams({})}>
-          Xóa lọc
-        </button>
+      <div className="row catalog-filter-heading">
+        <h3><SlidersHorizontal size={18} /> Bộ lọc</h3>
+        <button className="link" onClick={() => setParams({})}>Xóa lọc</button>
       </div>
       {(categoryQuery.isError || brandQuery.isError) && (
         <div role="alert">
@@ -183,70 +192,38 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
         </div>
       )}
       {children.length > 0 && (
-        <fieldset>
-          <legend>{accessories ? 'Loại phụ kiện' : 'Dòng xe'}</legend>
-          {children.map((c) => (
-            <label key={c.ma_danh_muc}>
-              <input
-                type="checkbox"
-                checked={params.has('danh_muc', c.duong_dan_tinh)}
-                onChange={() => change('danh_muc', c.duong_dan_tinh, true)}
-              />
+        <FilterGroup title={accessories ? 'Loại phụ kiện' : 'Dòng xe'}
+          count={children.filter(c => params.has('danh_muc', c.duong_dan_tinh)).length}>
+          {children.map(c => (
+            <FilterChoice key={c.ma_danh_muc} selected={params.has('danh_muc', c.duong_dan_tinh)}
+              toggle={() => change('danh_muc', c.duong_dan_tinh, true)}>
               {c.ten_danh_muc}
-            </label>
+            </FilterChoice>
           ))}
-        </fieldset>
+        </FilterGroup>
       )}
-      {[
-        ['Thương hiệu', catalogBrands],
-        ['Xe minh họa 3D', demoBrands],
-      ].map(([title, items]) =>
-        (items as BrandOption[]).length > 0 && (
-          <fieldset key={title as string} className="filter-brands">
-            <legend>{title as string}</legend>
-            {(items as BrandOption[]).map((brand) => (
-              <label key={brand.ma_thuong_hieu}>
-                <input
-                  type="checkbox"
-                  checked={selectedBrandSet.has(brand.duong_dan_tinh)}
-                  onChange={() => change('thuong_hieu', brand.duong_dan_tinh, true)}
-                />
-                <span>{brand.ten_thuong_hieu}</span>
-              </label>
-            ))}
-          </fieldset>
-        ),
-      )}
-      <fieldset className="price-filter">
-        <legend>Khoảng giá (₫)</legend>
-        <label>
-          Từ
-          <input type="number" min={0} value={params.get('gia_tu') || ''} onChange={(e) => change('gia_tu', e.target.value)} />
-        </label>
-        <label>
-          Đến
-          <input type="number" min={0} value={params.get('gia_den') || params.get('gia') || ''} onChange={(e) => change('gia_den', e.target.value)} />
-        </label>
-      </fieldset>
-      {chips('Màu sắc', 'mau', meta?.bo_loc.mau ?? [])}
-      {!accessories && chips('Khung xe', 'khung', meta?.bo_loc.khung ?? [])}
-      {!accessories && chips('Bánh xe', 'banh', meta?.bo_loc.banh ?? [])}
-      <label className="actions">
-        <input
-          type="checkbox"
-          checked={params.has('con_hang')}
-          onChange={() => change('con_hang', params.has('con_hang') ? '' : '1')}
-        />
-        Chỉ hiện sản phẩm còn hàng
-      </label>
-      <button
-        className="primary"
-        onClick={() => {
-          setShow(false)
-          document.getElementById('results')?.scrollIntoView({ block: 'start' })
-        }}
-      >
-        Áp dụng bộ lọc
+      {brandFilter('Thương hiệu', catalogBrands)}
+      {brandFilter('Xe minh họa 3D', demoBrands)}
+      <FilterGroup title="Khoảng giá (₫)" count={Number(!!priceFrom) + Number(!!priceTo)}>
+        <div className="price-filter">
+          <label>Từ<input type="number" inputMode="numeric" min={0} placeholder="0" value={priceFrom}
+            onChange={e => change('gia_tu', e.target.value)} /></label>
+          <label>Đến<input type="number" inputMode="numeric" min={0} placeholder="Tối đa" value={priceTo}
+            onChange={e => change('gia_den', e.target.value)} /></label>
+        </div>
+      </FilterGroup>
+      {variantFilter('Màu sắc', 'mau', meta?.bo_loc.mau ?? [])}
+      {!accessories && variantFilter('Khung xe', 'khung', meta?.bo_loc.khung ?? [])}
+      {!accessories && variantFilter('Bánh xe', 'banh', meta?.bo_loc.banh ?? [])}
+      <button type="button" className="stock-toggle" role="switch" aria-checked={params.has('con_hang')}
+        onClick={() => change('con_hang', params.has('con_hang') ? '' : '1')}>
+        Chỉ hiện sản phẩm còn hàng <span aria-hidden="true" />
+      </button>
+      <button className="primary catalog-view-results" type="button" onClick={() => {
+        setShow(false)
+        requestAnimationFrame(viewResults)
+      }}>
+        {loading || products.isError ? 'Xem kết quả' : 'Xem ' + meta?.total + ' sản phẩm'}
       </button>
     </>
   )
@@ -259,11 +236,11 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
       </div>
       <div className="find-row">
         <SearchBox
-          placeholder={accessories ? 'Tên hoặc mã phụ kiện' : 'Tên xe hoặc mã sản phẩm'}
+          placeholder={accessories ? 'Tên hoặc mã phụ kiện' : 'Tên hoặc mã xe'}
           value={term}
           onChange={(v) => change('q', v)}
         />
-        {!loading && !products.isError && <strong aria-live="polite">{meta?.total ?? 0} sản phẩm</strong>}
+        <strong aria-live="polite">{!loading && !products.isError && (meta?.total ?? 0) + ' sản phẩm'}</strong>
         <button className="secondary mobile" onClick={() => setShow(true)}>
           <SlidersHorizontal size={18} />
           Lọc{activeFilters.length > 0 ? ' (' + activeFilters.length + ')' : ''}
@@ -279,8 +256,8 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
         </select>
       </div>
       <div className="catalog-grid">
-        <aside className="filters">{groups}</aside>
-        <section id="results">
+        <aside className="catalog-filters">{groups}</aside>
+        <section id="results" ref={results} tabIndex={-1} aria-label="Kết quả sản phẩm" aria-busy={loading}>
           {activeFilters.length > 0 && (
             <div className="active-filters" aria-label="Bộ lọc đang dùng" role="group">
               {activeFilters.map(([key, value]) => (
@@ -294,7 +271,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
               ))}
             </div>
           )}
-          {loading ? (
+          {loading && !rows.length ? (
             <p role="status">Đang tải sản phẩm…</p>
           ) : products.isError ? (
             <div role="alert">
@@ -302,7 +279,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
               <button className="secondary" onClick={() => products.refetch()}>Thử lại</button>
             </div>
           ) : rows.length ? (
-            <div className="products">
+            <div className="products" inert={loading}>
               {rows.map((product) => <CatalogCard key={product.ma_san_pham} product={product} single={rows.length === 1} />)}
             </div>
           ) : (
@@ -313,20 +290,17 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
               </button>
             </Empty>
           )}
-          {!loading && !products.isError && meta && (meta.last_page > 1 || meta.page > 1) && (
-            <nav className="actions" aria-label="Phân trang sản phẩm">
-              <button className="secondary" disabled={meta.page <= 1}
-                onClick={() => change('page', String(Math.min(meta.page - 1, meta.last_page)))}>Trang trước</button>
-              <span>Trang {meta.page} / {meta.last_page}</span>
-              <button className="secondary" disabled={meta.page >= meta.last_page}
-                onClick={() => change('page', String(meta.page + 1))}>Trang sau</button>
-            </nav>
+          {!loading && !products.isError && meta && (
+            <CatalogPagination page={meta.page} lastPage={meta.last_page} go={page => {
+              change('page', String(page))
+              requestAnimationFrame(viewResults)
+            }} />
           )}
         </section>
       </div>
       {show && (
-        <Modal title="Lọc sản phẩm" onClose={() => setShow(false)}>
-          <div className="filters">{groups}</div>
+        <Modal title="Lọc sản phẩm" className="catalog-filter-dialog" onClose={() => setShow(false)}>
+          <div className="catalog-filters">{groups}</div>
         </Modal>
       )}
     </main>

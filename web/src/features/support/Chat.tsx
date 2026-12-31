@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowUpRight, Bike, BookOpen, Box, BriefcaseBusiness, Eraser, GraduationCap, History as HistoryIcon, Maximize2,
-  MessageCircle, Minus, Mountain, Plus, RefreshCw, Send } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Bike, BookOpen, Box, BriefcaseBusiness, Eraser, GraduationCap,
+  History as HistoryIcon, LockKeyhole, Maximize2, MessageCircle, Minus, Mountain, Plus, RefreshCw, Send } from 'lucide-react'
 import { Account } from '../account/Account'
 import { useAuth } from '../auth/useAuth'
 import { previewBike } from '../catalog/sample'
@@ -66,30 +66,31 @@ export function Chat() {
   return <CustomerView />
 }
 
-function Sidebar({ selected, select }: { selected: string; select: (id: string) => void }) {
+function ConversationHistory({ selected, select, close }: { selected: string; select: (id: string) => void; close: () => void }) {
   const { isUser } = useAuth()
   const list = useSessionList()
   const [search, setSearch] = useState('')
   const match = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
   const filtered = list.sessions.filter(row => match(sessionTitle(row)).includes(match(search.trim())))
   return (
-    <aside className="panel" id="chat-history">
-      <h3>Cuộc trò chuyện</h3>
-      <SearchBox value={search} onChange={setSearch} placeholder="Tìm trong lịch sử đã tải" />
-      <div className="threads">
-        {filtered.map(row => (
-          <button key={row.ma_phien_chat} className={row.ma_phien_chat === selected ? 'active' : ''}
-            aria-current={row.ma_phien_chat === selected ? 'page' : undefined} onClick={() => select(row.ma_phien_chat)}>
-            <SessionLabel session={row} />
-          </button>
-        ))}
-        {!!list.sessions.length && !filtered.length && <p>Không có kết quả.</p>}
+    <Modal title="Lịch sử tư vấn" onClose={close} className="consult-history">
+      <div id="chat-history">
+        <SearchBox value={search} onChange={setSearch} placeholder="Tìm trong lịch sử đã tải" />
+        <div className="threads">
+          {filtered.map(row => (
+            <button key={row.ma_phien_chat} className={row.ma_phien_chat === selected ? 'active' : ''}
+              aria-current={row.ma_phien_chat === selected ? 'page' : undefined} onClick={() => select(row.ma_phien_chat)}>
+              <SessionLabel session={row} />
+            </button>
+          ))}
+          {!!list.sessions.length && !filtered.length && <p>Không có kết quả.</p>}
+        </div>
+        <MoreSessions list={list} />
+        <button className="primary" onClick={() => select('moi')}><Plus size={18} /> Trò chuyện mới</button>
+        {isUser ? <Link to="/tai-khoan/tu-van" className="link">Lịch sử tư vấn →</Link>
+          : <small className="muted">Lịch sử khách gắn với phiên trên trình duyệt này.</small>}
       </div>
-      <MoreSessions list={list} />
-      <button className="primary" onClick={() => select('moi')}><Plus size={18} /> Trò chuyện mới</button>
-      {isUser ? <Link to="/tai-khoan/tu-van" className="link">Lịch sử tư vấn →</Link>
-        : <small className="muted">Lịch sử khách gắn với phiên trên trình duyệt này.</small>}
-    </aside>
+    </Modal>
   )
 }
 
@@ -196,6 +197,33 @@ function useWait({ from, until }: { from: number; until: number }) {
   return Math.max(0, Math.ceil((until - Math.max(from, now)) / 1000))
 }
 
+const covers = [
+  { image: 'summit.webp', position: '84% center', title: 'Chọn xe', line: 'cùng VELO7.' },
+  { image: 'expedition.webp', position: '90% center', title: 'Đi xa hơn', line: 'mỗi ngày.' },
+  { image: 'rider.jpg', position: '79% center', title: 'Vượt qua', line: 'mọi địa hình.' },
+]
+
+function ConsultationCover() {
+  const [index, setIndex] = useState(0)
+  const cover = covers[index]
+  return (
+    <section className="consult-cover" aria-label="Cảm hứng đạp xe">
+      <img key={cover.image} src={'/images/' + cover.image} alt="" style={{ objectPosition: cover.position }} />
+      <div className="consult-caption">
+        <span>Tư vấn xe đạp</span>
+        <h1 className="display" key={index}>{cover.title}<br />{cover.line}</h1>
+      </div>
+      <div className="consult-slides">
+        <span aria-live="polite">0{index + 1}</span>
+        <span className="consult-track"><i style={{ width: ((index + 1) / covers.length) * 100 + '%' }} /></span>
+        <span>0{covers.length}</span>
+        <button aria-label="Ảnh trước" onClick={() => setIndex((index + covers.length - 1) % covers.length)}><ArrowLeft /></button>
+        <button aria-label="Ảnh tiếp theo" onClick={() => setIndex((index + 1) % covers.length)}><ArrowRight /></button>
+      </div>
+    </section>
+  )
+}
+
 function ChatRoom() {
   const [params, navigate] = useSearchParams()
   const chat = useChat(params.get('phien') ?? 'moi', phien => navigate({ phien }, { replace: true }))
@@ -206,15 +234,10 @@ function ChatRoom() {
     navigate({ phien })
   }
   return (
-    <div className="chat-grid container">
-      <div className="chat-tools">
-        <button aria-expanded={historyOpen} aria-controls="chat-history" onClick={() => setHistoryOpen(!historyOpen)}>
-          <HistoryIcon size={18} /> {historyOpen ? 'Ẩn lịch sử' : 'Lịch sử'}
-        </button>
-        <button onClick={() => select('moi')}><Plus size={18} /> Trò chuyện mới</button>
-      </div>
-      <Sidebar selected={chat.selected} select={select} />
-      <ChatPanel chat={chat} select={select} />
+    <div className="chat-grid container" data-active={chat.selected !== 'moi' || !!chat.activity || undefined}>
+      <ConsultationCover />
+      <ChatPanel chat={chat} select={select} showHistory={() => setHistoryOpen(true)} />
+      {historyOpen && <ConversationHistory selected={chat.selected} select={select} close={() => setHistoryOpen(false)} />}
     </div>
   )
 }
@@ -229,9 +252,10 @@ type ChatPanelProps = {
   chat: ReturnType<typeof useChat>
   select: (id: string) => void
   minimize?: () => void
+  showHistory?: () => void
 }
 
-export function ChatPanel({ chat, select, minimize }: ChatPanelProps) {
+export function ChatPanel({ chat, select, minimize, showHistory }: ChatPanelProps) {
   const { activity, room, draft, issue, retry, locked } = chat
   const [confirm, setConfirm] = useState<string | null>(null)
   const history = useRef<HTMLDivElement>(null)
@@ -271,27 +295,38 @@ export function ChatPanel({ chat, select, minimize }: ChatPanelProps) {
             <button className="link" onClick={minimize} aria-label="Thu nhỏ trò chuyện" title="Thu nhỏ (Esc)">
               <Minus size={22} />
             </button>
-          </div> : session && <div className="actions">
-            <button className="link" onClick={() => void chat.reload()} disabled={!!activity} aria-label="Tải lại cuộc trò chuyện">
-              <RefreshCw size={16} />
+          </div> : <div className="actions chat-tools">
+            <button type="button" onClick={showHistory} aria-haspopup="dialog" aria-label="Lịch sử tư vấn" title="Lịch sử tư vấn">
+              <HistoryIcon size={18} /><span>Lịch sử</span>
             </button>
-            {ready && <button className="secondary" onClick={() => setConfirm(chat.selected)} disabled={disabled || !!retry}>
-              <Eraser size={16} /> Xóa bộ nhớ
-            </button>}
+            <button type="button" onClick={() => select('moi')} aria-label="Trò chuyện mới" title="Trò chuyện mới" disabled={!!activity}>
+              <Plus size={18} /><span>Trò chuyện mới</span>
+            </button>
           </div>}
         </div>
-        {summary ? <small className="chat-criteria">{summary}</small> : <hr />}
+        {session && !minimize && <div className="chat-session-actions">
+          {summary && <small className="chat-criteria">{summary}</small>}
+          <button className="link" onClick={() => void chat.reload()} disabled={!!activity} aria-label="Tải lại cuộc trò chuyện" title="Tải lại">
+            <RefreshCw size={16} />
+          </button>
+          {ready && <button className="link" onClick={() => setConfirm(chat.selected)} disabled={disabled || !!retry}>
+            <Eraser size={16} /> Xóa bộ nhớ
+          </button>}
+        </div>}
+        {minimize && summary && <small className="chat-criteria">{summary}</small>}
         <div className="messages" ref={history} role="log" aria-label="Tin nhắn tư vấn" aria-live="polite">
           {!room?.messages.length && !locked && !issue && !retry && (
             <div className="welcome">
-              <div className="chat-intro">
-                <h2 className="display">Chọn xe cùng VELO7</h2>
-                <p>Bạn đi đâu mỗi ngày và dự định chi bao nhiêu?</p>
-              </div>
+              {minimize ? <div className="chat-intro">
+                <h2 className="display">Chọn xe<br />cùng VELO7.</h2>
+              </div> : <div className="consult-greeting">
+                <h2 className="display">Bạn muốn đi đâu?</h2>
+                <p>Chọn một gợi ý hoặc chia sẻ nhu cầu và ngân sách để mình tìm xe phù hợp nhé.</p>
+              </div>}
               <div className="suggestions">
                 {starters.map(({ question, icon: Icon }) => (
-                  <button key={question} className="secondary" disabled={disabled || !!retry || !!length} onClick={() => void chat.send(question)}>
-                    <Icon size={19} aria-hidden="true" /> {question} <ArrowUpRight size={15} aria-hidden="true" />
+                  <button key={question} type="button" disabled={disabled || !!retry || !!length} onClick={() => void chat.send(question)}>
+                    <span><Icon size={20} aria-hidden="true" /></span>{question}<ArrowUpRight size={18} aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -332,7 +367,7 @@ export function ChatPanel({ chat, select, minimize }: ChatPanelProps) {
             <button className="link" disabled={!!activity} onClick={() => chat.edit(draft)}>Sửa tin</button>
           </div> : <label className="chat-consent">
             <input type="checkbox" checked={chat.consent} disabled={disabled} onChange={e => chat.setConsent(e.target.checked)} />
-            <span>Cho phép gửi câu hỏi công khai này tới Gemini nếu cần. VELO7 tự tra tài liệu khi bạn để trống.</span>
+            <span>Cho phép gửi câu hỏi công khai này tới Gemini nếu cần.</span>
           </label>}
           <form className="compose" onSubmit={async event => {
             event.preventDefault()
@@ -350,8 +385,8 @@ export function ChatPanel({ chat, select, minimize }: ChatPanelProps) {
               {retry ? <RefreshCw size={19} /> : <Send size={19} />}
             </button>
           </form>
-          <small role={length > 1000 ? 'alert' : undefined}>{length > 900 ? length + '/1.000 ký tự' :
-            'Tin nhắn được lưu. Tránh nhập mật khẩu, OTP hoặc thông tin thẻ.'}</small>
+          <small className="chat-privacy" role={length > 1000 ? 'alert' : undefined}>{length > 900 ? length + '/1.000 ký tự' :
+            <><LockKeyhole size={13} aria-hidden="true" /> Tin nhắn được lưu. Đừng gửi mật khẩu, OTP hay số thẻ.</>}</small>
         </>}
       </section>
       {confirm === chat.selected && session && <Modal title="Xóa bộ nhớ tư vấn?" onClose={() => setConfirm(null)}>
