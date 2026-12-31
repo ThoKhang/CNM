@@ -5,7 +5,7 @@ import { runnerImport } from 'vite'
 import {
   canRefund, canRetryWebhook, deriveCustomerView, isTrustedCheckoutUrl, newRequestKey, nextPollDelay,
   reconcileBucket, shortId, amountMismatch, POLL_LIMIT, savedReconcileState, legacyAdminPaymentPath, orderPaymentPath,
-  shouldPayNow, placedNotice, returnNotice, orderFingerprint, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
+  shouldPayNow, placedNotice, returnNotice, orderFingerprint, refundFollowUp, sendUntilReady, shouldAutoCheck, RESEND_DELAYS,
 } from '../src/features/payment/status.ts'
 import { MockPaymentServer } from '../src/features/payment/mockServer.ts'
 import { checkoutFailure, errorHint, responseMessage, stopsAutoCheck, STRIPE_NOT_READY_MESSAGE } from '../src/features/payment/errors.ts'
@@ -636,4 +636,37 @@ test('Hoàn thất bại sau khi từng báo thành công: khách vẫn thấy �
   assert.match(view([refund('9', 'that_bai')]).description, /không thành công/)
   assert.doesNotMatch(view([]).description, /hoàn/)
   assert.equal(view([refund('9', 'that_bai'), refund('10', 'dang_xu_ly')]).state, 'refunding')
+})
+
+describe('Hoàn chưa rõ và hoàn bị đảo', () => {
+  const refund = (id, trang_thai_hoan) => ({ ma_yeu_cau_hoan: id, trang_thai_hoan })
+  const paid = (refunds, over = {}) => attempt({ trang_thai_thanh_toan: 'da_thanh_toan', la_giao_dich_chot: true, ma_payment_intent_stripe: 'pi_x', hoan_tien: refunds, ...over })
+  const view = (payment, status = 'cho_xac_nhan') => deriveCustomerView({ data: [payment], don_hang: order(status) }, NOW)
+
+  test('can_kiem_tra: khóa hoàn lần hai, nhắc đối soát, khách không thấy đã hoàn', () => {
+    const payment = paid([refund('9', 'can_kiem_tra')])
+    const check = canRefund(payment)
+    assert.equal(check.allowed, false)
+    assert.match(check.reason, /#9.*đối soát/)
+    assert.deepEqual(refundFollowUp(payment.hoan_tien), { kind: 'unclear', id: '9' })
+    assert.equal(view(payment).state, 'refunding')
+    assert.match(view(payment).description, /đối chiếu/)
+    assert.doesNotMatch(view(paid([refund('9', 'dang_xu_ly')])).description, /đối chiếu/)
+  })
+
+  test('Thành công bị đảo sang thất bại: mở lại nút hoàn, theo lần mới nhất kể cả khi mã qua hàng chục', () => {
+    const payment = paid([refund('9', 'that_bai')])
+    assert.deepEqual(canRefund(payment), { allowed: true })
+    assert.equal(refundFollowUp(payment.hoan_tien).kind, 'failed')
+    assert.deepEqual(refundFollowUp([refund('10', 'dang_xu_ly'), refund('9', 'that_bai')]), { kind: 'waiting', id: '10' })
+    assert.equal(refundFollowUp([refund('9', 'that_bai'), refund('10', 'thanh_cong')]), null)
+    assert.equal(refundFollowUp(null), null)
+  })
+
+  test('Khoản đến muộn hoàn thất bại: khách biết tiền chưa về và không trả lại', () => {
+    const late = view(paid([refund('9', 'that_bai')], { la_giao_dich_chot: false }), 'da_huy')
+    assert.equal(late.state, 'late')
+    assert.equal(late.canPay, false)
+    assert.match(late.description, /tiền chưa về/)
+  })
 })

@@ -296,12 +296,12 @@ CH giao mã đơn, tổng, hạn và lịch sử. MH cung cấp quyền. NC nh�
 
 Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [ ] **FE-DQ-1 · 21–22/12** — **Đã sửa lựa chọn phương thức và thông báo 503.** Thiết kế nút mở Stripe Checkout từ đơn, chặn bấm lặp. Chỉ nhận URL phiên từ BE, không thu dữ liệu thẻ trong React. Làm trang quay về thành công hoặc hủy trên dữ liệu mẫu.
-- [ ] **FE-DQ-2 · 25–27/12** — **Đã có kết quả theo đơn và bằng chứng hai tab trên Sandbox.** Nối đơn thật, trạng thái chờ, polling giới hạn, dừng khi rời trang. Mất mạng hoặc đóng tab vẫn mở lại được đơn. Kiểm hạn và nút kiểm tra lại.
-- [ ] **FE-DQ-3 · 28–30/12** — **Đã có thử lại, phiên hết hạn và hoàn lỗi. Cần kiểm bản đã ghép.** Hiển thị thất bại, hết hạn, thử lại hợp lệ, lịch sử từng lần trả và theo dõi hoàn. Không tự xác nhận thanh toán từ query URL.
-- [ ] **FE-DQ-4 · 31/12–02/01** — **Đã có quản trị, đối soát và bằng chứng hoàn trên Sandbox.** Trang admin tìm mã Stripe, lọc, xem lần thử, đối soát, cảnh báo tiền lệch, xác nhận hoàn toàn phần có lý do và trạng thái đang chờ.
-- [ ] **FE-DQ-5 · 02/01** — **Đã có danh sách và xử lý lại webhook.** Bảng sự kiện webhook, chi tiết lỗi an toàn, chỉ mở xử lý lại cho sự kiện phù hợp. Khóa nút khi đang gửi và hiển thị kết quả từ BE.
-- [ ] **FE-DQ-6 · 27/12–02/01** — **Đã tách lỗi thiếu cấu hình với trường hợp chưa rõ phản hồi.** Hiển thị thời điểm cập nhật gần nhất, tiền và trạng thái cục bộ cạnh kết quả đối soát Stripe đã rút gọn. Khi quay lại tab, đọc trạng thái mới trước khi cho trả hoặc hoàn. Phân biệt đang chờ, lệch và đã xử lý.
+- [x] **FE-DQ-1 · 21–22/12** — **Đã sửa lựa chọn phương thức và thông báo 503.** Thiết kế nút mở Stripe Checkout từ đơn, chặn bấm lặp. Chỉ nhận URL phiên từ BE, không thu dữ liệu thẻ trong React. Làm trang quay về thành công hoặc hủy trên dữ liệu mẫu.
+- [x] **FE-DQ-2 · 25–27/12** — **Đã có kết quả theo đơn và bằng chứng hai tab trên Sandbox.** Nối đơn thật, trạng thái chờ, polling giới hạn, dừng khi rời trang. Mất mạng hoặc đóng tab vẫn mở lại được đơn. Kiểm hạn và nút kiểm tra lại.
+- [x] **FE-DQ-3 · 28–30/12** — **Đã có thử lại, phiên hết hạn và hoàn lỗi. Cần kiểm bản đã ghép.** Hiển thị thất bại, hết hạn, thử lại hợp lệ, lịch sử từng lần trả và theo dõi hoàn. Không tự xác nhận thanh toán từ query URL.
+- [x] **FE-DQ-4 · 31/12–02/01** — **Đã có quản trị, đối soát và bằng chứng hoàn trên Sandbox.** Trang admin tìm mã Stripe, lọc, xem lần thử, đối soát, cảnh báo tiền lệch, xác nhận hoàn toàn phần có lý do và trạng thái đang chờ.
+- [x] **FE-DQ-5 · 02/01** — **Đã có danh sách và xử lý lại webhook.** Bảng sự kiện webhook, chi tiết lỗi an toàn, chỉ mở xử lý lại cho sự kiện phù hợp. Khóa nút khi đang gửi và hiển thị kết quả từ BE.
+- [x] **FE-DQ-6 · 27/12–02/01** — **Đã tách lỗi thiếu cấu hình với trường hợp chưa rõ phản hồi.** Hiển thị thời điểm cập nhật gần nhất, tiền và trạng thái cục bộ cạnh kết quả đối soát Stripe đã rút gọn. Khi quay lại tab, đọc trạng thái mới trước khi cho trả hoặc hoàn. Phân biệt đang chờ, lệch và đã xử lý.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -318,11 +318,11 @@ Các mã dưới đây là trách nhiệm tổng thể của Lê Duy Quốc qua 
 
 ## Tình huống phải tự kiểm
 
-- [ ] **FE-DQ-T1** — Vào trực tiếp trang thành công khi chưa trả, màn hình vẫn chờ hoặc chưa thanh toán.
-- [ ] **FE-DQ-T2** — Đóng tab, tải lại từ đơn đúng kết quả, thử lại khi đã chốt bị chặn.
-- [ ] **FE-DQ-T3** — Bấm hoàn hai lần chỉ có một yêu cầu, thư và giao diện chỉ báo hoàn sau khi có kết quả.
+- [x] **FE-DQ-T1** — Vào trực tiếp trang thành công khi chưa trả, màn hình vẫn chờ hoặc chưa thanh toán.
+- [x] **FE-DQ-T2** — Đóng tab, tải lại từ đơn đúng kết quả, thử lại khi đã chốt bị chặn.
+- [x] **FE-DQ-T3** — Bấm hoàn hai lần chỉ có một yêu cầu, thư và giao diện chỉ báo hoàn sau khi có kết quả.
 
-- [ ] **FE-DQ-T4** — Cho hai tab cùng mở một giao dịch, tab A hoàn tiền, tab B làm mới. Không phát yêu cầu hoàn thứ hai và có lịch sử giải thích.
+- [x] **FE-DQ-T4** — Cho hai tab cùng mở một giao dịch, tab A hoàn tiền, tab B làm mới. Không phát yêu cầu hoàn thứ hai và có lịch sử giải thích.
 
 **Bằng chứng cần có** — Ảnh ba trạng thái thanh toán, clip trở lại sau khi đóng tab, giao diện thử lại, đối soát và hoàn toàn phần có mã thử đã rút gọn.
 
@@ -355,6 +355,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 31/12/2026 (UTC+7) | FE-DQ-1, FE-DQ-2, FE-DQ-6 · K09-02 → K09-06 | **Tách 503 có mã khỏi kết quả chưa rõ.** `503 STRIPE_CHUA_SAN_SANG` báo đúng lý do, bỏ khóa chờ, không tự hỏi, có lối xem hoặc hủy đơn. 503 lạ, mất mạng và 202 giữ khóa, khóa nút tới khi đọc xong trạng thái BE. Không mở phiên khi đọc trạng thái lỗi. Lời nhắc gửi lại chỉ hiện khi BE chưa có phiên. Dừng tự hỏi với 401, 403, 404, 419, 429. `errors.ts`, `types.ts`, `CheckoutButton.tsx`, `OrderPaymentPage.tsx`, `mockServer.ts` | `featurefe/duyquoc-kiemthugiaodich` | `featurebe/duyquoc-kiemthugiaodich` (`cb3da70`) | Thêm 9 bài, có bài chạy qua lớp gọi Laravel với adapter giả | Chưa thử đổi tài khoản giữa lúc chờ trên trình duyệt |
 | 31/12/2026 (UTC+7) | FE-DQ-3, FE-DQ-4 · K09-08, A11-06 → A11-08 | **Hoàn tiền.** Đọc trạng thái lỗi thì không mở hộp hoàn. Mất phản hồi khi gửi hoàn thì đọc lại và khóa nút nếu BE đã ghi yêu cầu. Khách thấy lời giải thích khi hoàn thất bại sau lúc từng báo thành công. `AdminPaymentDetailPage.tsx`, `status.ts` | `featurefe/duyquoc-kiemthugiaodich` | `featurebe/duyquoc-kiemthugiaodich` (`cb3da70`) | Như trên, một vòng thu và hoàn trên Sandbox | Hoàn thất bại (thẻ thử 5126) chưa chạy qua giao diện trên Sandbox |
 | 31/12/2026 (UTC+7) | FE-DQ-2, FE-DQ-3, FE-DQ-4 · K09-05, K09-06, A11-07 | Chạy nốt trên trình duyệt ba ca còn thiếu ở các dòng trên: đổi tài khoản giữa lúc chờ, phiên hết hạn, hoàn thất bại 5126. Không phải sửa mã | `featurefe/duyquoc-kiemthugiaodich` (`196e516`) | `featurebe/duyquoc-kiemthugiaodich` (`cb3da70`) | Đạt cả ba, xem nhật ký kiểm thử | Tiền đến muộn mới kiểm giao diện bằng mô phỏng. Khoản hoàn 5126 để ở trạng thái thất bại làm dữ liệu đối chiếu |
+| 31/12/2026 20:15 (UTC+7) | FE-DQ-3, FE-DQ-4 · K09-08, A11-06 → A11-08 | **Khớp phần hoàn tiền mới của BE.** `can_kiem_tra` hiện “Chưa rõ kết quả hoàn”, khóa hoàn lần hai và nhắc đối soát, trước đây hiện như đang xử lý bình thường. Hoàn thất bại, kể cả khi bị đảo từ thành công, có hướng dẫn tạo yêu cầu mới. Khách có khoản đến muộn hoàn lỗi biết tiền chưa về. `status.ts`, `AdminPaymentDetailPage.tsx`. **Nhãn thư** `hoan_tien_that_bai` là “Hoàn tiền chưa thành công”, đúng tiêu đề thư của BE. `mailLogApi.ts` (phần Châu) | `featurefe/duyquoc-hoantien` (`d9cd18f`) | `featurebe/duyquoc-hoantien` (`3a9c84a`) | lint sạch, 190/190 test (thêm 3 bài), build đạt | Châu xem nhãn thư trong `mailLogApi.ts` |
+| 31/12/2026 20:15 (UTC+7) | FE-DQ-1, FE-DQ-2 · K09-01, K09-03 | Chạy lại thẻ bị từ chối, trả lại thành công, đổi tài khoản và hoàn tiền trên bản đã ghép `develop` (`d535196`). Không phải sửa mã | `featurefe/duyquoc-hoantien` (`d9cd18f`) | `featurebe/duyquoc-hoantien` (`3a9c84a`) | Đạt trên Sandbox, xem nhật ký kiểm thử | Chờ người duyệt xác nhận K09-01, K09-03 |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -391,15 +393,23 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | Đổi tài khoản · 31/12/2026 | Chrome, `khach01` có khóa chờ sau 503 lạ rồi đăng xuất, `khach02` mở cùng đơn. Lặp lại khi yêu cầu mở phiên đang gửi và tài khoản đổi ở tab khác | Không dùng khóa hay phiên của người khác | Khóa chờ bị xóa, `khach02` nhận “Không tìm thấy đơn hàng”, không có nút trả. Tab cũ không tự sang Stripe. `khach01` trở lại tiếp tục đúng phiên, vẫn một lần thu | **Đạt** (503 giả lập, phiên thật) | Chrome tự động, Laravel Docker |
 | Phiên hết hạn · **Stripe Sandbox** · 31/12/2026 | Rời Stripe, đóng phiên bằng API Stripe để không phải chờ hết giờ, bấm kiểm tra lại rồi thử lại, 375 px | Báo hết hạn, mở phiên mới hợp lệ | “Phiên thanh toán đã hết hạn”, 0 lần tự hỏi thêm trong 4 giây. Phiên mới khác mã, lần cũ `het_han`. Hủy đơn 200 | **Đạt** (Sandbox) | Như trên |
 | Hoàn thất bại · **Stripe Sandbox** · 31/12/2026 | Đơn `XD-20261230-YPQ6…`, thẻ thử 5126, hoàn từ quản trị. Khoảng hai phút sau Stripe chuyển `succeeded` thành `failed` | Khách và quản trị cùng thấy lý do, hoàn lại được | Quản trị hiện “Hoàn thất bại”, cảnh báo chưa xử lý, nút hoàn mở lại. Webhook `refund.failed` đã xử lý. Khách thấy khoản thu vẫn ghi nhận kèm giải thích, không có nút trả | **Đạt** (Sandbox) | Như trên |
+| Kịch bản đơn · 31/12/2026 | `node scripts/check-orders.cjs` ở 375 và 1440 px | Khôi phục đúng chủ, hủy được, 503 có mã báo đúng | Cả hai kích thước chạy hết, không lỗi JavaScript | Đạt (mô phỏng) | [check-orders.cjs](../../web/scripts/check-orders.cjs) |
+| FE-DQ-1, K09-01 · **Stripe Sandbox** · 31/12/2026 | Chrome 375 px, `khach01`, mua ngay CamelBak Podium 24oz. Bấm COD, dùng phím mũi tên, tải lại, bấm đúp Đặt hàng và nút trả | Luôn là Stripe, một đơn, một phiên | Ba cách còn lại bị khóa. Một `POST /orders`. Đơn `XD-20261231-A8ON…` 269.000 đ, không tràn ngang | **Đạt** (Sandbox) | [Ảnh](dq/phuong-thuc-375.png) |
+| K09-03, FE-DQ-T1 · **Stripe Sandbox** · 31/12/2026 | Cùng đơn. Mở thẳng trang kết quả khi chưa trả. Trả bằng thẻ thử 0002, quay lại đơn, trả lại bằng thẻ thử 4242 | Không báo thành công khi chưa thu, trả lại được | “Chưa thanh toán”. Stripe báo thẻ bị từ chối, đơn vẫn “Đang chờ thanh toán” và tiếp tục đúng phiên. Sau đó báo thành công, nút trả ẩn, tab thứ hai tự cập nhật | **Đạt** (Sandbox) | Chrome tự động, Laravel Docker, `stripe listen` |
+| FE-DQ-T3, FE-DQ-T4 · **Stripe Sandbox** · 31/12/2026 | Quản trị 1440 px, hai tab. Đối soát rồi bấm đúp hoàn ở tab A | Một yêu cầu hoàn, tab B khóa, khách thấy đã hoàn | `complete`, `paid`, khớp Stripe. Một `POST` hoàn, `thanh_cong` 269.000 đ. Tab B khóa nút. 4 sự kiện đã xử lý | **Đạt** (Sandbox) | [Ảnh](dq/khach-da-hoan-1440.png) |
+| Đổi tài khoản · 31/12/2026 | `khach01` có khóa chờ sau hai lần 503 lạ, tab khác đăng xuất rồi đăng nhập `khach02`, mở cùng đơn | Không dùng khóa của người khác | Hai lần gửi cùng khóa. Khóa chờ bị xóa, `khach02` nhận “Không tìm thấy đơn hàng”, tab cũ mất nút trả. Đơn thử đã hủy | **Đạt** (503 giả lập) | Như trên |
+| Hoàn bị đảo · 31/12/2026 | Đơn `XD-20261230-YPQ6…` đã hoàn thất bại từ thẻ thử 5126. Mở ở quản trị 1440 px và khách 375 px | Nêu lý do, hoàn lại được | Hiện “Yêu cầu hoàn #8 không thành công”, nút hoàn mở lại. Khách thấy giải thích | **Đạt** (dữ liệu Sandbox đã có) | [Quản trị](dq/admin-hoan-that-bai-1440.png) · [Khách](dq/khach-hoan-that-bai-375.png) |
+| Hoàn chưa rõ · 31/12/2026 | Đổi trạng thái trong phản hồi API thành `can_kiem_tra` | Khóa hoàn lần hai, không báo đã hoàn | Nút khóa, nhắc đối soát. Khách thấy “Đang hoàn tiền” kèm lý do đang đối chiếu | Đạt (phản hồi giả lập). Sandbox **chưa chạy** | [Kiểm thử Stripe](../../web/tests/payment.test.mjs) |
+| Nhãn thư hoàn thất bại · 31/12/2026 | `/admin/email`, lọc loại thư `hoan_tien_that_bai` | Có nhãn, API nhận bộ lọc | “Hoàn tiền chưa thành công”, API trả 200 | Đạt phần nhãn và bộ lọc. Chưa thử với thư thật | [mailLogApi.ts](../../web/src/features/support/mailLogApi.ts) |
 
 ### Chốt bàn giao
 
-- [ ] Đã đính kèm kết quả lint, build, test giao diện và ảnh trên màn hình nhỏ lẫn desktop.
-- [ ] Đã nêu cách chạy lại, lỗi còn tồn tại và phần ngoài phạm vi.
+- [x] Đã đính kèm kết quả lint, build, test giao diện và ảnh trên màn hình nhỏ lẫn desktop.
+- [x] Đã nêu cách chạy lại, lỗi còn tồn tại và phần ngoài phạm vi.
 - [ ] Đã liên kết PR của cả hai repo và cập nhật dòng phụ trách trong bảng kiểm chung sau khi được duyệt.
 - [ ] Đã gửi phần PDF, chuẩn bị demo và xác nhận không còn dữ liệu nhạy cảm trong bằng chứng.
 
 | Người xác nhận | Ngày | Phiên bản đã kiểm | Nhận xét, yêu cầu sửa hoặc kết luận |
 | --- | --- | --- | --- |
-| Lê Duy Quốc | — | — | Chưa tự xác nhận |
+| Lê Duy Quốc | 31/12/2026 | FE `89a1396` · BE `ac54362` | Đã tự kiểm lint, build, test và Stripe Sandbox. Còn trạng thái hoàn chưa rõ mới thử bằng phản hồi giả lập |
 | Trần Văn Thọ Khang | — | — | Chưa duyệt |

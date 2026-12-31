@@ -9,7 +9,7 @@ import { stopsAutoCheck } from './errors.ts'
 import { paymentKeys, useBoundedPolling, useCrossTabSync } from './hooks.ts'
 import {
   ACTIVE_REFUND, alertLabel, amountMismatch, bucketLabel, canRefund, formatMoney, formatTime, newRequestKey,
-  orderStatusLabel, paymentStatusLabel, reconcileBucket, reconcileLabel, refundStatusLabel, savedReconcileState,
+  orderStatusLabel, paymentStatusLabel, reconcileBucket, reconcileLabel, refundFollowUp, refundStatusLabel, savedReconcileState,
   webhookStatusLabel, type SavedReconcile,
 } from './status.ts'
 import { ApiError, type AdminPaymentDetail, type ReconcileSnapshot } from './types.ts'
@@ -91,6 +91,7 @@ function PaymentDetail({ id }: { id: string }) {
   }
 
   const refundCheck = canRefund(detail)
+  const followUp = refundFollowUp(detail.hoan_tien)
   const bucket = reconcileBucket(detail)
   const savedState = savedReconcileState(saved, detail)
   const lastReconcile = saved?.result ?? null
@@ -249,8 +250,15 @@ function PaymentDetail({ id }: { id: string }) {
           </Notice>
         )}
         {refundNotice && <Notice tone={refundNotice.tone} live>{refundNotice.text}</Notice>}
+        {followUp?.kind === 'failed' && refundCheck.allowed && (
+          <Notice tone="warning" title={`Yêu cầu hoàn #${followUp.id} không thành công`}>
+            Tiền chưa về khách. Xem lý do trong lịch sử bên dưới rồi tạo yêu cầu hoàn mới khi đã xử lý nguyên nhân.
+          </Notice>
+        )}
         {refundPending && (
-          <Notice tone="info" title="Đang chờ Stripe xác nhận hoàn">
+          <Notice tone={followUp?.kind === 'unclear' ? 'warning' : 'info'}
+            title={followUp?.kind === 'unclear' ? `Chưa rõ kết quả hoàn #${followUp.id}` : 'Đang chờ Stripe xác nhận hoàn'}>
+            {followUp?.kind === 'unclear' && 'Stripe có thể đã hoàn tiền. Bấm "Đối soát với Stripe" để tra kết quả, không hoàn thêm trên Stripe Dashboard. '}
             {poll.polling ? 'Đang tự kiểm tra kết quả…' : poll.exhausted ? 'Đã ngừng tự kiểm tra. Bấm "Làm mới" hoặc "Đối soát với Stripe".' : null}
           </Notice>
         )}
@@ -370,6 +378,7 @@ function RefundDialog({ detail, onClose, onDone }: {
       const s = result.data.trang_thai_hoan
       if (s === 'thanh_cong') onDone('success', `Stripe đã xác nhận hoàn yêu cầu #${result.data.ma_yeu_cau_hoan}.`)
       else if (s === 'that_bai') onDone('warning', `Stripe từ chối yêu cầu hoàn #${result.data.ma_yeu_cau_hoan}. Xem lý do trong lịch sử.`)
+      else if (s === 'can_kiem_tra') onDone('warning', `Yêu cầu hoàn #${result.data.ma_yeu_cau_hoan} đã được ghi nhưng chưa rõ kết quả từ Stripe. Chưa báo là đã hoàn.`)
       else onDone('info', `Đã gửi yêu cầu hoàn #${result.data.ma_yeu_cau_hoan}. Đang chờ Stripe xác nhận, chưa báo là đã hoàn.`)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {

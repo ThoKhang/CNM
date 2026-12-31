@@ -53,6 +53,7 @@ export const MAIL_TYPE_LABELS: Record<string, string> = {
   da_thu: 'Thanh toán thành công',
   hoan_tien: 'Hoàn tiền thành công',
   hoan_tien_thanh_cong: 'Hoàn tiền thành công',
+  hoan_tien_that_bai: 'Hoàn tiền chưa thành công',
   xac_nhan_don: 'Xác nhận đơn hàng',
   da_xac_nhan: 'Xác nhận đơn hàng',
   dang_giao: 'Đơn hàng đang giao',
