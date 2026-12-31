@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Modal } from '../../components/Modal'
 import { Field, Status } from '../../components/UI'
@@ -80,8 +79,10 @@ export function OrderPagination({ page, lastPage, change }: { page: number; last
   )
 }
 
-export function OrderItems({ order }: { order: OrderDetail }) {
-  const delivered = order.trang_thai_don_hang === 'da_giao'
+export function OrderItems({ order, lineAction }: {
+  order: OrderDetail
+  lineAction?: (line: OrderDetail['dong'][number]) => ReactNode
+}) {
   return (
     <section className="panel cart-summary order-detail-totals">
       <h2>Sản phẩm</h2>
@@ -93,14 +94,7 @@ export function OrderItems({ order }: { order: OrderDetail }) {
           </div>
           <div className="actions">
             <strong>{formatPrice(line.thanh_tien)}</strong>
-            {delivered && (
-              <Link
-                className="secondary"
-                to={`/danh-gia/${encodeURIComponent(order.ma_hien_thi_don_hang)}?item=${encodeURIComponent(line.ma_chi_tiet_don_hang)}`}
-              >
-                Đánh giá
-              </Link>
-            )}
+            {lineAction?.(line)}
           </div>
         </div>
       ))}

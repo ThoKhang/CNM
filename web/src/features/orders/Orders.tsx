@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useParams, useNavigate, useSearchParams } from 'react-router'
 import { Check, MessageCircle } from 'lucide-react'
+import { getSessionEpoch } from '../../lib/http'
 import { Account } from '../account/Account'
 import { useAuth } from '../auth/useAuth'
-import { orderApi } from './orderApi'
+import { orderApi, orderDetailKey, orderPath, type OrderDetail } from './orderApi'
 import { createReview, fetchMyReviews, resolveReviewOrderLine, ReviewApiError } from './reviewApi'
 import { ItemRow } from './Shopping'
 import { initialAddresses, orderTotal, useDemo, addressLine, states } from '../../demo'
@@ -185,7 +186,7 @@ export function OrderDetail() {
   )
 }
 export function Reviews() {
-  const { user } = useAuth()
+  const { user, isUser } = useAuth()
   const { reviews, setReviews, orders, notify } = useDemo()
   const { id } = useParams()
   const [score, rate] = useState(5)
@@ -195,11 +196,14 @@ export function Reviews() {
   const nav = useNavigate()
   const queryClient = useQueryClient()
   const itemIdParam = params.get('item')
+  const orderKey = orderDetailKey(id ?? '')
 
   const orderQuery = useQuery({
-    queryKey: ['order-detail-for-review', id ?? ''],
+    queryKey: orderKey,
     queryFn: ({ signal }) => orderApi.detail(id!, signal),
-    enabled: Boolean(user && id),
+    enabled: Boolean(isUser && id),
+    retry: false,
+    refetchOnWindowFocus: 'always',
   })
 
   const myReviewsQuery = useQuery({
@@ -210,53 +214,64 @@ export function Reviews() {
 
   const submitReview = useMutation({
     mutationFn: createReview,
-    onSuccess: async (created) => {
+    onMutate: () => getSessionEpoch(),
+    onSuccess: async (created, submitted, epoch) => {
+      if (epoch !== getSessionEpoch()) return
+      queryClient.setQueryData<OrderDetail>(orderKey, (order) => order && {
+        ...order,
+        dong: order.dong.map((line) => line.ma_chi_tiet_don_hang === submitted.ma_chi_tiet_don_hang
+          ? { ...line, da_danh_gia: true } : line),
+      })
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orderKey }),
         queryClient.invalidateQueries({ queryKey: ['my-reviews'] }),
-        queryClient.invalidateQueries({ queryKey: ['order-detail-for-review', id ?? ''] }),
         queryClient.invalidateQueries({ queryKey: ['product-reviews', created.duong_dan_tinh] }),
       ])
+      if (epoch !== getSessionEpoch()) return
       notify('Đã gửi đánh giá sản phẩm.')
       nav('/tai-khoan/danh-gia')
     },
-    onError: async (error) => {
+    onError: async (error, _submitted, epoch) => {
+      if (epoch !== getSessionEpoch()) return
+      const refresh = [queryClient.invalidateQueries({ queryKey: orderKey })]
       if (error instanceof ReviewApiError && error.status === 422) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['my-reviews'] }),
-          queryClient.invalidateQueries({ queryKey: ['order-detail-for-review', id ?? ''] }),
-        ])
+        refresh.push(queryClient.invalidateQueries({ queryKey: ['my-reviews'] }))
       }
+      await Promise.all(refresh)
     },
   })
 
   if (user && id) {
-    const apiOrder = orderQuery.data
+    const apiOrder = orderQuery.isError ? undefined : orderQuery.data
+    const ownsOrder = isUser && apiOrder?.ma_nguoi_dung === user.ma_nguoi_dung
+    const canReviewOrder = ownsOrder && apiOrder?.trang_thai_don_hang === 'da_giao'
     const lines = apiOrder?.dong ?? []
+    const eligibleLines = lines.filter((line) => line.da_danh_gia === false)
     const { line: apiLine, error: lineError } = resolveReviewOrderLine(
-      lines,
+      itemIdParam?.trim() || selectedLineId ? lines : eligibleLines,
       itemIdParam,
       selectedLineId,
     )
-    const needsLineChoice = Boolean(
-      apiOrder &&
-        apiOrder.trang_thai_don_hang === 'da_giao' &&
-        !lineError &&
-        !apiLine &&
-        lines.length > 1,
-    )
+    const needsLineChoice = canReviewOrder && !lineError && !apiLine && eligibleLines.length > 1
     return (
       <Account title="Viết đánh giá">
-        {orderQuery.isPending && <p className="panel" role="status">Đang tải thông tin đơn hàng…</p>}
+        {!isUser && <p className="notice" role="alert">Chỉ chủ đơn hàng có thể viết đánh giá.</p>}
+        {isUser && orderQuery.isPending && <p className="panel" role="status">Đang tải thông tin đơn hàng…</p>}
         {orderQuery.isError && <p className="notice" role="alert">Không thể tải đơn hàng để đánh giá.</p>}
-        {apiOrder && apiOrder.trang_thai_don_hang !== 'da_giao' && (
+        {isUser && apiOrder && !ownsOrder && <p className="notice" role="alert">Chỉ chủ đơn hàng có thể viết đánh giá.</p>}
+        {ownsOrder && apiOrder?.trang_thai_don_hang !== 'da_giao' && (
           <p className="notice">Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã giao.</p>
         )}
-        {apiOrder && apiOrder.trang_thai_don_hang === 'da_giao' && lineError && (
+        {canReviewOrder && !lineError && !needsLineChoice && apiLine?.da_danh_gia !== false && (
+          <p className="notice">
+            {apiLine?.da_danh_gia ? 'Bạn đã đánh giá sản phẩm này.' : 'Dòng đơn hàng này chưa thể đánh giá.'}{' '}
+            <Link to={orderPath(id)}>Quay lại đơn hàng</Link>
+          </p>
+        )}
+        {canReviewOrder && lineError && (
           <div className="panel">
             <p className="danger" role="alert">{lineError}</p>
-            <Link to={`/don-hang/${encodeURIComponent(apiOrder.ma_hien_thi_don_hang)}`}>
-              Quay lại đơn hàng
-            </Link>
+            <Link to={orderPath(id)}>Quay lại đơn hàng</Link>
           </div>
         )}
         {needsLineChoice && (
@@ -267,7 +282,7 @@ export function Reviews() {
                 onChange={(e) => setSelectedLineId(e.target.value)}
               >
                 <option value="">-- Chọn dòng sản phẩm --</option>
-                {lines.map((line) => (
+                {eligibleLines.map((line) => (
                   <option key={line.ma_chi_tiet_don_hang} value={line.ma_chi_tiet_don_hang}>
                     {line.ten_san_pham_luc_mua} ({line.ma_sku_luc_mua})
                   </option>
@@ -276,7 +291,7 @@ export function Reviews() {
             </Field>
           </div>
         )}
-        {apiOrder && apiOrder.trang_thai_don_hang === 'da_giao' && !lineError && apiLine && (
+        {canReviewOrder && apiOrder && !lineError && apiLine?.da_danh_gia === false && (
           <form
             className="panel"
             onSubmit={(e) => {
@@ -315,7 +330,7 @@ export function Reviews() {
               <p className="danger" role="alert">{submitReview.error.message}</p>
             )}
             <div className="row">
-              <Link to={`/don-hang/${encodeURIComponent(apiOrder.ma_hien_thi_don_hang)}`}>Quay lại</Link>
+              <Link to={orderPath(id)}>Quay lại</Link>
               <button className="primary" disabled={submitReview.isPending}>
                 {submitReview.isPending ? 'Đang gửi…' : 'Gửi đánh giá'}
               </button>

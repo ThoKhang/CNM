@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Sau merge · 31/12/2026](#hien-tai)** · PR #38 đã merge. Đặt và hủy đơn hoạt động. Nút Đánh giá còn hiện cho admin và dòng khách đã đánh giá. |
+| Trạng thái | **[Tích hợp đánh giá · 31/12/2026](#hien-tai)** · Đã giới hạn nút đánh giá theo chủ đơn và trạng thái từng dòng. |
 | Người duyệt đề xuất | Lê Duy Quốc (DQ) |
 | Tên dùng trên nhánh | `conghuy` |
 | Nhánh FE mẫu | `featurefe/conghuy-dathang` |
@@ -15,6 +15,25 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 47–61 giờ |
 | Phối hợp trong buổi tới | Chốt trạng thái đánh giá từng dòng với Châu. Quốc kiểm phiên thanh toán. Đức Huy kiểm tồn và sổ kho. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
+
+<a id="tu-kiem-3012"></a>
+
+## Tự kiểm FE-CH · 30/12/2026
+
+Bản làm việc dựa trên FE `8d00f3c` và BE `c412581`. Checkout hiển thị phương thức thẻ qua Stripe. Khi Laravel xác nhận Stripe chưa sẵn sàng qua mã `503 STRIPE_CHUA_SAN_SANG`, khách có thể mở chi tiết để hủy hoặc thử thanh toán sau. Với `202`, các lượt gửi lại dùng cùng khóa. Với `409 THANH_TOAN_CHUA_RO`, trang tải lại trạng thái từ máy chủ và mở được trang kiểm tra thanh toán.
+
+| Ca Chrome | Kết quả ở 375 px và 1440 px |
+| --- | --- |
+| Đặt một phần giỏ, đổi địa chỉ, mất phản hồi rồi đổi A → B → A | Địa chỉ mới cần báo giá mới. Khách B không thấy gợi ý. Khách A tra đúng đơn `XD-TEST-1` trị giá 2.030.000 đ sau một lần POST. Dòng còn lại vẫn ở giỏ. |
+| Mua ngay khi giá thay đổi | Xác nhận lại báo giá và tạo `XD-TEST-2` trị giá 2.530.000 đ. Mua ngay giữ nguyên giỏ. |
+| 503, 202 và 409 khi hủy | 503 hiển thị hướng xử lý và không khởi động tự kiểm tra. 202 giữ khóa qua các lượt thử. Xung đột hủy giữ nguyên trạng thái theo API, có liên kết kiểm tra thanh toán. |
+| Hai phiên khách và quản trị | Sau cập nhật ở quản trị, chi tiết khách hiển thị bước mới khi quay lại. Chi tiết quản trị tải lại sau 409. Hai bên hiển thị cùng tổng 2.530.000 đ. |
+
+Các ca bảng trên dùng [script Chrome với API mô phỏng](../../web/scripts/check-orders.cjs). Toàn bộ 163 bài Node, Oxlint, kiểm tra kiểu và build đều đạt. Chạy `node scripts/check-orders.cjs` từ `web` sau khi build, với Chrome và `playwright-core` có sẵn.
+
+Trên Laravel và MySQL thử, Chrome tạo đơn từ một dòng giỏ `XD…JGBDAJ` (2.030.000 đ) rồi chủ động ngắt phản hồi sau HTTP 201. Sau khi đổi A → B → A, B nhận 404 khi đọc đơn. A khôi phục đúng mã và địa chỉ đã chọn. Đơn Mua ngay `XD…NLBN1H` (2.030.000 đ) giữ dòng chưa mua trong giỏ. Hai yêu cầu thanh toán đồng thời của đơn Mua ngay chỉ tạo một phiên Stripe Sandbox.
+
+Stripe Sandbox xác nhận đã thu 2.030.000 đ. Chuyển tiếp sự kiện Sandbox `evt…LrjFpJ` vào webhook localhost hai lần cho đúng một khoản thu được chốt. Phiên khách và phiên quản trị cùng hiển thị đơn Mua ngay đã giao. Đơn từ giỏ mở được phiên thử, sau đó hủy thành công hai lần với cùng mã. Chrome chưa xác nhận được lượt tự quay về localhost từ trang Stripe. Kết quả thu được đối chiếu qua API và kiểm lại trong trang thanh toán của ứng dụng.
 
 <a id="hien-tai"></a>
 
@@ -31,7 +50,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 - [x] [FE #38](https://github.com/ThoKhang/CNM/pull/38) đã ghép với xử lý Stripe của Quốc. [check-orders.cjs](../../web/scripts/check-orders.cjs) đạt ở 375 và 1440 px trên API mô phỏng, gồm đổi tài khoản, khôi phục ý định đặt hàng và tải trạng thái mới sau xung đột.
 - [x] Trên Laravel thử, báo giá 200, tạo đơn 201, Stripe thiếu khóa trả 503, khách theo liên kết hủy thành công 200. Tồn GES3-A-M trở về 6.
 
-### Lỗi và việc chưa hoàn thành
+### Lỗi ghi nhận trên bản rà soát
 
 [OrderItems](../../web/src/features/orders/OrderViews.tsx#L83) chỉ kiểm `da_giao`. Trên đơn thử đã giao, admin thấy liên kết đánh giá. Khách gửi 201 rồi quay lại vẫn thấy liên kết, gửi lại bị API từ chối 422. Hai lỗi này thuộc K10-04 và A10-02.
 
@@ -55,6 +74,14 @@ node scripts/check-orders.cjs
 ```
 
 Ghi thêm vào [nhật ký](#bao-cao) mã việc, PR hoặc SHA hai repo, dữ liệu thử, kết quả mong đợi và thực tế, minh chứng đã che thông tin riêng và phần còn vướng. Chỉ tự xác nhận các ca đã chạy.
+
+### Kiểm thử sau khi gộp `develop`
+
+Kiểm lại với FE `d535196` trong bản gộp. Trang viết đánh giá giữ bước chọn dòng khi có nhiều dòng đủ điều kiện và đọc chung dữ liệu với trang chi tiết đơn. Khi hai tab gửi cùng dòng, frontend tải lại chi tiết sau phản hồi `422 DA_DANH_GIA` để cập nhật nút đánh giá.
+
+Oxlint, TypeScript, Vite build và **187/187 bài Node** đều đạt.
+
+Chrome 375 px và 1440 px với API mô phỏng đều đạt. Hai tab gửi cùng dòng lần lượt nhận `201` và `422 DA_DANH_GIA`. Sau khi tải lại, khách chỉ còn nút đánh giá ở dòng đầu. Ca khách khác, đơn chưa giao, Stripe trả `503` và mất phản hồi đặt đơn cũng đã qua.
 
 ---
 
@@ -100,6 +127,18 @@ npm.cmd run build
 Bổ sung ca khôi phục đơn vào [pendingOrder.test.mjs](../../web/tests/pendingOrder.test.mjs). Lưu ảnh hai vai trò, mã phản hồi báo giá và đặt, cùng số đơn thực khi nhấp hai lần. Phân biệt đặt thành công với đã trả tiền.
 
 Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặc SHA hai repo, ca đạt và ca còn lỗi. Che dữ liệu cá nhân, khóa và thông tin phiên. Theo B05, nếu có thêm thư viện hoặc tài sản, ghi nguồn và cập nhật hướng dẫn cài đặt trong PR.
+
+<a id="kiem-thu-danh-gia-don"></a>
+
+### Kết quả thực hiện trên nhánh `featurefe/conghuy-danhgiadonhang`
+
+| Mã việc | Kết quả Chrome với API mô phỏng |
+| --- | --- |
+| K10-04, A10-02 | Đơn đã giao có hai dòng cùng tên xe và một dòng đã được đánh giá. Khách thấy đúng một nút, Admin thấy 0 nút trong danh sách sản phẩm của đơn. Đường dẫn tới dòng đã đánh giá hoặc mã dòng sai không mở form. Gửi dòng còn lại xong, khách thấy 0 nút. |
+| K08-08, FE-CH-6 | Báo giá 8.490.000 ₫ cộng 30.000 ₫ phí giao thành 8.520.000 ₫. Đổi địa chỉ, đổi số lượng, giá thay đổi và báo giá hết hạn đều được kiểm tra. Bấm đặt hai lần rồi chặn phản hồi chỉ gửi một POST. Đổi A → B → A, chỉ A tra lại được đơn. Mua ngay giữ dòng hàng còn lại trong giỏ. |
+| A10-07 → A10-09, H03-02 | Hai phiên Admin mở cùng đơn. Yêu cầu xác nhận cũ nhận 409 sau khi Admin còn lại bắt đầu giao. Danh sách thao tác được tải lại theo trạng thái mới. Khách chỉ thấy đơn đã hủy sau khi API xác nhận. |
+
+Chrome đạt ở 375 px và 1440 px với [script kiểm đơn](../../web/scripts/check-orders.cjs). Oxlint, TypeScript và build đạt. **173/173 test Node đạt**. Đặt `ORDER_SCREENSHOTS` thành đường dẫn thư mục ảnh trước khi chạy script để lưu ảnh khách và Admin từ dữ liệu mô phỏng.
 
 ---
 
@@ -356,6 +395,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
 | 31/12/2026 (UTC+7) | Kiểm tra chung · FE-CH | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | PR #38 đạt 375 và 1440 px. Laravel tạo và hủy đơn thành công. | Giới hạn nút theo vai trò và trạng thái từng dòng cùng Châu. |
+| 30/12/2026 | K08-08, K10-04, A10-02, A10-07 → A10-09 | [Kết quả thực hiện](#kiem-thu-danh-gia-don) | `featurefe/conghuy-danhgiadonhang` | `featurebe/conghuy-danhgiadonhang` | 173/173 test, lint, build và hai ca Chrome đạt | Đối chiếu lại trên cặp FE/BE sau tích hợp. |
 | 30/12/2026 (UTC+7) | Kiểm tra chung · FE-CH · K08, K10, A10 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Đặt 201, hủy và mua lại 200. Chi tiết đơn admin vẫn có hai nút viết đánh giá trên đơn đã giao. | Giới hạn nút theo quyền và dòng. Kiểm cả hai đường đặt đơn. |
 | 25/12/2026 · **Kiểm tra chung** | FE-CH-1, 2, 5 · K07, K08 | Kiểm tra luồng mua mẫu và giới hạn của `Shopping.tsx` | `7954182` | `7dcdc53` | K07 mẫu đạt. Đơn vẫn mang mã XD-DEMO | Nối API giỏ, sau đó báo giá và đặt đơn |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-CH-1 đến FE-CH-6 · K06-14, K06-15, K07, K08, K10, A10 | [Rà giỏ, checkout và hai màn hình đơn hàng](#sau-6-pr) | `c274890` | `d6ff801` | Giỏ có 9 API, checkout mới đọc giỏ. Chưa giao mã đơn cho Quốc. | Ghép 3 API đặt và tra đơn trước, tiếp theo 7 API quản lý đơn. |
