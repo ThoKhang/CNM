@@ -1,0 +1,231 @@
+.product-images,
+.product-images .panel > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.product-images .panel.row {
+  gap: 16px;
+}
+.product-images h2 {
+  margin: 6px 0 10px;
+  font-size: 21px;
+}
+.product-images .field {
+  width: min(100%, 330px);
+}
+.product-images select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+.image-grid article {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.image-preview,
+.image-unavailable {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 192px;
+  padding: 12px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 14px;
+}
+.image-unavailable {
+  background: #f6f8fb;
+}
+.image-preview {
+  cursor: zoom-in;
+  outline-offset: -3px;
+}
+.image-preview img {
+  width: 100%;
+  height: 168px;
+  object-fit: contain;
+}
+.image-preview svg {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px;
+  box-sizing: content-box;
+  background: #ffffffef;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.image-preview:hover svg {
+  color: var(--accent);
+}
+.image-info {
+  padding: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.image-info .row {
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.image-info span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff3cf;
+  color: #805200;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.product-images .pagination {
+  gap: 12px;
+  padding-inline: 0;
+}
+dialog.image-dialog {
+  width: min(94vw, 920px);
+  overflow-wrap: anywhere;
+}
+.image-dialog img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+dialog.image-upload {
+  width: min(94vw, 600px);
+  overflow-wrap: anywhere;
+}
+.image-upload .field {
+  width: 100%;
+  min-width: 0;
+}
+.upload-drop {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px;
+  border: 1px dashed #94a3b8;
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+.upload-drop svg {
+  color: var(--accent);
+}
+.upload-list {
+  max-height: 30vh;
+  overflow: auto;
+}
+.upload-file {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.upload-file img {
+  width: 56px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #f7f9fc;
+}
+.upload-file small {
+  display: block;
+  color: #166534;
+  margin-top: 4px;
+}
+.image-upload .actions {
+  justify-content: flex-end;
+}
+.image-upload progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.image-info .actions {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 10px;
+}
+.image-info button.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+dialog.image-editor {
+  overflow-wrap: anywhere;
+}
+.image-editor img,
+.image-editor .image-unavailable {
+  width: 100%;
+  height: min(24vh, 190px);
+  object-fit: contain;
+  background: #f7f9fc;
+  border-radius: 8px;
+}
+.image-editor .field {
+  width: 100%;
+  min-width: 0;
+}
+.image-editor .actions {
+  justify-content: flex-end;
+}
+.image-editor .notice button {
+  display: block;
+  margin-top: 8px;
+}
+
+.image-info .image-remove {
+  color: var(--danger);
+}
+.image-editor .image-delete {
+  background: var(--danger);
+  color: white;
+}
+
+.product-images .image-scope,
+.image-editor .stack > *,
+.image-upload .stack > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.image-scope small {
+  line-height: 1.5;
+  color: var(--muted);
+}
+.image-editor .actions,
+.image-upload .actions,
+.image-info .actions {
+  flex-wrap: wrap;
+}
+.image-editor .actions button,
+.image-upload .actions button,
+.image-info .actions button {
+  min-height: 36px;
+}
+.image-upload .upload-list {
+  padding-inline: 6px;
+}
+.image-upload .upload-file button:focus-visible {
+  outline-offset: -3px;
+}
