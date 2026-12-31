@@ -296,12 +296,12 @@ CH giao mã đơn, tổng, hạn và lịch sử. MH cung cấp quyền. NC nh�
 
 Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [ ] **FE-DQ-1 · 21–22/12** — **Đã sửa lựa chọn phương thức và thông báo 503.** Thiết kế nút mở Stripe Checkout từ đơn, chặn bấm lặp. Chỉ nhận URL phiên từ BE, không thu dữ liệu thẻ trong React. Làm trang quay về thành công hoặc hủy trên dữ liệu mẫu.
-- [ ] **FE-DQ-2 · 25–27/12** — **Đã có kết quả theo đơn và bằng chứng hai tab trên Sandbox.** Nối đơn thật, trạng thái chờ, polling giới hạn, dừng khi rời trang. Mất mạng hoặc đóng tab vẫn mở lại được đơn. Kiểm hạn và nút kiểm tra lại.
-- [ ] **FE-DQ-3 · 28–30/12** — **Đã có thử lại, phiên hết hạn và hoàn lỗi. Cần kiểm bản đã ghép.** Hiển thị thất bại, hết hạn, thử lại hợp lệ, lịch sử từng lần trả và theo dõi hoàn. Không tự xác nhận thanh toán từ query URL.
-- [ ] **FE-DQ-4 · 31/12–02/01** — **Đã có quản trị, đối soát và bằng chứng hoàn trên Sandbox.** Trang admin tìm mã Stripe, lọc, xem lần thử, đối soát, cảnh báo tiền lệch, xác nhận hoàn toàn phần có lý do và trạng thái đang chờ.
-- [ ] **FE-DQ-5 · 02/01** — **Đã có danh sách và xử lý lại webhook.** Bảng sự kiện webhook, chi tiết lỗi an toàn, chỉ mở xử lý lại cho sự kiện phù hợp. Khóa nút khi đang gửi và hiển thị kết quả từ BE.
-- [ ] **FE-DQ-6 · 27/12–02/01** — **Đã tách lỗi thiếu cấu hình với trường hợp chưa rõ phản hồi.** Hiển thị thời điểm cập nhật gần nhất, tiền và trạng thái cục bộ cạnh kết quả đối soát Stripe đã rút gọn. Khi quay lại tab, đọc trạng thái mới trước khi cho trả hoặc hoàn. Phân biệt đang chờ, lệch và đã xử lý.
+- [x] **FE-DQ-1 · 21–22/12** — **Đã sửa lựa chọn phương thức và thông báo 503.** Thiết kế nút mở Stripe Checkout từ đơn, chặn bấm lặp. Chỉ nhận URL phiên từ BE, không thu dữ liệu thẻ trong React. Làm trang quay về thành công hoặc hủy trên dữ liệu mẫu.
+- [x] **FE-DQ-2 · 25–27/12** — **Đã có kết quả theo đơn và bằng chứng hai tab trên Sandbox.** Nối đơn thật, trạng thái chờ, polling giới hạn, dừng khi rời trang. Mất mạng hoặc đóng tab vẫn mở lại được đơn. Kiểm hạn và nút kiểm tra lại.
+- [x] **FE-DQ-3 · 28–30/12** — **Đã có thử lại, phiên hết hạn và hoàn lỗi. Cần kiểm bản đã ghép.** Hiển thị thất bại, hết hạn, thử lại hợp lệ, lịch sử từng lần trả và theo dõi hoàn. Không tự xác nhận thanh toán từ query URL.
+- [x] **FE-DQ-4 · 31/12–02/01** — **Đã có quản trị, đối soát và bằng chứng hoàn trên Sandbox.** Trang admin tìm mã Stripe, lọc, xem lần thử, đối soát, cảnh báo tiền lệch, xác nhận hoàn toàn phần có lý do và trạng thái đang chờ.
+- [x] **FE-DQ-5 · 02/01** — **Đã có danh sách và xử lý lại webhook.** Bảng sự kiện webhook, chi tiết lỗi an toàn, chỉ mở xử lý lại cho sự kiện phù hợp. Khóa nút khi đang gửi và hiển thị kết quả từ BE.
+- [x] **FE-DQ-6 · 27/12–02/01** — **Đã tách lỗi thiếu cấu hình với trường hợp chưa rõ phản hồi.** Hiển thị thời điểm cập nhật gần nhất, tiền và trạng thái cục bộ cạnh kết quả đối soát Stripe đã rút gọn. Khi quay lại tab, đọc trạng thái mới trước khi cho trả hoặc hoàn. Phân biệt đang chờ, lệch và đã xử lý.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -318,11 +318,11 @@ Các mã dưới đây là trách nhiệm tổng thể của Lê Duy Quốc qua 
 
 ## Tình huống phải tự kiểm
 
-- [ ] **FE-DQ-T1** — Vào trực tiếp trang thành công khi chưa trả, màn hình vẫn chờ hoặc chưa thanh toán.
-- [ ] **FE-DQ-T2** — Đóng tab, tải lại từ đơn đúng kết quả, thử lại khi đã chốt bị chặn.
-- [ ] **FE-DQ-T3** — Bấm hoàn hai lần chỉ có một yêu cầu, thư và giao diện chỉ báo hoàn sau khi có kết quả.
+- [x] **FE-DQ-T1** — Vào trực tiếp trang thành công khi chưa trả, màn hình vẫn chờ hoặc chưa thanh toán.
+- [x] **FE-DQ-T2** — Đóng tab, tải lại từ đơn đúng kết quả, thử lại khi đã chốt bị chặn.
+- [x] **FE-DQ-T3** — Bấm hoàn hai lần chỉ có một yêu cầu, thư và giao diện chỉ báo hoàn sau khi có kết quả.
 
-- [ ] **FE-DQ-T4** — Cho hai tab cùng mở một giao dịch, tab A hoàn tiền, tab B làm mới. Không phát yêu cầu hoàn thứ hai và có lịch sử giải thích.
+- [x] **FE-DQ-T4** — Cho hai tab cùng mở một giao dịch, tab A hoàn tiền, tab B làm mới. Không phát yêu cầu hoàn thứ hai và có lịch sử giải thích.
 
 **Bằng chứng cần có** — Ảnh ba trạng thái thanh toán, clip trở lại sau khi đóng tab, giao diện thử lại, đối soát và hoàn toàn phần có mã thử đã rút gọn.
 
@@ -404,12 +404,12 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 ### Chốt bàn giao
 
-- [ ] Đã đính kèm kết quả lint, build, test giao diện và ảnh trên màn hình nhỏ lẫn desktop.
-- [ ] Đã nêu cách chạy lại, lỗi còn tồn tại và phần ngoài phạm vi.
+- [x] Đã đính kèm kết quả lint, build, test giao diện và ảnh trên màn hình nhỏ lẫn desktop.
+- [x] Đã nêu cách chạy lại, lỗi còn tồn tại và phần ngoài phạm vi.
 - [ ] Đã liên kết PR của cả hai repo và cập nhật dòng phụ trách trong bảng kiểm chung sau khi được duyệt.
 - [ ] Đã gửi phần PDF, chuẩn bị demo và xác nhận không còn dữ liệu nhạy cảm trong bằng chứng.
 
 | Người xác nhận | Ngày | Phiên bản đã kiểm | Nhận xét, yêu cầu sửa hoặc kết luận |
 | --- | --- | --- | --- |
-| Lê Duy Quốc | — | — | Chưa tự xác nhận |
+| Lê Duy Quốc | 31/12/2026 | FE `89a1396` · BE `ac54362` | Đã tự kiểm lint, build, test và Stripe Sandbox. Còn trạng thái hoàn chưa rõ mới thử bằng phản hồi giả lập |
 | Trần Văn Thọ Khang | — | — | Chưa duyệt |
