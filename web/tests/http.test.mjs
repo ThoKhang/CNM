@@ -71,6 +71,26 @@ test('Callback chỉ nhận lỗi phiên, không báo hai lần khi GET cookie l
   assert.deepEqual(events, [401, 403])
 })
 
+test('H04 mã nghiệp vụ quyết định phiên khi nội dung thông báo 403 mâu thuẫn', async t => {
+  const requestId = '6151bdf1-1afd-499a-8a62-ad0d3c7d70d3'
+  const forbidden = 'Bạn không có quyền thực hiện thao tác này.'
+  const events = []
+  t.after(setUnauthorizedHandler(error => events.push(error.sessionIssue)))
+  simulate(t, ({ url }) => {
+    const issue = url === '/api/v1/admin/users'
+      ? { code: 'KHONG_CO_QUYEN', message: 'Tài khoản đã bị khóa.' }
+      : { code: 'TAI_KHOAN_BI_KHOA', message: forbidden }
+    return { status: 403, data: { ...issue, errors: {}, request_id: requestId } }
+  })
+  await assert.rejects(http.get('/api/v1/admin/users'), {
+    status: 403, code: 'KHONG_CO_QUYEN', message: forbidden, requestId, sessionIssue: null,
+  })
+  await assert.rejects(http.get('/api/v1/me'), {
+    status: 403, code: 'TAI_KHOAN_BI_KHOA', message: ApiError.lockedMessage, requestId, sessionIssue: 'locked',
+  })
+  assert.deepEqual(events, ['locked'])
+})
+
 test('Lỗi HTTP giữ thông tin hỗ trợ và tương thích với isAxiosError', async t => {
   const data = { code: 'VALIDATION', message: 'Email sai.', errors: { email: ['Sai định dạng'] }, request_id: 'body' }
   simulate(t, ({ url }) => ({

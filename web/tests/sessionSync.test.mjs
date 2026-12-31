@@ -3,16 +3,20 @@ import { after, test } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { QueryClient } from '@tanstack/react-query'
 import { AxiosError, isCancel } from 'axios'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { createServer } from 'vite'
 import { createSessionSync } from '../src/features/auth/sessionSync.ts'
 
 const vite = await createServer({
   configFile: false, envDir: false, appType: 'custom',
   optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 })
 after(() => vite.close())
 const { createSessionManager } = await vite.ssrLoadModule('/src/features/auth/sessionManager.ts')
+const { getMe, unlinkSocialProvider } = await vite.ssrLoadModule('/src/features/auth/api.ts')
 const { http, getSessionEpoch } = await vite.ssrLoadModule('/src/lib/http.ts')
 const customer = { ma_nguoi_dung: '42', vai_tro: 'user', trang_thai_hoat_dong: true }
 const key = 'cnm_auth_sync'
@@ -159,34 +163,121 @@ test('Bấm đăng xuất đổi thế hệ ngay trước POST, chỉ phát lo�
   expectMessage(messages, 'LOGOUT')
 })
 
-for (const [status, type] of [[401, 'EXPIRED'], [403, 'LOCKED']]) {
-  test(status + ' của phiên hiện tại phát ' + type + ' qua storage, không kèm dữ liệu cá nhân', async t => {
-    const { manager, states, messages, redirects } = setup(t, () => ({
-      status, data: { code: status === 403 ? 'TAI_KHOAN_BI_KHOA' : 'CHUA_DANG_NHAP', request_id: 'private' },
-    }))
+const requestId = '7a2b4af9-faca-4423-a67f-8824e5c313b0'
+const expired = { message: 'Vui lòng đăng nhập.', code: 'CHUA_DANG_NHAP', errors: {}, request_id: requestId }
+const locked = { message: 'Tài khoản đã bị khóa.', code: 'TAI_KHOAN_BI_KHOA', errors: {}, request_id: requestId }
+
+for (const [status, data, reason, type] of [
+  [401, expired, 'expired', 'EXPIRED'],
+  [403, locked, 'locked', 'LOCKED'],
+]) {
+  test('H04 ' + data.code + ' xóa cache riêng, chỉ phát ' + type + ' và thời điểm qua storage', async t => {
+    const { manager, client, states, messages, redirects } = setup(t, () => ({ status, data }))
     manager.setAuthenticatedUser(customer)
     messages.length = 0
-    await assert.rejects(http.get('/api/v1/orders'), { status })
-    const reason = status === 401 ? 'expired' : 'locked'
+    client.setQueryData(['admin', 'users', 'orders', '42', 1, 5], ['DH-1'])
+    client.setQueryData(['cart'], ['A'])
+    client.setQueryData(['products'], 'public')
+    const epoch = getSessionEpoch()
+    await assert.rejects(http.get('/api/v1/orders'), {
+      status, code: data.code, message: data.message, errors: {}, requestId, sessionIssue: reason,
+    })
+    assert.ok(getSessionEpoch() > epoch)
+    assert.deepEqual(client.getQueriesData({}), [[['products'], 'public']])
     assert.equal(states.at(-1).status, reason)
+    assert.equal(states.at(-1).user, null)
+    assert.equal(states.at(-1).requestId, requestId)
+    assert.equal(states.at(-1).message, reason === 'locked' ? locked.message : undefined)
     assert.deepEqual(redirects, [reason])
     expectMessage(messages, type)
   })
 }
 
-test('403 thiếu quyền trên đơn hàng giữ phiên nếu /me vẫn xác nhận đúng người', async t => {
-  const { manager, states, messages, redirects } = setup(t, config =>
-    config.url === '/api/v1/me' ? {} : { status: 403, data: { code: 'KHONG_CO_QUYEN' } })
+test('H04 sau 403 khóa rồi mở lại, phiên cũ nhận 401 trên /me và /orders, không khôi phục hồ sơ', async t => {
+  const calls = []
+  const { manager, states, messages, redirects } = setup(t, config => {
+    calls.push(config.url)
+    return calls.length === 1 ? { status: 403, data: locked } : { status: 401, data: expired }
+  })
   manager.setAuthenticatedUser(customer)
   messages.length = 0
+  await assert.rejects(getMe(), { status: 403, code: locked.code, sessionIssue: 'locked', requestId })
+  // BE đã mở khóa nhưng vẫn từ chối thông tin xác thực cũ.
+  for (const url of ['/api/v1/me', '/api/v1/orders']) {
+    await assert.rejects(http.get(url), { status: 401, code: expired.code, sessionIssue: 'expired', requestId })
+    assert.equal(states.at(-1).user, null)
+  }
+  assert.deepEqual(calls, ['/api/v1/me', '/api/v1/me', '/api/v1/orders'])
+  assert.deepEqual(redirects, ['locked'])
+  expectMessage(messages, 'LOCKED')
+})
+
+test('H04 403 KHONG_CO_QUYEN ở /admin/users giữ phiên, không tự gọi /me hay xóa cache', async t => {
+  const calls = []
+  const data = { message: 'Bạn không có quyền thực hiện thao tác này.', code: 'KHONG_CO_QUYEN', errors: {}, request_id: requestId }
+  const { manager, client, states, messages, redirects } = setup(t, config => {
+    calls.push(config.url)
+    return config.url === '/api/v1/me' ? {} : { status: 403, data }
+  })
+  manager.setAuthenticatedUser(customer)
+  messages.length = 0
+  client.setQueryData(['cart'], ['A'])
   const epoch = getSessionEpoch()
-  await assert.rejects(http.get('/api/v1/orders/42'), { status: 403 })
+  await assert.rejects(http.get('/api/v1/admin/users'), {
+    status: 403, code: data.code, message: data.message, errors: {}, requestId, sessionIssue: null,
+  })
   await flush()
+  assert.deepEqual(calls, ['/api/v1/admin/users'])
+  assert.deepEqual(await getMe(), customer)
   assert.equal(states.length, 2)
-  assert.equal(states.at(-1).status, 'authenticated')
+  assert.deepEqual(states.at(-1), { status: 'authenticated', user: customer })
+  assert.deepEqual(client.getQueryData(['cart']), ['A'])
   assert.equal(getSessionEpoch(), epoch)
   assert.deepEqual(redirects, [])
   assert.deepEqual(messages, [])
+})
+
+test('K02-05 hồ sơ chỉ khóa nút gỡ liên kết duy nhất khi chưa có mật khẩu', async () => {
+  const { SocialConnectionsCard } = await vite.ssrLoadModule('/src/features/auth/SocialConnectionsCard.tsx')
+  const { AuthContext } = await vite.ssrLoadModule('/src/features/auth/useAuth.ts')
+  function render(co_mat_khau) {
+    const user = { ...customer, co_mat_khau, nha_cung_cap_da_lien_ket: ['google'] }
+    const card = h(AuthContext.Provider, { value: { user } }, h(SocialConnectionsCard))
+    return renderToStaticMarkup(h(MemoryRouter, null, card))
+  }
+  const only = render(false)
+  assert.match(only, /<button[^>]*disabled=""[^>]*>Gỡ liên kết<\/button>/)
+  assert.match(only, /phương thức đăng nhập duy nhất/)
+  const withPassword = render(true)
+  assert.match(withPassword, /<button[^>]*>Gỡ liên kết<\/button>/)
+  assert.doesNotMatch(withPassword, /disabled=""|phương thức đăng nhập duy nhất/)
+})
+
+test('K02-05 gỡ liên kết cuối trả 409 cùng mã tra cứu, /me vẫn giữ phiên và Google', async t => {
+  const user = { ...customer, co_mat_khau: false, nha_cung_cap_da_lien_ket: ['google'] }
+  const code = 'KHONG_THE_GO_PHUONG_THUC_CUOI'
+  const message = 'Không thể gỡ phương thức đăng nhập cuối cùng.'
+  const calls = []
+  const { manager, states, messages, redirects } = setup(t, config => {
+    calls.push([config.method, config.url])
+    if (config.url === '/sanctum/csrf-cookie') return { status: 204, data: '' }
+    if (config.url === '/api/v1/me') return { data: { data: user } }
+    return { status: 409, data: { message, code, errors: {}, request_id: requestId } }
+  })
+  manager.setAuthenticatedUser(user)
+  messages.length = 0
+  const epoch = getSessionEpoch()
+  await assert.rejects(unlinkSocialProvider('google'), {
+    status: 409, code, message, errors: {}, requestId, sessionIssue: null,
+  })
+  assert.deepEqual(await getMe(), user)
+  assert.deepEqual(calls, [
+    ['get', '/sanctum/csrf-cookie'], ['delete', '/api/v1/me/social/google'], ['get', '/api/v1/me'],
+  ])
+  assert.deepEqual(states.at(-1), { status: 'authenticated', user })
+  assert.equal(getSessionEpoch(), epoch)
+  assert.deepEqual(messages, [])
+  assert.deepEqual(redirects, [])
 })
 
 test('Đổi tài khoản ngay sau khi gọi Axios chặn yêu cầu cũ trước interceptor bất đồng bộ', async t => {
