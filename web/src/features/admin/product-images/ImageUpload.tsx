@@ -5,7 +5,7 @@ import { Modal } from '../../../components/Modal'
 import { useDemo } from '../../../demo'
 import { ApiError } from '../../../lib/http'
 import type { ProductVariant } from '../products/types'
-import { variantLabel } from './imageSupport'
+import { ImageScope } from './ImageScope'
 import { imageQuery, uploadFilter, uploadImages } from './queries'
 import { addImages } from './upload'
 
@@ -95,16 +95,11 @@ export function ImageUpload({ productId, name, variants, initialSku, close, save
   return <Modal title="Thêm hình ảnh" className="image-upload" busy={busy} onClose={close}>
     <form className="stack" onSubmit={submit} aria-busy={busy}>
       <strong>{name} · #{productId}</strong>
-      <label className="field">Tải tất cả ảnh vào
-        <select disabled={busy} value={sku} onChange={event => {
-          setSku(event.target.value)
+      <ImageScope label="Tải tất cả ảnh vào" variants={variants} value={sku} disabled={busy}
+        onChange={value => {
+          setSku(value)
           setErrors([])
-        }}>
-          <option value="">Ảnh chung</option>
-          {Array.from(variants.values(), item =>
-            <option value={item.ma_bien_the} key={item.ma_bien_the}>{variantLabel(item)}</option>)}
-        </select>
-      </label>
+        }} />
       <input ref={input} hidden type="file" multiple accept=".jpg,.jpeg,.png,.webp" disabled={busy}
         onChange={event => {
           void choose(Array.from(event.target.files ?? []))
@@ -126,7 +121,7 @@ export function ImageUpload({ productId, name, variants, initialSku, close, save
           <div>{index + 1}. {file.name}
             <small>{Math.ceil(file.size / 1024).toLocaleString('vi-VN')} KiB · Đã kiểm tra trên máy</small>
           </div>
-          <button className="icon-button" type="button" aria-label={'Loại bỏ ' + file.name} disabled={busy}
+          <button className="icon-button" type="button" aria-label={'Loại bỏ ' + file.name + ' · ảnh ' + (index + 1)} disabled={busy}
             onClick={() => {
               setFiles(files.filter(item => item !== file))
               setErrors([])

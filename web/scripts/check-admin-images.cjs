@@ -437,13 +437,15 @@ async function checkUpload(page, url, origin) {
   console.log('A08-01 OK · kiểm tra tệp, preview, multipart, ảnh chung, SKU, lỗi, gửi một lần, F5')
 }
 
-async function run() {
+async function run(extra) {
   const { preview } = await import('vite')
   const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
   try {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
-      await check(await browser.newPage(), 'http://127.0.0.1:' + server.httpServer.address().port)
+      const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+      await check(await browser.newPage(), origin)
+      if (extra) await extra(await browser.newPage(), origin)
     } finally {
       await browser.close()
     }
@@ -452,4 +454,5 @@ async function run() {
   }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1 })
+module.exports = run
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1 })

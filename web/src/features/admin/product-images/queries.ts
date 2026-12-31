@@ -89,8 +89,14 @@ const imageKey = (id: string) => [...productKeys.detail(id), 'images'] as const
 
 async function refreshImages(client: QueryClient, productId: string) {
   await client.cancelQueries({ queryKey: imageKey(productId) })
-  await Promise.all([productKeys.detail(productId), productKeys.lists, ['products'], ['catalog'], ['store-home']]
-    .map(queryKey => client.invalidateQueries({ queryKey })))
+  // Số lượng và ảnh đại diện thuộc sản phẩm. Danh sách biến thể A07 không chứa ảnh.
+  await Promise.all([
+    client.invalidateQueries({ queryKey: productKeys.detail(productId), exact: true }),
+    client.invalidateQueries({ queryKey: [...imageKey(productId), 'detail'], refetchType: 'none' }),
+    client.invalidateQueries({ queryKey: [...imageKey(productId), 'list'] }),
+    client.invalidateQueries({ queryKey: productKeys.lists }),
+    ...[['products'], ['catalog'], ['store-home']].map(queryKey => client.invalidateQueries({ queryKey })),
+  ])
 }
 
 function imagePath(productId: string, imageId: string) {

@@ -13,7 +13,8 @@ import { ImageEditor, type EditTarget } from './ImageEditor'
 import { ImageGallery } from './ImageGallery'
 import { ImageUpload } from './ImageUpload'
 import { imageVariantsQuery, type ProductImage } from './queries'
-import { variantLabel, type ImageFilter } from './imageSupport'
+import { ImageScope } from './ImageScope'
+import type { ImageFilter } from './imageSupport'
 import './product-images.css'
 
 const path = '/admin/hinh-anh'
@@ -46,17 +47,12 @@ function Library({ id, page }: { id: string; page: number }) {
         <h2>{product.data.ten_san_pham}</h2>
         <Status>{product.data.trang_thai_ban ? 'Đang bán' : 'Ngừng bán'}</Status>
       </div>
-      {variants.data && <label className="field">Phạm vi ảnh
-        <select value={filter.ma_bien_the ?? filter.pham_vi ?? ''} onChange={event => change(event.target.value)}>
-          <option value="">Tất cả hình ảnh</option>
-          <option value="chung">Ảnh chung</option>
-          <option value="sku">Ảnh theo biến thể</option>
-          <optgroup label="Theo mã SKU">
-            {Array.from(variants.data.values(), item =>
-              <option key={item.ma_bien_the} value={item.ma_bien_the}>{variantLabel(item)}</option>)}
-          </optgroup>
-        </select>
-      </label>}
+      {variants.data && <ImageScope label="Phạm vi ảnh" variants={variants.data}
+        value={filter.ma_bien_the ?? filter.pham_vi ?? ''} onChange={change}>
+        <option value="">Tất cả hình ảnh</option>
+        <option value="chung">Ảnh chung</option>
+        <option value="sku">Ảnh theo biến thể</option>
+      </ImageScope>}
       {variants.data && !variants.error && <button className="primary" onClick={() => setAdding(true)}>
         <Plus size={18} /> Thêm hình ảnh
       </button>}

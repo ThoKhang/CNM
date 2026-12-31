@@ -7,6 +7,7 @@ import { Loading } from '../products/ProductPicker'
 import { productKeys } from '../products/queries'
 import type { ProductVariant } from '../products/types'
 import { imagePatch, imageUrl, parseImageOrder, variantLabel, type CoverChoice } from './imageSupport'
+import { ImageScope } from './ImageScope'
 import { editImage, ImageConflict, imageDetail } from './queries'
 
 export type EditTarget = { id: string; primary: boolean }
@@ -102,18 +103,11 @@ export function ImageEditor({ productId, name, target, variants, close }: Props)
         {src && !failed ? <img src={src} alt={name} onError={() => setFailed(true)} /> :
           <div className="image-unavailable">Ảnh không khả dụng</div>}
         <p>Hiện tại · {scope(image.ma_bien_the)} · {image.la_anh_chinh ? 'Ảnh chính' : 'Ảnh phụ'}</p>
-        <label className="field">Phạm vi mới
-          <select value={selected} disabled={busy || detail.isFetching} onChange={event => {
-            setSku(event.target.value)
+        <ImageScope label="Phạm vi mới" variants={variants} value={selected} disabled={busy || detail.isFetching}
+          onChange={value => {
+            setSku(value)
             if (!conflict) update.reset()
-          }}>
-            <option value="">Ảnh chung của sản phẩm</option>
-            {invalid && <option disabled value={selected}>Biến thể không còn khả dụng</option>}
-            {Array.from(variants.values(), item =>
-              <option key={item.ma_bien_the} value={item.ma_bien_the}>{variantLabel(item)}
-                {item.trang_thai_ban === false ? ' · Ngừng bán' : ''}</option>)}
-          </select>
-        </label>
+          }} />
         <label className="field">Ảnh chính trong phạm vi đã chọn
           <select value={cover} disabled={busy || detail.isFetching} onChange={event => {
             setCover(event.target.value as CoverChoice)

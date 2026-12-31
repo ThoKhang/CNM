@@ -201,3 +201,31 @@ dialog.image-editor {
   background: var(--danger);
   color: white;
 }
+
+.product-images .image-scope,
+.image-editor .stack > *,
+.image-upload .stack > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.image-scope small {
+  line-height: 1.5;
+  color: var(--muted);
+}
+.image-editor .actions,
+.image-upload .actions,
+.image-info .actions {
+  flex-wrap: wrap;
+}
+.image-editor .actions button,
+.image-upload .actions button,
+.image-info .actions button {
+  min-height: 36px;
+}
+.image-upload .upload-list {
+  padding-inline: 6px;
+}
+.image-upload .upload-file button:focus-visible {
+  outline-offset: -3px;
+}
