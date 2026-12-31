@@ -155,6 +155,11 @@
   color: #1754dc;
   border-color: currentColor;
 }
+.viewer-scroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .bike-view:fullscreen .viewer-angles {
   top: 14px;
 }
@@ -353,6 +358,22 @@
   }
   .detail .thumb img {
     min-height: 44px;
+  }
+}
+
+@media (max-width: 410px) {
+  .viewer-angles:has(.viewer-scroll) {
+    justify-content: space-between;
+    padding-inline: 10px;
+    gap: 4px;
+  }
+  .viewer-scroll svg {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .viewer-angles:has(.viewer-scroll) button {
+    font-size: 11px;
   }
 }
 

@@ -16,6 +16,11 @@
   --danger: #b4263d;
   background: #fff;
   -webkit-font-smoothing: antialiased;
+  /* Chỉ ẩn thanh cuộn của trang, giữ nguyên các vùng cuộn trong bộ lọc và hội thoại. */
+  scrollbar-width: none;
+}
+:root::-webkit-scrollbar {
+  display: none;
 }
 body,
 h1,

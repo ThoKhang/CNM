@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MessageCircleMore } from 'lucide-react'
+import { MessageCircleMore, Minus } from 'lucide-react'
 import { useAuth } from '../auth/useAuth'
 import { ChatPanel } from './Chat'
 import { useChat } from './useChat'
@@ -9,8 +9,8 @@ const phone = '(max-width: 600px)'
 
 export function HomeChat() {
   const { isAdmin, isCheckingSession, sessionCheckFailed, isLoggingOut } = useAuth()
-  if (isAdmin || isCheckingSession || sessionCheckFailed || isLoggingOut) return null
-  return <FloatingChat />
+  if (isCheckingSession || sessionCheckFailed || isLoggingOut) return null
+  return <FloatingChat admin={isAdmin} />
 }
 
 function showPanel(dialog: HTMLDialogElement) {
@@ -19,11 +19,12 @@ function showPanel(dialog: HTMLDialogElement) {
   else dialog.show()
 }
 
-function FloatingChat() {
+function FloatingChat({ admin }: { admin: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const launcher = useRef<HTMLButtonElement>(null)
   const [mode, setMode] = useState<'closed' | 'open' | 'waiting'>('closed')
-  // Thu nhỏ chỉ tháo giao diện. Phiên, bản nháp và yêu cầu đang gửi thuộc về trang chủ.
+  // Giữ cuộc trò chuyện khi thu nhỏ hoặc chuyển giữa các trang cửa hàng.
+  const [closing, setClosing] = useState(false)
   const [selected, select] = useState('moi')
   const chat = useChat(selected, select)
   const open = mode === 'open'
@@ -32,13 +33,31 @@ function FloatingChat() {
     : ''
 
   function minimize() {
-    dialog.current?.close()
+    if (closing) return
     setMode(chat.activity === 'sending' ? 'waiting' : 'closed')
-    launcher.current?.focus({ preventScroll: true })
+    setClosing(true)
   }
 
+  const visible = open || closing
   useEffect(() => {
-    if (!open) return
+    if (!closing) return
+    const panel = dialog.current!
+    let active = true
+    const finish = () => {
+      if (!active) return
+      panel.close()
+      setClosing(false)
+      launcher.current?.focus({ preventScroll: true })
+    }
+    // Chỉ chờ hiệu ứng đóng, bỏ qua hoạt ảnh chờ phản hồi của trợ lý.
+    const exit = panel.getAnimations().find(a => 'animationName' in a && a.animationName === 'velo-chat-out')
+    if (exit) void exit.finished.then(finish, finish)
+    else finish()
+    return () => { active = false }
+  }, [closing])
+
+  useEffect(() => {
+    if (!visible) return
     const panel = dialog.current!
     const narrow = window.matchMedia(phone)
     if (!narrow.matches) panel.querySelector<HTMLInputElement>('form input')?.focus({ preventScroll: true })
@@ -63,19 +82,25 @@ function FloatingChat() {
       viewport?.removeEventListener('resize', fitKeyboard)
       viewport?.removeEventListener('scroll', fitKeyboard)
     }
-  }, [open])
+  }, [visible])
 
   return (
     <>
       <dialog id="home-chat" className="home-chat" ref={dialog} aria-label="Tư vấn xe cùng VELO7"
+        data-closing={closing || undefined}
         closedby="closerequest" onCancel={event => {
           if (event.target !== event.currentTarget) return
           event.preventDefault()
           minimize()
         }}
         onClick={e => { if (e.target === e.currentTarget) minimize() }}>
-        {open && <div className="chat-grid container">
-          <ChatPanel chat={chat} select={select} minimize={minimize} />
+        {visible && <div className="chat-grid container" inert={closing}>
+          {admin ? <section className="chat-admin-note">
+            <div className="row"><h3>Hỏi VELO7</h3>
+              <button className="icon-button" onClick={minimize} aria-label="Thu nhỏ trò chuyện"><Minus /></button>
+            </div>
+            <p>Trợ lý tư vấn dành cho khách mua hàng. Để thử chat khi đang quản trị, mở trang cửa hàng trong cửa sổ riêng tư.</p>
+          </section> : <ChatPanel chat={chat} select={select} minimize={minimize} />}
         </div>}
       </dialog>
       <button ref={launcher} className="chat-launcher" type="button" aria-haspopup="dialog"

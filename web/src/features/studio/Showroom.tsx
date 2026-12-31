@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ArrowUpRight, Orbit } from 'lucide-react'
 import { featuredBikes as models, previewBike, type Bike } from '../catalog/sample'
@@ -16,7 +16,7 @@ export function Showroom() {
   )
 }
 
-export function Studio({ selected }: { selected?: Bike }) {
+export function Studio({ selected, children }: { selected?: Bike; children?: ReactNode }) {
   const [local, choose] = useState(models[0])
   const current = selected || local
   const navigate = useNavigate()
@@ -53,11 +53,13 @@ export function Studio({ selected }: { selected?: Bike }) {
             Chi tiết xe <ArrowUpRight size={18} />
           </Link>
         </div>
-        <div className="studio-model" data-reveal>
-          <Viewer bike={current} presets />
+        <div className="studio-model" data-reveal={selected ? true : undefined}>
+          <Viewer bike={current} presets scrollMotion={!selected} />
           <p>
             <Orbit size={17} /> Kéo để xoay 360°
-            <span className="mouse-guide">· Lăn chuột để thu phóng · Kéo chuột phải để di chuyển</span>
+            <span className="mouse-guide">
+              · {selected ? 'Lăn chuột' : 'Nhấn + / −'} để thu phóng · Kéo chuột phải để di chuyển
+            </span>
             <span className="touch-guide">· Chụm hai ngón để thu phóng</span>
           </p>
         </div>
@@ -76,6 +78,7 @@ export function Studio({ selected }: { selected?: Bike }) {
         <small className="model-note">
           Mô hình minh họa theo ảnh sản phẩm. Xem kích thước và cấu hình tại trang chi tiết xe.
         </small>
+        {children}
       </div>
     </section>
   )

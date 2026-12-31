@@ -16,6 +16,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { makeBicycle, halfWheelbase } from './bicycle'
+import { centerHeight, followYaw, frameDistance, scrollPitch, scrollYaw, viewFov } from './viewMotion'
 import type { Bike } from '../catalog/sample'
 
 function floorShadow() {
@@ -65,7 +66,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const scene = new Scene()
-  const camera = new PerspectiveCamera(26, 1, 10, 50000)
+  const camera = new PerspectiveCamera(viewFov, 1, 10, 50000)
   const controls = new OrbitControls(camera, canvas)
   controls.minPolarAngle = 0.035
   controls.maxPolarAngle = Math.PI - 0.035
@@ -88,13 +89,19 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
   scene.add(new HemisphereLight('#ffffff', '#b3c2d9', 0.85), key, rim, shadow.floor)
   let model: Group | undefined
   let distance = 3200
-  const center = new Vector3(0, 492, 0)
+  const center = new Vector3(0, centerHeight, 0)
   controls.cursor.copy(center)
   function render() {
     renderer.render(scene, camera)
   }
   const initialYaw = Math.atan(0.39)
   const initialPitch = Math.atan(0.14 / Math.hypot(0.39, 1))
+  let visible = false
+  let frame = 0
+  let last = 0
+  let scrollEvents: AbortController | undefined
+  let scrollDirty = false
+  let targetYaw: number | undefined
   let transition: { start: number; apply: (progress: number) => void } | undefined
   function stopTransition() {
     transition = undefined
@@ -144,7 +151,7 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    distance = Math.max(1370, 2080 / camera.aspect) / (2 * Math.tan((camera.fov * Math.PI) / 360))
+    distance = frameDistance(camera.aspect)
     controls.minDistance = distance * 0.34
     controls.maxDistance = distance * 1.55
     camera.position
@@ -153,47 +160,122 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
       .add(controls.target)
     controls.update()
     render()
+    requestScroll()
   }
-  controls.addEventListener('change', render)
-  controls.addEventListener('start', stopTransition)
-  controls.addEventListener('start', onDrag)
-  reset()
-  fit()
-  const size = new ResizeObserver(fit)
-  size.observe(canvas)
-
-  let visible = false
-  let frame = 0,
-    last = 0
+  function requestScroll() {
+    if (!scrollEvents || !visible || document.hidden) return
+    scrollDirty = true
+    animate()
+  }
+  function readYaw() {
+    const { top, height } = canvas.getBoundingClientRect()
+    return scrollYaw(top, height, window.innerHeight)
+  }
+  function followScroll(enabled: boolean) {
+    if (Boolean(scrollEvents) === enabled) return
+    canvas.style.touchAction = enabled ? 'pan-y' : 'none'
+    if (enabled) {
+      scrollEvents = new AbortController()
+      const { signal } = scrollEvents
+      window.addEventListener('scroll', requestScroll, { signal, passive: true })
+      window.addEventListener('resize', requestScroll, { signal })
+      canvas.addEventListener('pointerdown', pointerDown, { signal, capture: true })
+      canvas.addEventListener('pointermove', pointerMove, { signal, capture: true })
+      canvas.addEventListener('pointerup', pointerEnd, { signal })
+      canvas.addEventListener('pointercancel', pointerEnd, { signal })
+      // Also restore the framing if the user had moved or zoomed the camera.
+      setView(readYaw(), scrollPitch)
+    } else {
+      scrollEvents?.abort()
+      scrollEvents = undefined
+      touch = undefined
+      stopTransition()
+      scrollDirty = false
+      targetYaw = undefined
+      animate()
+    }
+  }
   function tick(time: number) {
+    frame = 0
     const dt = Math.min(0.05, (time - last) / 1000)
     last = time
+    if (scrollDirty) {
+      scrollDirty = false
+      targetYaw = readYaw()
+    }
     if (transition) {
       const progress = Math.min(1, Math.max(0, (time - transition.start) / 620))
       transition.apply(1 - (1 - progress) ** 3)
       if (progress === 1) stopTransition()
     } else if (controls.autoRotate) {
       controls.update(dt)
+    } else if (targetYaw !== undefined) {
+      const yaw = controls.getAzimuthalAngle()
+      const next = followYaw(yaw, targetYaw, dt)
+      controls.rotateLeft(yaw - next)
+      if (next === targetYaw) targetYaw = undefined
     }
-    if (transition || controls.autoRotate) frame = requestAnimationFrame(tick)
+    animate()
   }
   function animate() {
-    cancelAnimationFrame(frame)
-    if (visible && (transition || controls.autoRotate) && !document.hidden)
-      frame = requestAnimationFrame(tick)
+    const moving = transition || controls.autoRotate || scrollDirty || targetYaw !== undefined
+    if (visible && !document.hidden && moving) {
+      if (!frame) frame = requestAnimationFrame(tick)
+    } else {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+  }
+  function syncVisibility() {
+    if (scrollEvents) scrollDirty = true
+    animate()
   }
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
-    animate()
+    syncVisibility()
   })
   observer.observe(canvas)
-  document.addEventListener('visibilitychange', animate)
+  document.addEventListener('visibilitychange', syncVisibility)
+  // OrbitControls starts on touch-down, before the browser decides whether to scroll.
+  let touch: PointerEvent | undefined
+  function pointerDown(event: PointerEvent) {
+    touch = event.pointerType === 'touch' && event.isPrimary ? event : undefined
+  }
+  function takeControl() {
+    if (touch) return
+    followScroll(false)
+    stopTransition()
+    onDrag()
+  }
+  function pointerMove(event: PointerEvent) {
+    if (!touch || touch.pointerId !== event.pointerId) return
+    const dx = Math.abs(event.clientX - touch.clientX)
+    const dy = Math.abs(event.clientY - touch.clientY)
+    if (dx < 6 || dy >= dx) {
+      event.stopPropagation()
+      return
+    }
+    touch = undefined
+    takeControl()
+  }
+  function pointerEnd() {
+    touch = undefined
+  }
+  controls.addEventListener('change', render)
+  controls.addEventListener('start', takeControl)
+  reset()
+  fit()
+  const size = new ResizeObserver(fit)
+  size.observe(canvas)
   // Keep vertical scrolling available until the user engages an inline viewer.
   const passiveWheel = (event: WheelEvent) => {
-    if (!document.fullscreenElement && document.activeElement !== canvas) event.stopImmediatePropagation()
+    if (!document.fullscreenElement && (scrollEvents || document.activeElement !== canvas)) {
+      event.stopImmediatePropagation()
+    }
   }
   canvas.addEventListener('wheel', passiveWheel, { capture: true, passive: true })
   return {
+    followScroll,
     select(bike: Bike) {
       const switching = Boolean(model)
       release(model)
@@ -202,6 +284,11 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
       const x = halfWheelbase(bike)
       shadow.floor.children[1].position.x = -x
       shadow.floor.children[2].position.x = x
+      if (scrollEvents) {
+        render()
+        requestScroll()
+        return
+      }
       reset()
       // Reuse the render loop. Any manual input takes over at the current angle.
       if (
@@ -232,13 +319,13 @@ export function mountScene(canvas: HTMLCanvasElement, onDrag: () => void) {
     reset,
     setView,
     dispose() {
-      document.removeEventListener('visibilitychange', animate)
+      scrollEvents?.abort()
+      document.removeEventListener('visibilitychange', syncVisibility)
       canvas.removeEventListener('wheel', passiveWheel, true)
       cancelAnimationFrame(frame)
       size.disconnect()
       observer.disconnect()
-      controls.removeEventListener('start', stopTransition)
-      controls.removeEventListener('start', onDrag)
+      controls.removeEventListener('start', takeControl)
       controls.removeEventListener('change', render)
       controls.dispose()
       release(model)

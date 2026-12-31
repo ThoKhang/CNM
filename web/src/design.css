@@ -53,12 +53,23 @@ h3 {
 .avatar {
   border-radius: 50px;
 }
+:root {
+  --shop-header-height: 82px;
+  --shop-header-compact: 66px;
+}
 .shop-header {
   position: sticky;
   top: 0;
   z-index: 15;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  height: calc(var(--shop-header-height) + 1px);
+  color: #fff;
+  background: var(--night, #101112);
+  border-bottom: 1px solid transparent;
+}
+.shop-header.scrolled {
+  height: calc(var(--shop-header-compact) + 1px);
+  /* Bù phần thu gọn để nội dung không giật theo header sticky. */
+  margin-bottom: calc(var(--shop-header-height) - var(--shop-header-compact));
 }
 .shop-header > .container,
 .store-footer > .container {
@@ -68,7 +79,7 @@ h3 {
   font-size: 35px;
 }
 .shop-header > .row {
-  height: 82px;
+  height: 100%;
   flex-wrap: nowrap;
 }
 .shop-header nav,
@@ -115,8 +126,11 @@ h3 {
   gap: 6px;
   white-space: nowrap;
 }
-.shop-header nav a.active,
-.shop-header nav a:hover {
+.shop-header nav > a:is(.active, :hover, :focus-visible),
+.shop-header .nav-bikes > a:is(.active, :hover, :focus-visible) {
+  color: white;
+}
+.shop-header .nav-collection a:is(.active, :hover, :focus-visible) {
   color: var(--accent);
 }
 .shop-header .actions {
@@ -175,20 +189,23 @@ h3 {
   text-transform: uppercase;
   font-size: 12px;
   letter-spacing: 0.035em;
-  background: var(--ink);
-  color: var(--surface);
+  background: #fff;
+  color: #101112;
   border-radius: 3px;
   border: 0;
   min-height: 43px;
+  min-width: 114px;
+  justify-content: center;
   padding-inline: 18px;
   margin-left: 6px;
 }
+/* Giữ vị trí menu khi đang kiểm tra phiên đăng nhập. */
+.shop-header .session-links:empty {
+  min-width: 120px;
+  min-height: 43px;
+}
 .shop-header .login-link svg {
   display: none;
-}
-.home-header .session-links .login-link {
-  color: #111;
-  background: white;
 }
 .shop-header .session-links .login-link:hover {
   background: #1754dc;
@@ -232,32 +249,21 @@ h3 {
 .home-header {
   position: fixed;
   inset: 0 0 auto;
+}
+.home-header:not(.scrolled) {
   background: transparent;
-  color: white;
-  border-bottom-color: transparent;
-  transition: background 0.25s;
 }
-.home-header.scrolled {
-  background: #101112f5;
-}
-.home-header.scrolled > .row {
-  height: 66px;
-}
-.home-header .logo,
+.shop-header .logo,
 .store-footer .logo,
 .rail .logo {
   filter: brightness(0) invert(1);
 }
-.home-header .actions button:hover,
-.home-header .actions a:hover {
+.shop-header > .row .icon-button:hover,
+.shop-header .session-links > :not(.login-link):hover {
   color: white;
   background: #ffffff25;
 }
-.home-header nav > a:hover,
-.home-header .nav-bikes > a:hover {
-  color: white;
-}
-.home-header dialog {
+.shop-header dialog {
   color: var(--ink);
 }
 .nav-bikes {
@@ -420,6 +426,10 @@ h3 {
   text-underline-offset: 5px;
 }
 @media (max-width: 960px) {
+  :root {
+    --shop-header-height: 68px;
+    --shop-header-compact: 60px;
+  }
   .shop-header nav {
     display: none;
   }
@@ -430,7 +440,6 @@ h3 {
     margin-right: auto;
   }
   .shop-header > .row {
-    height: 68px;
     gap: 8px;
   }
   .shop-header .mobile {
@@ -478,8 +487,8 @@ h3 {
 .catalog-banner {
   position: relative;
   isolation: isolate;
-  margin: 0 calc(-1 * var(--shop-gutter)) clamp(24px, 2.8vw, 48px);
-  padding: clamp(34px, 3.6vw, 72px) var(--shop-gutter);
+  margin: 0 calc(-1 * var(--shop-gutter)) clamp(16px, 1.6vw, 28px);
+  padding: clamp(16px, 1.6vw, 28px) var(--shop-gutter);
   overflow: hidden;
   color: white;
   background: var(--night);
@@ -488,26 +497,26 @@ h3 {
   position: absolute;
   inset: 0 0 0 auto;
   z-index: -1;
-  width: 70%;
+  width: min(62%, 960px);
   height: 100%;
   object-fit: cover;
-  object-position: 65% 11%;
+  object-position: 65% 9%;
   mask-image: linear-gradient(90deg, transparent, #0004 20%, #000 60%);
 }
 .catalog-banner img:is(.duong-truong, .dia-hinh, .do-thi) {
   object-position: 55% 0;
-  width: 56%;
+  width: min(52%, 740px);
 }
 .catalog-banner .crumb {
   color: #eee;
-  margin-bottom: 22px;
+  margin-bottom: 9px;
 }
 .catalog-banner .crumb a:hover {
   color: white;
   text-decoration: underline;
 }
 .catalog-banner h1 {
-  font-size: clamp(38px, 4.25vw, 76px);
+  font-size: clamp(32px, 3vw, 52px);
   font-weight: 500;
   line-height: 1.2;
   text-wrap: balance;
@@ -523,16 +532,6 @@ h3 {
 }
 #results {
   scroll-margin-top: 100px;
-}
-.filters legend {
-  letter-spacing: -0.03em;
-}
-.catalog-grid .filters {
-  gap: 24px;
-}
-.filters .color {
-  width: 25px;
-  height: 25px;
 }
 .product-card .photo,
 .main-image.photo {
@@ -665,16 +664,20 @@ h3 {
   }
   .catalog-banner img,
   .catalog-banner img:is(.duong-truong, .dia-hinh, .do-thi) {
-    width: 85%;
+    width: min(85%, 550px);
     object-position: 79% top;
     mask-image: linear-gradient(90deg, transparent, #0004 40%, #000 93%);
   }
+  .catalog-banner img:is(.duong-truong, .dia-hinh, .do-thi) {
+    width: min(72%, 520px);
+  }
   .catalog-banner .crumb {
-    margin-bottom: 15px;
+    font-size: 12px;
+    margin-bottom: 6px;
   }
   .catalog-banner h1 {
     max-width: 65%;
-    font-size: clamp(31px, 6vw, 42px);
+    font-size: clamp(26px, 5vw, 32px);
   }
 }
 .auth.auth-road section {
