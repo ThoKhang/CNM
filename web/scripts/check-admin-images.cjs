@@ -136,6 +136,8 @@ async function check(page, origin) {
     await page.getByRole('button', { name: 'Thử lại' }).click()
     await cards.first().waitFor()
   }
+  failure = undefined
+  await checkUpload(page, url, origin)
   await page.goto(url + '?xe=999')
   await page.getByText(/Không tìm thấy sản phẩm/).waitFor()
   role = 'user'
@@ -147,6 +149,157 @@ async function check(page, origin) {
   assert.equal(new URL(page.url()).searchParams.get('returnTo'), '/admin/hinh-anh?xe=' + id)
   assert.deepEqual(errors, [])
   console.log('A08 OK · chọn sản phẩm, ảnh, SKU, phân trang, modal, đổi sản phẩm, lỗi, thử lại, phân quyền')
+}
+
+async function checkUpload(page, url, origin) {
+  const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }
+  await page.route('**/sanctum/csrf-cookie', route => route.fulfill({ status: 204, headers }))
+  const requests = []
+  let status = 201
+  let hold
+  await page.route('**/products/' + id + '/images', async route => {
+    const req = route.request()
+    if (req.method() !== 'POST') return route.fallback()
+    const fields = await page.evaluate(() => window.sent)
+    requests.push({ fields, type: req.headers()['content-type'] })
+    if (hold) await hold.promise
+    if (!status) return route.abort()
+    if (status !== 201) return route.fulfill({ status, headers, json: {
+      code: 'KHONG_CO_QUYEN', message: 'Không có quyền tải ảnh.', errors: { 'hinh_anh.1': ['Ảnh thứ hai bị lỗi.'] },
+    } })
+    const sku = fields.find(([key]) => key === 'ma_bien_the')?.[1] ?? null
+    const data = fields.filter(([key]) => key === 'hinh_anh[]').map((_, i) => ({
+      ...images[0], ma_hinh_anh: String(images.length + i + 1), ma_bien_the: sku,
+      la_anh_chinh: false, thu_tu_hien_thi: images.length + i,
+    }))
+    images.push(...data)
+    return route.fulfill({ status, headers, json: { data } })
+  })
+  await page.goto(url + '?xe=' + id + '&pham_vi=sku&page=2')
+  await page.getByText('Trang 2 / 2').waitFor()
+  // Chrome bỏ phần file khỏi postData của Playwright. Quan sát FormData ngay trước khi XHR gửi.
+  const fixture = await page.evaluate(() => {
+    window.previews = new Set()
+    const create = URL.createObjectURL
+    const revoke = URL.revokeObjectURL
+    URL.createObjectURL = blob => {
+      const href = create(blob)
+      window.previews.add(href)
+      return href
+    }
+    URL.revokeObjectURL = href => {
+      window.previews.delete(href)
+      revoke(href)
+    }
+    const send = XMLHttpRequest.prototype.send
+    XMLHttpRequest.prototype.send = function (body) {
+      if (body instanceof FormData) window.sent = Array.from(body, ([k, v]) => [k, v instanceof File ? v.name : v])
+      return send.call(this, body)
+    }
+    function picture(type, size = 10) {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      return canvas.toDataURL(type).split(',')[1]
+    }
+    return [picture('image/jpeg'), picture('image/png'), picture('image/webp'),
+      picture('image/png', 3500), picture('image/png', 11)]
+  })
+  const file = (name, mimeType, i) => ({ name, mimeType, buffer: Buffer.from(fixture[i], 'base64') })
+  const jpg = file('a.jpg', 'image/jpeg', 0)
+  const png = file('b.png', 'image/png', 1)
+  const webp = file('c.webp', 'image/webp', 2)
+  const ten = Array.from({ length: 10 }, (_, i) => ({ ...jpg, name: i + '.jpeg' }))
+  const open = () => page.getByRole('button', { name: 'Thêm hình ảnh' }).click()
+  const modal = page.getByRole('dialog')
+  const input = modal.locator('input[type=file]')
+  const count = n => modal.getByText('Đã chọn ' + n + '/10 ảnh').waitFor()
+  const button = modal.getByRole('button', { name: 'Tải ảnh lên' })
+  const alert = modal.getByRole('alert')
+  await open()
+  assert.ok(await button.isDisabled())
+  await input.setInputFiles([...ten, png])
+  await alert.getByText(/tối đa 10/).waitFor()
+  await input.setInputFiles([
+    { ...jpg, buffer: Buffer.alloc(5 * 1024 * 1024 + 1) }, file('big.png', 'image/png', 3),
+    { ...jpg, name: 'fake.gif' }, { ...png, buffer: Buffer.from('abc') }, { ...webp, buffer: Buffer.alloc(0) },
+    { ...png, name: 'mime.png', mimeType: 'image/jpeg' },
+  ])
+  for (const msg of ['5 MiB', '12 triệu', 'fake.gif', 'bị hỏng', 'Tệp rỗng', 'mime.png']) {
+    await alert.getByText(msg).first().waitFor()
+  }
+  await count(0)
+  await input.setInputFiles([png, file('b.png', 'image/png', 4)])
+  await count(2)
+  await input.setInputFiles(png)
+  await alert.getByText(/Đã chọn ảnh này/).waitFor()
+  await modal.getByLabel('Loại bỏ b.png').first().click()
+  await count(1)
+  await modal.locator('img').evaluate(img => img.decode())
+  assert.equal(await page.evaluate(() => window.previews.size), 1)
+  await modal.getByText('Hủy').click()
+  await page.waitForFunction(() => window.previews.size === 0, null, { timeout: 3000 })
+  await open()
+  await count(0)
+  await input.setInputFiles(jpg)
+  await count(1)
+  hold = Promise.withResolvers()
+  const sent = page.waitForRequest(req => req.method() === 'POST', { timeout: 6000 })
+  await button.evaluate(el => { el.click(); el.click() })
+  await sent
+  await page.keyboard.press('Escape')
+  assert.ok(await button.isDisabled())
+  hold.resolve()
+  await modal.waitFor({ state: 'hidden' })
+  assert.equal(requests.length, 1)
+  assert.match(requests[0].type, /^multipart\/form-data; boundary=/)
+  assert.deepEqual(requests[0].fields, [['hinh_anh[]', 'a.jpg']])
+  await page.getByText('Tổng cộng 2', { exact: true }).waitFor()
+  await open()
+  await modal.getByRole('combobox').selectOption(id)
+  await input.setInputFiles([jpg, png])
+  await count(2)
+  await modal.locator('.upload-drop').evaluate((drop, base64) => {
+    const dataTransfer = new DataTransfer()
+    const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0))
+    dataTransfer.items.add(new File([bytes], 'c.webp', { type: 'image/webp' }))
+    drop.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
+  }, fixture[2])
+  await count(3)
+  if (process.env.A08_OUTPUT) await page.screenshot({ path: process.env.A08_OUTPUT + '/a08-upload.jpg' })
+  assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth))
+  for (const [code, message] of [[422, /b.png.*Ảnh thứ hai/], [413, /52 MiB/], [403, /Không có quyền/],
+    [404, /Không tìm thấy/], [500, /Máy chủ/], [0, /tránh tạo ảnh trùng/]]) {
+    status = code
+    const before = requests.length
+    await button.click()
+    await alert.getByText(message).waitFor()
+    assert.equal(requests.length, before + 1)
+    await count(3)
+  }
+  status = 201
+  await button.click()
+  await modal.waitFor({ state: 'hidden' })
+  assert.deepEqual(requests.at(-1).fields, [
+    ['hinh_anh[]', 'a.jpg'], ['hinh_anh[]', 'b.png'], ['hinh_anh[]', 'c.webp'], ['ma_bien_the', id],
+  ])
+  await page.getByText('Tổng cộng 4', { exact: true }).waitFor()
+  await open()
+  await input.setInputFiles(ten)
+  await count(10)
+  await button.click()
+  await modal.waitFor({ state: 'hidden' })
+  await page.getByText('Trang 2 / 2').waitFor()
+  assert.equal(await page.evaluate(() => window.previews.size), 0)
+  await page.reload()
+  await page.getByText('Tổng cộng 14', { exact: true }).waitFor()
+  await page.getByText(/#28 · Thứ tự/).waitFor()
+  status = 401
+  await open()
+  await input.setInputFiles(jpg)
+  await count(1)
+  await button.click()
+  await page.waitForURL('**/dang-nhap?**', { timeout: 6000 })
+  console.log('A08-01 OK · kiểm tra tệp, preview, multipart, ảnh chung, SKU, lỗi, gửi một lần, F5')
 }
 
 async function run() {

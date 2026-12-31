@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { Status } from '../../../components/UI'
@@ -7,6 +9,7 @@ import { Loading, PickProduct } from '../products/ProductPicker'
 import { ProductError } from '../products/productUI'
 import { productQueries } from '../products/queries'
 import { ImageGallery } from './ImageGallery'
+import { ImageUpload } from './ImageUpload'
 import { imageVariantsQuery } from './queries'
 import { variantLabel, type ImageFilter } from './imageSupport'
 import './product-images.css'
@@ -15,6 +18,7 @@ const path = '/admin/hinh-anh'
 
 function Library({ id, page }: { id: string; page: number }) {
   const [params, setParams] = useSearchParams()
+  const [adding, setAdding] = useState(false)
   const product = useQuery(productQueries.detail(id))
   const variants = useQuery({ ...imageVariantsQuery(id), enabled: product.data?.ma_san_pham === id })
   if (product.error) return <ProductError error={product.error} retry={() => product.refetch()} />
@@ -49,7 +53,20 @@ function Library({ id, page }: { id: string; page: number }) {
           </optgroup>
         </select>
       </label>}
+      {variants.data && !variants.error && <button className="primary" onClick={() => setAdding(true)}>
+        <Plus size={18} /> Thêm hình ảnh
+      </button>}
     </section>
+    {adding && variants.data && <ImageUpload productId={id} name={product.data.ten_san_pham}
+      variants={variants.data} initialSku={filter.ma_bien_the} close={() => setAdding(false)}
+      saved={(value, last) => {
+        setAdding(false)
+        const query = new URLSearchParams({ xe: id })
+        if (value) query.set('ma_bien_the', value)
+        else query.set('pham_vi', 'chung')
+        if (last > 1) query.set('page', String(last))
+        setParams(query)
+      }} />}
     {variants.error ? <ProductError error={variants.error} retry={() => variants.refetch()} /> :
       !variants.data ? <Loading offline={variants.isPaused} /> :
         sku !== null && !scope && !variants.data.has(sku) ?

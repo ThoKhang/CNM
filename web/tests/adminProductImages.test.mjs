@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { addImages, uploadBody } from '../src/features/admin/product-images/upload.ts'
 import { imageUrl, variantLabel } from '../src/features/admin/product-images/imageSupport.ts'
 
 const origin = 'https://api.example.test'
@@ -22,4 +23,29 @@ test('A08 chỉ ghi kích thước áp dụng cho SKU', () => {
   assert.equal(variantLabel(item), 'GDF2-A-M – Đen – M')
   assert.equal(variantLabel({ ...item, kich_thuoc_khung: 'khong_ap_dung', kich_thuoc_banh: '700C' }),
     'GDF2-A-M – Đen – Bánh 700C')
+})
+test('A08-01 gửi đúng thứ tự các tệp cùng tên, chỉ thêm mã SKU khi có', async () => {
+  const files = [1, 2].map(n => new File([String(n)], 'xe.jpg', { type: 'image/jpeg' }))
+  for (const sku of ['', '18446744073709551615']) {
+    const form = uploadBody(files, sku)
+    assert.deepEqual([...form.keys()], ['hinh_anh[]', 'hinh_anh[]', ...(sku ? ['ma_bien_the'] : [])])
+    assert.equal(form.get('ma_bien_the'), sku || null)
+    assert.deepEqual(await Promise.all(form.getAll('hinh_anh[]').map(file => file.text())), ['1', '2'])
+  }
+})
+
+test('A08-01 từ chối tệp rỗng, sai loại, ảnh hỏng và nội dung giả mạo', async () => {
+  const files = ['a.gif', 'b.svg', 'c.pdf', 'd.jpg', 'e.png', 'f.webp'].map(name => new File(['abc'], name))
+  files.push(new File([], 'empty.jpeg'), new File(['abc'], 'wrong.png', { type: 'image/gif' }))
+  const result = await addImages([], files)
+  assert.equal(result.files.length, 0)
+  assert.equal(result.errors.length, files.length)
+  files.forEach((file, i) => assert.ok(result.errors[i].startsWith(file.name)))
+})
+
+test('A08-01 giữ nguyên lựa chọn cũ nếu chọn bổ sung vượt 10 tệp', async () => {
+  const selected = [new File(['abc'], 'a.jpg')]
+  const result = await addImages(selected, Array(10).fill(selected[0]))
+  assert.deepEqual(result.files, selected)
+  assert.match(result.errors[0], /tối đa 10 ảnh/)
 })
