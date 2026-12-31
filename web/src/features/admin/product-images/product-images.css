@@ -193,3 +193,11 @@ dialog.image-editor {
   display: block;
   margin-top: 8px;
 }
+
+.image-info .image-remove {
+  color: var(--danger);
+}
+.image-editor .image-delete {
+  background: var(--danger);
+  color: white;
+}

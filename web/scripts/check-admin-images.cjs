@@ -138,6 +138,7 @@ async function check(page, origin) {
   }
   failure = undefined
   await checkEdit(page, url, origin)
+  await require('./check-image-actions.cjs')(page, url, origin)
   await checkUpload(page, url, origin)
   await page.goto(url + '?xe=999')
   await page.getByText(/Không tìm thấy sản phẩm/).waitFor()

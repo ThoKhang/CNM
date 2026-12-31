@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addImages, uploadBody } from '../src/features/admin/product-images/upload.ts'
-import { imageChanged, imagePatch, imageUrl, variantLabel } from '../src/features/admin/product-images/imageSupport.ts'
+import { imageChanged, imagePatch, parseImageOrder, imageUrl, variantLabel } from '../src/features/admin/product-images/imageSupport.ts'
 
 const origin = 'https://api.example.test'
 
@@ -73,4 +73,16 @@ test('A08 phát hiện thay đổi của quản trị viên khác trước khi g
   assert.equal(imageChanged(common, { ...common }), false)
   for (const change of [{ ma_bien_the: id }, { la_anh_chinh: true }, { thu_tu_hien_thi: 1 }, { duong_dan_anh: null }])
     assert.equal(imageChanged(common, { ...common, ...change }), true)
+})
+
+test('A08-05 chỉ nhận số nguyên thập phân từ 0 đến 2147483647', () => {
+  for (const input of ['', ' ', '-1', '+2', '1.0', '1.5', 'NaN', 'Infinity', '1e3', '0x10', 'abc', '2147483648'])
+    assert.equal(parseImageOrder(input), null, input)
+  for (const input of ['0', '00', '2', '2147483647']) assert.equal(parseImageOrder(input), Number(input))
+})
+
+test('A08-05 chỉ gửi số thứ tự đã thay đổi, giữ nguyên ảnh chính và SKU', () => {
+  assert.deepEqual(imagePatch(primary, id, 'auto', 3), {})
+  assert.deepEqual(imagePatch(primary, id, 'auto', 0), { thu_tu_hien_thi: 0 })
+  assert.deepEqual(imagePatch(common, '', 'auto', 2147483647), { thu_tu_hien_thi: 2147483647 })
 })

@@ -34,11 +34,12 @@ type Props = {
   name: string
   variants: Map<string, ProductVariant>
   filter: ImageFilter
+  remove: (target: { image: ProductImage; scope: string }) => void
   edit: (target: EditTarget) => void
   page: number
 }
 
-export function ImageGallery({ productId, name, variants, filter, page, edit }: Props) {
+export function ImageGallery({ productId, name, variants, filter, page, edit, remove }: Props) {
   const [params] = useSearchParams()
   const { data, error, refetch, isPaused, isFetching } = useQuery(imageQuery(productId, page, filter))
   if (error instanceof ApiError && error.status === 422) return <p className="panel" role="alert">
@@ -76,6 +77,7 @@ export function ImageGallery({ productId, name, variants, filter, page, edit }: 
               {!image.la_anh_chinh && <button className="link" onClick={() => edit({ id: image.ma_hinh_anh, primary: true })}>
                 <Star size={15} /> Đặt làm ảnh chính
               </button>}
+              <button className="link image-remove" onClick={() => remove({ image, scope: label })}>Xóa</button>
             </div>
           </div>
         </article>

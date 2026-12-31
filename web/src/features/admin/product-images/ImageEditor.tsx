@@ -6,7 +6,7 @@ import { API_ORIGIN, ApiError } from '../../../lib/http'
 import { Loading } from '../products/ProductPicker'
 import { productKeys } from '../products/queries'
 import type { ProductVariant } from '../products/types'
-import { imagePatch, imageUrl, variantLabel, type CoverChoice } from './imageSupport'
+import { imagePatch, imageUrl, parseImageOrder, variantLabel, type CoverChoice } from './imageSupport'
 import { editImage, ImageConflict, imageDetail } from './queries'
 
 export type EditTarget = { id: string; primary: boolean }
@@ -33,6 +33,7 @@ export function ImageEditor({ productId, name, target, variants, close }: Props)
   const { notify } = useDemo()
   const detail = useQuery(imageDetail(productId, target.id))
   const update = useMutation(editImage(client, productId, target.id))
+  const [orderText, setOrderText] = useState<string>()
   const [sku, setSku] = useState<string>()
   const [cover, setCover] = useState<CoverChoice>(target.primary ? 'primary' : 'auto')
   const [failed, setFailed] = useState(false)
@@ -41,12 +42,17 @@ export function ImageEditor({ productId, name, target, variants, close }: Props)
   const src = imageUrl(image?.duong_dan_anh ?? null, API_ORIGIN)
   const selected = sku ?? image?.ma_bien_the ?? ''
   const invalid = !!selected && !variants.has(selected)
-  const patch = image && imagePatch(image, selected, cover)
+  const value = orderText ?? String(image?.thu_tu_hien_thi ?? '')
+  const order = parseImageOrder(value)
+  const patch = image && order !== null ? imagePatch(image, selected, cover, order) : undefined
   const error = update.error ?? detail.error
+  const fields = error instanceof ApiError && error.status === 422 ? error.errors : {}
+  const orderError = order === null ? 'Nhập số nguyên từ 0 đến 2147483647.' : fields.thu_tu_hien_thi?.join(' ')
+  const onlyOrderError = fields.thu_tu_hien_thi && Object.keys(fields).length === 1
   const conflict = error instanceof ImageConflict || (error instanceof ApiError && [404, 409].includes(error.status))
   const busy = update.isPending
   const canSave = image && patch && Object.keys(patch).length > 0 &&
-    !busy && !detail.isFetching && !invalid && !conflict && !detail.error
+    !busy && !detail.isFetching && !invalid && !orderError && !conflict && !detail.error
 
   function scope(id: string | null) {
     if (!id) return 'Ảnh chung'
@@ -81,6 +87,7 @@ export function ImageEditor({ productId, name, target, variants, close }: Props)
   function reload() {
     refreshList()
     update.reset()
+    setOrderText(undefined)
     setSku(undefined)
     setCover('auto')
     setFailed(false)
@@ -120,9 +127,19 @@ export function ImageEditor({ productId, name, target, variants, close }: Props)
         {cover === 'primary' && <small>Ảnh này sẽ thay ảnh chính hiện có trong phạm vi đã chọn.</small>}
         {cover === 'auto' && image.la_anh_chinh && patch?.ma_bien_the !== undefined &&
           <small>Ảnh sẽ trở thành ảnh phụ nếu phạm vi mới đã có ảnh chính.</small>}
+        <label className="field">Thứ tự hiển thị
+          <input inputMode="numeric" value={value} disabled={busy || detail.isFetching}
+            aria-invalid={!!orderError} aria-describedby="image-order-note" onChange={event => {
+              setOrderText(event.target.value)
+              if (!conflict) update.reset()
+            }} />
+        </label>
+        <small id="image-order-note" className={orderError ? 'danger' : undefined} role={orderError ? 'alert' : undefined}>
+          {orderError || 'Ảnh chính đứng trước. Nếu trùng thứ tự, ảnh có mã nhỏ hơn đứng trước.'}
+        </small>
       </>}
       {invalid && <p role="alert">Hãy chọn biến thể thuộc sản phẩm này.</p>}
-      {error && <div role="alert" className="notice warn">
+      {error && !onlyOrderError && <div role="alert" className="notice warn">
         {message(error)}
         {(conflict || detail.error) && <button type="button" className="link" disabled={detail.isFetching}
           onClick={reload}>Tải lại ảnh</button>}

@@ -1,5 +1,5 @@
 import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
-import { http } from '../../../lib/http'
+import { ApiError, http } from '../../../lib/http'
 import { listVariants } from '../products/api'
 import { productKeys } from '../products/queries'
 import type { Page, ProductVariant } from '../products/types'
@@ -137,8 +137,33 @@ export function editImage(client: QueryClient, productId: string, imageId: strin
       const response = await http.patch<{ data: ProductImage }>(imagePath(productId, imageId), patch)
       return checkedImage(response.data.data, productId, imageId)
     },
+    onError: async error => {
+      if (error instanceof ApiError && needsRefresh(error)) {
+        await client.invalidateQueries({ queryKey: [...imageKey(productId), 'list'] })
+      }
+    },
     onSuccess: async image => {
       client.setQueryData(imageDetail(productId, imageId).queryKey, image)
+      await refreshImages(client, productId)
+    },
+  })
+}
+
+export function needsRefresh(error: Error) {
+  return !(error instanceof ApiError) || !error.status || error.status === 404 || error.status >= 500
+}
+
+export function deleteImage(client: QueryClient, productId: string, imageId: string) {
+  return mutationOptions({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async () => {
+      const response = await http.delete<void>(imagePath(productId, imageId))
+      if (response.status !== 204) throw new Error('Không xác nhận được kết quả xóa ảnh.')
+    },
+    onSettled: async (_, error) => {
+      if (error instanceof ApiError && !needsRefresh(error) && error.status !== 409) return
+      client.removeQueries({ queryKey: imageDetail(productId, imageId).queryKey, exact: true })
       await refreshImages(client, productId)
     },
   })

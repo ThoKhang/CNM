@@ -22,11 +22,18 @@ export function imageUrl(path: string | null, apiOrigin: string) {
   return url.href
 }
 
-export type ImagePatch = Partial<Pick<ProductImage, 'ma_bien_the' | 'la_anh_chinh'>>
+export type ImagePatch = Partial<Pick<ProductImage, 'ma_bien_the' | 'la_anh_chinh' | 'thu_tu_hien_thi'>>
 export type CoverChoice = 'auto' | 'primary' | 'secondary'
 
-export function imagePatch(image: ProductImage, sku: string, cover: CoverChoice) {
+export function parseImageOrder(value: string) {
+  if (!/^[0-9]+$/.test(value)) return null
+  const order = Number(value)
+  return order <= 2147483647 ? order : null
+}
+
+export function imagePatch(image: ProductImage, sku: string, cover: CoverChoice, order = image.thu_tu_hien_thi) {
   const patch: ImagePatch = {}
+  if (order !== image.thu_tu_hien_thi) patch.thu_tu_hien_thi = order
   const target = sku || null
   const moving = target !== image.ma_bien_the
   if (moving) patch.ma_bien_the = target
