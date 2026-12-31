@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, RefreshCw, Scale, Undo2 } from 'lucide-react'
 import { readPrivate, reconcileKey, savePrivate } from '../auth/privateStorage'
 import { useAuth } from '../auth/useAuth'
 import { paymentApi } from './api.ts'
+import { stopsAutoCheck } from './errors.ts'
 import { paymentKeys, useBoundedPolling, useCrossTabSync } from './hooks.ts'
 import {
   ACTIVE_REFUND, alertLabel, amountMismatch, bucketLabel, canRefund, formatMoney, formatTime, newRequestKey,
@@ -58,15 +59,19 @@ function PaymentDetail({ id }: { id: string }) {
   const detail = query.data
   const refundPending = !!detail?.hoan_tien?.some(r => ACTIVE_REFUND.includes(r.trang_thai_hoan))
   // Theo dõi có giới hạn tới khi Stripe trả kết quả hoàn cuối.
-  const poll = useBoundedPolling(query.refetch, !refundPending, !!detail)
+  const poll = useBoundedPolling(query.refetch, !refundPending || stopsAutoCheck(query.error), !!detail)
 
   /** Đọc trạng thái mới trước khi cho hoàn (quay lại tab, tab khác vừa thao tác...). */
   async function openRefund() {
     setRefundNotice(null)
     setChecking(true)
-    const fresh = (await query.refetch()).data
+    const { data: fresh, isError } = await query.refetch()
     setChecking(false)
-    if (!fresh) return
+    // Đọc lỗi vẫn còn dữ liệu cũ: không mở hộp thoại hoàn trên trạng thái chưa chắc còn đúng.
+    if (!fresh || isError) {
+      setRefundNotice({ tone: 'warning', text: 'Chưa đọc được trạng thái mới nên chưa thể hoàn. Vui lòng thử lại.' })
+      return
+    }
     const check = canRefund(fresh)
     if (!check.allowed) {
       setRefundNotice({ tone: 'warning', text: `Trạng thái vừa cập nhật: ${check.reason}` })
@@ -371,6 +376,9 @@ function RefundDialog({ detail, onClose, onDone }: {
         // Tab khác hoặc lần bấm trước đã tạo yêu cầu: đọc lại để hiện lịch sử.
         await client.invalidateQueries({ queryKey: ['payments'] })
         onDone('warning', `${error.message} Đã tải lại lịch sử để giải thích.`)
+      } else {
+        // Mất phản hồi: BE có thể đã ghi yêu cầu. Đọc lại để khóa nút nếu yêu cầu đã có.
+        await client.invalidateQueries({ queryKey: ['payments'] })
       }
     } finally {
       sending.current = false
@@ -398,7 +406,7 @@ function RefundDialog({ detail, onClose, onDone }: {
             {latest.reason} Không gửi thêm yêu cầu hoàn. Đóng hộp thoại để xem lịch sử.
           </Notice>
         )}
-        {mutation.isError && (
+        {mutation.isError && !blocked && (
           <ErrorNotice error={mutation.error}>
             {uncertain && <p>Bấm gửi lại sẽ dùng cùng mã yêu cầu nên không tạo khoản hoàn thứ hai.</p>}
           </ErrorNotice>
@@ -406,7 +414,7 @@ function RefundDialog({ detail, onClose, onDone }: {
         <div className="row end">
           <button type="button" className="secondary" onClick={onClose} disabled={mutation.isPending}>Đóng</button>
           <button type="submit" className="primary" disabled={!reasonOk || !confirmed || mutation.isPending || blocked} aria-busy={mutation.isPending}>
-            {mutation.isPending ? <><Loader2 size={16} className="spin" /> Đang gửi…</> : uncertain ? 'Gửi lại yêu cầu' : 'Hoàn tiền'}
+            {mutation.isPending ? <><Loader2 size={16} className="spin" /> Đang gửi…</> : uncertain && !blocked ? 'Gửi lại yêu cầu' : 'Hoàn tiền'}
           </button>
         </div>
       </form>

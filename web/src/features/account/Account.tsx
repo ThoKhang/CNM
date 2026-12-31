@@ -16,9 +16,16 @@ import { SocialConnectionsCard } from '../auth/SocialConnectionsCard'
 import { useDemo } from '../../demo'
 import { LogoutButton } from '../auth/LogoutButton'
 import { verificationPath } from '../auth/registration'
-import { API_ORIGIN, ApiError, http, withCsrf } from '../../lib/http'
-import type { AuthUser } from '../auth/types'
 import { useAuth } from '../auth/useAuth'
+import {
+  extractProfileFieldErrors,
+  reconcileDraftAfterSave,
+  resolveAvatarUrl,
+  resolveProfileValues,
+  updateMyProfile,
+  uploadMyAvatar,
+  type ProfileDraftState,
+} from './profileApi'
 import { ProductCard } from '../catalog/ShopPanels'
 import { bikes } from '../catalog/sample'
 import './account.css'
@@ -32,12 +39,6 @@ const links = [
   ['Xe yêu thích', '/tai-khoan/yeu-thich', Heart],
   ['Đổi mật khẩu', '/doi-mat-khau', LockKeyhole],
 ] as const
-function resolveAvatarUrl(path: string | null | undefined): string {
-  if (!path) return ''
-  if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path
-  return `${API_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`
-}
-
 export function Account({
   title,
   children,
@@ -99,54 +100,53 @@ export function Account({
 export function Profile() {
   const { user, isCurrentSession, setAuthenticatedUser, refreshMe } = useAuth()
   const { profile, setProfile, notify } = useDemo()
-  const [draftHoTen, setDraftHoTen] = useState<string | null>(null)
-  const [draftSoDienThoai, setDraftSoDienThoai] = useState<string | null>(null)
+  const [draft, setDraft] = useState<ProfileDraftState>({
+    userId: null,
+    hoTen: null,
+    soDienThoai: null,
+  })
   const [previewImage, setPreviewImage] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
-  const hoTen = draftHoTen ?? user?.ho_ten ?? profile.name
-  const soDienThoai = draftSoDienThoai ?? user?.so_dien_thoai ?? profile.phone
+  const activeUserId = user?.ma_nguoi_dung ?? null
+  const { hoTen, soDienThoai } = resolveProfileValues(user, profile, draft)
   const avatarSrc = previewImage || resolveAvatarUrl(user?.anh_dai_dien)
+  const busy = saving || uploadingAvatar
 
   async function handleSaveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (busy) return
     setErrorMessage('')
     setFieldErrors({})
 
+    const sentName = hoTen.trim()
+    const sentPhone = soDienThoai.trim()
+
     if (!user) {
-      setProfile({ ...profile, name: hoTen.trim(), phone: soDienThoai.trim() })
+      setProfile({ ...profile, name: sentName, phone: sentPhone })
       notify('Đã cập nhật hồ sơ mẫu.')
       return
     }
 
+    const requestUserId = user.ma_nguoi_dung
     setSaving(true)
     try {
-      const response = await withCsrf(() =>
-        http.patch<{ data: AuthUser }>('/api/v1/me', {
-          ho_ten: hoTen.trim(),
-          so_dien_thoai: soDienThoai.trim() || null,
-        }),
-      )
-      if (!isCurrentSession() || response.data.data.ma_nguoi_dung !== user.ma_nguoi_dung) return
-      setAuthenticatedUser(response.data.data)
-      setDraftHoTen(null)
-      setDraftSoDienThoai(null)
+      const updated = await updateMyProfile({
+        ho_ten: sentName,
+        so_dien_thoai: sentPhone || null,
+      })
+      if (!isCurrentSession() || updated.ma_nguoi_dung !== requestUserId) return
+      setAuthenticatedUser(updated)
+      setDraft((prev) => reconcileDraftAfterSave(prev, requestUserId, sentName, sentPhone))
       await refreshMe(true)
       notify('Đã cập nhật hồ sơ cá nhân.')
     } catch (error) {
-      if (error instanceof ApiError) {
-        const mapped: Record<string, string> = {}
-        for (const [key, messages] of Object.entries(error.errors ?? {})) {
-          if (messages?.[0]) mapped[key] = messages[0]
-        }
-        setFieldErrors(mapped)
-        setErrorMessage(error.message || 'Không thể cập nhật hồ sơ.')
-      } else {
-        setErrorMessage('Không thể cập nhật hồ sơ.')
-      }
+      const mapped = extractProfileFieldErrors(error)
+      setFieldErrors(mapped.fieldErrors)
+      setErrorMessage(mapped.message)
     } finally {
       setSaving(false)
     }
@@ -154,7 +154,7 @@ export function Profile() {
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!file || busy) return
 
     const reader = new FileReader()
     reader.onload = () => setPreviewImage(String(reader.result))
@@ -165,31 +165,22 @@ export function Profile() {
       return
     }
 
+    const requestUserId = user.ma_nguoi_dung
     setErrorMessage('')
     setFieldErrors({})
     setUploadingAvatar(true)
     try {
-      const formData = new FormData()
-      formData.append('anh_dai_dien', file)
-      const response = await withCsrf(() =>
-        http.post<{ data: AuthUser }>('/api/v1/me/avatar', formData, {
-          headers: { 'Content-Type': undefined },
-        }),
-      )
-      if (!isCurrentSession() || response.data.data.ma_nguoi_dung !== user.ma_nguoi_dung) return
-      setAuthenticatedUser(response.data.data)
+      const updated = await uploadMyAvatar(file)
+      if (!isCurrentSession() || updated.ma_nguoi_dung !== requestUserId) return
+      setAuthenticatedUser(updated)
       setPreviewImage('')
       await refreshMe(true)
       notify('Đã cập nhật ảnh đại diện.')
     } catch (error) {
       setPreviewImage('')
-      if (error instanceof ApiError) {
-        const avatarErr = error.errors?.anh_dai_dien?.[0]
-        if (avatarErr) setFieldErrors({ anh_dai_dien: avatarErr })
-        setErrorMessage(avatarErr || error.message || 'Không thể tải ảnh đại diện.')
-      } else {
-        setErrorMessage('Không thể tải ảnh đại diện.')
-      }
+      const mapped = extractProfileFieldErrors(error)
+      setFieldErrors(mapped.fieldErrors)
+      setErrorMessage(mapped.fieldErrors.anh_dai_dien || mapped.message || 'Không thể tải ảnh đại diện.')
     } finally {
       setUploadingAvatar(false)
       e.target.value = ''
@@ -218,7 +209,7 @@ export function Profile() {
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              disabled={uploadingAvatar}
+              disabled={busy}
               onChange={handleAvatarChange}
             />
           </label>
@@ -231,7 +222,14 @@ export function Profile() {
               name="ho_ten"
               value={hoTen}
               maxLength={150}
-              onChange={(e) => setDraftHoTen(e.target.value)}
+              disabled={busy}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  userId: activeUserId,
+                  hoTen: e.target.value,
+                  soDienThoai: prev.userId === activeUserId ? prev.soDienThoai : null,
+                }))
+              }
               type="text"
             />
             {fieldErrors.ho_ten && <small className="muted">{fieldErrors.ho_ten}</small>}
@@ -259,14 +257,21 @@ export function Profile() {
               name="so_dien_thoai"
               value={soDienThoai}
               maxLength={20}
+              disabled={busy}
               placeholder="Ví dụ: 0912345678"
-              onChange={(e) => setDraftSoDienThoai(e.target.value)}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  userId: activeUserId,
+                  hoTen: prev.userId === activeUserId ? prev.hoTen : null,
+                  soDienThoai: e.target.value,
+                }))
+              }
               type="text"
             />
             {fieldErrors.so_dien_thoai && <small className="muted">{fieldErrors.so_dien_thoai}</small>}
           </Field>
         </div>
-        <button className="primary end" disabled={saving || uploadingAvatar}>
+        <button className="primary end" disabled={busy}>
           {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
         </button>
       </form>

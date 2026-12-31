@@ -6,7 +6,7 @@ import { getSessionEpoch } from '../../lib/http'
 import { Account } from '../account/Account'
 import { useAuth } from '../auth/useAuth'
 import { orderApi, orderDetailKey, orderPath, type OrderDetail } from './orderApi'
-import { createReview, fetchMyReviews } from './reviewApi'
+import { createReview, fetchMyReviews, resolveReviewOrderLine, ReviewApiError } from './reviewApi'
 import { ItemRow } from './Shopping'
 import { initialAddresses, orderTotal, useDemo, addressLine, states } from '../../demo'
 import { SearchBox, Select, Stars, Status, Empty, Field } from '../../components/UI'
@@ -192,6 +192,7 @@ export function Reviews() {
   const [score, rate] = useState(5)
   const [params] = useSearchParams()
   const [text, write] = useState('')
+  const [selectedLineId, setSelectedLineId] = useState('')
   const nav = useNavigate()
   const queryClient = useQueryClient()
   const itemIdParam = params.get('item')
@@ -201,6 +202,7 @@ export function Reviews() {
     queryKey: orderKey,
     queryFn: ({ signal }) => orderApi.detail(id!, signal),
     enabled: Boolean(isUser && id),
+    retry: false,
     refetchOnWindowFocus: 'always',
   })
 
@@ -229,17 +231,28 @@ export function Reviews() {
       notify('Đã gửi đánh giá sản phẩm.')
       nav('/tai-khoan/danh-gia')
     },
-    onError: (_error, _submitted, epoch) => {
-      if (epoch === getSessionEpoch()) void queryClient.invalidateQueries({ queryKey: orderKey })
+    onError: async (error, _submitted, epoch) => {
+      if (epoch !== getSessionEpoch()) return
+      const refresh = [queryClient.invalidateQueries({ queryKey: orderKey })]
+      if (error instanceof ReviewApiError && error.status === 422) {
+        refresh.push(queryClient.invalidateQueries({ queryKey: ['my-reviews'] }))
+      }
+      await Promise.all(refresh)
     },
   })
 
   if (user && id) {
     const apiOrder = orderQuery.isError ? undefined : orderQuery.data
     const ownsOrder = isUser && apiOrder?.ma_nguoi_dung === user.ma_nguoi_dung
-    const apiLine = itemIdParam === null
-      ? apiOrder?.dong.find((line) => line.da_danh_gia === false)
-      : apiOrder?.dong.find((line) => line.ma_chi_tiet_don_hang === itemIdParam)
+    const canReviewOrder = ownsOrder && apiOrder?.trang_thai_don_hang === 'da_giao'
+    const lines = apiOrder?.dong ?? []
+    const eligibleLines = lines.filter((line) => line.da_danh_gia === false)
+    const { line: apiLine, error: lineError } = resolveReviewOrderLine(
+      itemIdParam?.trim() || selectedLineId ? lines : eligibleLines,
+      itemIdParam,
+      selectedLineId,
+    )
+    const needsLineChoice = canReviewOrder && !lineError && !apiLine && eligibleLines.length > 1
     return (
       <Account title="Viết đánh giá">
         {!isUser && <p className="notice" role="alert">Chỉ chủ đơn hàng có thể viết đánh giá.</p>}
@@ -249,18 +262,44 @@ export function Reviews() {
         {ownsOrder && apiOrder?.trang_thai_don_hang !== 'da_giao' && (
           <p className="notice">Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã giao.</p>
         )}
-        {ownsOrder && apiOrder?.trang_thai_don_hang === 'da_giao' && apiLine?.da_danh_gia !== false && (
+        {canReviewOrder && !lineError && !needsLineChoice && apiLine?.da_danh_gia !== false && (
           <p className="notice">
             {apiLine?.da_danh_gia ? 'Bạn đã đánh giá sản phẩm này.' : 'Dòng đơn hàng này chưa thể đánh giá.'}{' '}
             <Link to={orderPath(id)}>Quay lại đơn hàng</Link>
           </p>
         )}
-        {ownsOrder && apiOrder?.trang_thai_don_hang === 'da_giao' && apiLine?.da_danh_gia === false && (
+        {canReviewOrder && lineError && (
+          <div className="panel">
+            <p className="danger" role="alert">{lineError}</p>
+            <Link to={orderPath(id)}>Quay lại đơn hàng</Link>
+          </div>
+        )}
+        {needsLineChoice && (
+          <div className="panel">
+            <Field title="Chọn sản phẩm cần đánh giá trong đơn">
+              <select
+                value={selectedLineId}
+                onChange={(e) => setSelectedLineId(e.target.value)}
+              >
+                <option value="">-- Chọn dòng sản phẩm --</option>
+                {eligibleLines.map((line) => (
+                  <option key={line.ma_chi_tiet_don_hang} value={line.ma_chi_tiet_don_hang}>
+                    {line.ten_san_pham_luc_mua} ({line.ma_sku_luc_mua})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        )}
+        {canReviewOrder && apiOrder && !lineError && apiLine?.da_danh_gia === false && (
           <form
             className="panel"
             onSubmit={(e) => {
               e.preventDefault()
               if (submitReview.isPending) return
+              if (!apiOrder.dong.some((d) => d.ma_chi_tiet_don_hang === apiLine.ma_chi_tiet_don_hang)) {
+                return
+              }
               submitReview.mutate({
                 ma_chi_tiet_don_hang: apiLine.ma_chi_tiet_don_hang,
                 so_sao: score,

@@ -7,18 +7,61 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Chưa thấy lỗi chặn mua xe trong danh mục. Cần xác nhận hiển thị kỳ thống kê, thu hoàn khác ngày và lọc sau đổi dữ liệu. |
+| Trạng thái | **[Sau merge · 31/12/2026](#hien-tai)** · Trang chủ, tìm kiếm và dashboard đã dùng API. Còn gắn thông báo khoảng ngày với ô nhập A02-12. |
 | Người duyệt đề xuất | Trương Đức Huy (DH) |
 | Tên dùng trên nhánh | `nguyenhuynh` |
 | Nhánh FE mẫu | `featurefe/nguyenhuynh-timkiem` |
 | Commit và tiêu đề PR mẫu | `featurefe/nguyenhuynh-timkiem: Giữ bộ lọc xe khi chuyển trang` |
 | Giờ dự kiến | 22 giờ FE ở mức cơ sở, tổng hai repo 44–58 giờ |
-| Phối hợp trong buổi tới | Quốc cung cấp giao dịch thử. Đức Huy chốt SKU mẫu. Khang đối chiếu tìm tiền tố và widget chat ở trang chủ. |
+| Phối hợp trong buổi tới | Đối chiếu doanh thu với Quốc và ngày giao với Công Huy. Cùng Đức Huy và Khang kiểm tìm kiếm theo SKU. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
 
-## Việc cần làm sau khi ghép develop · 30/12/2026
+## Hoàn thiện bộ lọc ngày của dashboard · 31/12/2026
+
+**Kiểm tra chung trên develop** · [FE 91af4a5](https://github.com/ThoKhang/CNM/commit/91af4a59e3d78cc9103d9beb3c3479f73478a52c) · [BE a6e655f](https://github.com/ThoKhang/CNM-be/commit/a6e655f085c46e37d5db46f7a15f3978d36444bd) · [Sáu mã việc FE](#pham-vi) · [Nhật ký](#bao-cao)
+
+**Ước tính chung FE và BE · 99,0%**. Trong 50 yêu cầu có 49 mục đã có luồng chính, 1 mục một phần và 0 mục chưa tích hợp. Mỗi mục một phần tính 0,5 điểm. Đây là kết quả rà soát kỹ thuật, chưa thay thế nghiệm thu.
+
+**Còn một phần** · A02-12.
+
+### Đã hoàn thành và kiểm chứng
+
+- [x] Trang chủ, danh sách xe, danh mục, thương hiệu và dashboard đã gọi API. Các trang quản trị danh mục, hãng và tổng quan trả 200 trên Chrome.
+- [x] A02-01 và A02-10 đã có căn cứ đối chiếu thu và hoàn khác kỳ. API nhận 366 ngày, từ chối 367 ngày theo quy tắc.
+
+### Lỗi và việc chưa hoàn thành
+
+[AdminDashboard.tsx](../../web/src/features/admin/AdminDashboard.tsx#L69) đặt cảnh báo dưới cả biểu mẫu. Người dùng khó biết cần sửa ngày nào. Chưa phát hiện lỗi chặn mua xe ở phần này.
+
+### Các bước xử lý
+
+1. **FE-NH-5.** Từ 01/01/2025 đến 01/01/2026, bấm Áp dụng và lưu tổng cùng biểu đồ. Đổi ngày cuối sang 02/01/2026 để tạo 422. Gắn thông báo khoảng quá dài vào ô Đến ngày, liên kết bằng `aria-describedby` và đặt `aria-invalid` khi sai.
+
+2. Giữ hai giá trị đã nhập. Khi sửa kỳ, xóa thông báo liên quan và thử gửi lại. Giữ lỗi mạng hoặc lỗi toàn trang ngoài trường ngày. Kiểm phản hồi cũ không thay kết quả kỳ mới.
+
+3. **FE-NH-3, 4 và 6.** Tìm `DH01-DEN-` và `DH01-DEN-M-275`, đối chiếu SKU với Khang. Chọn màu và cỡ, đổi nhanh rồi bấm Back. So ảnh trên thẻ với cấu hình chi tiết và kiểm nút chat không che bộ lọc khi thu nhỏ.
+
+### Kiểm tra lại và báo cáo
+
+Thử ở 375 và 1440 px bằng bàn phím. Khoảng hợp lệ tải đúng dữ liệu, khoảng 367 ngày chỉ rõ cách sửa. Ghi ảnh trước và sau khi sửa cùng tham số ngày.
+
+Tại `CNM/web`, chạy các lệnh sau.
+
+```powershell
+node --test tests/catalog.test.mjs tests/catalog-api.test.mjs tests/storefront.test.mjs
+```
+
+Ghi thêm vào [nhật ký](#bao-cao) mã việc, PR hoặc SHA hai repo, dữ liệu thử, kết quả mong đợi và thực tế, minh chứng đã che thông tin riêng và phần còn vướng. Chỉ tự xác nhận các ca đã chạy.
+
+---
+
+<a id="kiem-tra-3012"></a>
+
+## Lịch sử rà soát develop · 30/12/2026
+
+> Các số liệu và ô việc dưới đây thuộc lần kiểm tra trước. Dùng [kết quả sau khi ghép PR #38](#hien-tai) để xác định việc cần làm tiếp.
 
 **Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
 
@@ -56,7 +99,7 @@ Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặ
 
 ---
 
-> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [kết quả mới nhất](#hien-tai) để xác định thứ tự xử lý.
 
 <a id="ra-soat-2912"></a>
 
@@ -188,7 +231,7 @@ Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-c
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [kết quả mới nhất](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -244,15 +287,15 @@ MH cung cấp /me và lỗi phiên. DH giao kiểu sản phẩm, NC/DQ/CH chốt
 
 ## Việc phải giao tại FE
 
-Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả rà soát sau [BE #44](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [x] **FE-NH-1 · 20–21/12** — **Đã có khung, điều hướng và build.** Khởi tạo web, lockfile, router công khai và admin, HTTP client, layout, điều hướng, component nhập liệu, thông báo, modal và mẫu loading, lỗi, rỗng. Hướng dẫn cách thêm một route.
-- [x] **FE-NH-2 · 22–24/12** — **Đã nối quản trị danh mục và hãng.** Trang admin danh mục cha con và hãng có logo. Tạo, chi tiết, sửa, ẩn hiện, tìm, xác nhận xóa và giải thích khi bị chặn do dữ liệu liên quan.
-- [x] **FE-NH-3 · 25–27/12** — **Đã kiểm tổ hợp thuộc tính.** Đồng bộ từ khóa, danh mục, hãng, khoảng giá, màu, khung, bánh, còn hàng, sắp xếp và trang lên URL. Đổi tiêu chí về trang 1, loại phản hồi cũ, hiển thị giá đúng SKU.
-- [ ] **FE-NH-4 · 28/12** — **Đã ghép nhóm xe và hãng, cần rà liên kết.** Hoàn banner, khối danh mục, hãng, mới, nổi bật, bán chạy và theo danh mục. Gắn thẻ vào trang DH. Chừa chỗ cho chat trên màn hình nhỏ.
-- [ ] **FE-NH-5 · 31/12–02/01** — **Đã đọc dashboard, chờ đối chiếu A02.** Hiển thị kỳ lọc theo giờ Việt Nam, thu ròng theo ngày, đơn theo trạng thái, số đo tại thời điểm xem, hàng bán chạy, cảnh báo tồn và đơn cần xử lý. Đã kiểm tra trên Chrome với kỳ trống, kỳ hoàn tiền cho thu ròng âm và lỗi API. Còn đối chiếu với dữ liệu bàn giao chung.
+- [x] **FE-NH-1 · 20–21/12** — **Đã có khung React, điều hướng và bản dựng.** Khởi tạo web, lockfile, router công khai và admin, HTTP client, layout, điều hướng, component nhập liệu, thông báo, modal và mẫu loading, lỗi, rỗng. Hướng dẫn cách thêm một route.
+- [x] **FE-NH-2 · 22–24/12** — **Đã nối quản trị danh mục và thương hiệu.** Trang admin danh mục cha con và hãng có logo. Tạo, chi tiết, sửa, ẩn hiện, tìm, xác nhận xóa và giải thích khi bị chặn do dữ liệu liên quan.
+- [x] **FE-NH-3 · 25–27/12** — **Đã có lọc kết hợp, kiểm lại khi thay dữ liệu màu.** Đồng bộ từ khóa, danh mục, hãng, khoảng giá, màu, khung, bánh, còn hàng, sắp xếp và trang lên URL. Đổi tiêu chí về trang 1, loại phản hồi cũ, hiển thị giá đúng SKU.
+- [ ] **FE-NH-4 · 28/12** — **Trang chủ dùng API và có chat nổi.** Hoàn banner, khối danh mục, hãng, mới, nổi bật, bán chạy và theo danh mục. Gắn thẻ vào trang DH. Chừa chỗ cho chat trên màn hình nhỏ.
+- [ ] **FE-NH-5 · 31/12–02/01** — **Đã có doanh thu và biểu đồ, cần hoàn thiện lỗi ngày.** Hiển thị kỳ lọc theo giờ Việt Nam, thu ròng theo ngày, đơn theo trạng thái, số đo tại thời điểm xem, hàng bán chạy, cảnh báo tồn và đơn cần xử lý. Đã kiểm tra trên Chrome với kỳ trống, kỳ hoàn tiền cho thu ròng âm và lỗi API. Còn đối chiếu với dữ liệu bàn giao chung.
 
-- [ ] **FE-NH-6 · 25–27/12** — **Cần kiểm mạng chậm, thay lọc và Back.** Giữ trạng thái tìm trên URL và khóa truy vấn. Trì hoãn gõ khoảng 250 ms, hủy yêu cầu cũ và chỉ render kết quả của tiêu chí mới nhất. Đồng bộ nút Back, reset phân trang khi đổi lọc. Chia sẻ cách biểu diễn bộ lọc cho TK.
+- [ ] **FE-NH-6 · 25–27/12** — **Giữ kiểm tra đổi lọc nhanh, quay lại và mạng chậm.** Giữ trạng thái tìm trên URL và khóa truy vấn. Trì hoãn gõ khoảng 250 ms, hủy yêu cầu cũ và chỉ render kết quả của tiêu chí mới nhất. Đồng bộ nút Back, reset phân trang khi đổi lọc. Chia sẻ cách biểu diễn bộ lọc cho TK.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -284,7 +327,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Nguyễn Huỳnh qu
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
+**Kết quả hiện tại** · [Kiểm tra chung ngày 31/12 sau PR #38](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -292,7 +335,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-NH · A02, K04, K05 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Có biên bản 13 tiêu chí. Lỗi khoảng ngày đang hiển thị dưới form. Danh sách tìm được DH01-DEN-. | Kiểm lại số thu ròng, màn hình nhỏ và bộ lọc trên dữ liệu mới. |
+| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-NH | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | Dashboard, danh mục và thương hiệu gọi API 200. Biên 366 và 367 ngày đúng. | Gắn lỗi vào ô Đến ngày, thử đổi lọc nhanh và phối hợp tìm SKU. |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-NH · A02, K04, K05 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Có biên bản 13 tiêu chí. Lỗi khoảng ngày đang hiển thị dưới form. Danh sách tìm được DH01-DEN-. | Kiểm lại số thu ròng, màn hình nhỏ và bộ lọc trên dữ liệu mới. |
 | 20/12/2026 19:49 (UTC+7) | FE-NH-1 · Khung React dùng chung | [Hướng dẫn thêm route](../../web/README.md#5-thêm-một-route) và kiểm tra kết nối trên khung React hiện có | `0efff04` | `1ed5db5` (local) | Lint, build và 7/7 test đạt. Chrome mở được `/`, `/admin` và `/kiem-tra`. | Chờ duyệt |
 | 25/12/2026 · **Kiểm tra chung** | FE-NH-1, 3, 6 · K05 | Đối chiếu `0efff04`, `742a6a3` với danh sách xe | `7954182` | `7dcdc53` | Health 200, 6 bài tìm và lọc cục bộ đạt | Chờ API danh sách và phân trang |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-NH-1 đến FE-NH-6 · K04, K05, A02, A04, A05 | [Đối chiếu liên kết xe và phụ kiện với API chi tiết](#sau-6-pr) | `c274890` | `d6ff801` | 6 slug mẫu trả 404, giant-contend-3 trả 200. | Nối trang chủ, danh sách, phân loại và dashboard. |
@@ -311,6 +355,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
+| A02-12 · 31/12/2026 | Đọc bảng điều khiển và xem vị trí báo lỗi trong mã | Người dùng biết cần điều chỉnh ngày nào | API đúng giới hạn, cảnh báo còn dưới biểu mẫu | Còn sửa giao diện | [Kết quả chung](#hien-tai) |
 | FE-NH-T1 | — | — | — | Chưa chạy | — |
 | FE-NH-T2 | — | — | — | Chưa chạy | — |
 | FE-NH-T3 | — | — | — | Chưa chạy | — |

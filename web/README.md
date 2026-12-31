@@ -141,7 +141,7 @@ Mã nằm trong [src/features/payment](src/features/payment). Mở [http://local
 
 | Đường dẫn | Màn hình |
 | --- | --- |
-| `/thanh-toan/stripe` | Nhập mã đơn hoặc chọn đơn đang chờ thanh toán của tài khoản (`GET /orders`). Khi chạy mô phỏng có thêm nút tạo tình huống (mất phản hồi, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
+| `/thanh-toan/stripe` | Nhập mã đơn hoặc chọn đơn đang chờ thanh toán của tài khoản (`GET /orders`). Khi chạy mô phỏng có thêm nút tạo tình huống (mất phản hồi, Stripe chưa sẵn sàng 503, phiên hết hạn, tiền đến muộn, Stripe không trả lời) |
 | `/orders/:ma/payment` | Trạng thái đơn, hạn giữ hàng, nút mở Stripe Checkout, lịch sử từng lần trả và hoàn |
 | `/orders/:ma/payment-result` | `success_url` và `cancel_url` của Stripe. Chỉ đọc trạng thái từ BE, polling có giới hạn |
 | `/admin/payments`, `/admin/payments/:id` | Nằm trong khung quản trị, mục **Thanh toán**. Tìm mã Stripe, lọc, đối soát, cảnh báo lệch, hoàn toàn phần |

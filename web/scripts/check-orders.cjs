@@ -38,6 +38,8 @@ async function check(browser, origin, width) {
   const orders = new Map()
   const reviews = []
   const staleTransition = Promise.withResolvers()
+  const staleReview = Promise.withResolvers()
+  let holdNextReview = false
   const now = new Date().toISOString()
   const later = new Date(Date.now() + 60 * 60000).toISOString()
   const pageOf = data => ({ data, current_page: 1, last_page: 1 })
@@ -65,10 +67,15 @@ async function check(browser, origin, width) {
       if (path === '/reviews' && req.method() === 'POST') {
         const body = req.postDataJSON()
         logs.reviews.push(body.ma_chi_tiet_don_hang)
+        if (holdNextReview) {
+          holdNextReview = false
+          await staleReview.promise
+        }
         const order = orders.get('XD-TEST-2').order
         const item = order.dong.find(row => row.ma_chi_tiet_don_hang === body.ma_chi_tiet_don_hang)
         if (role !== 'user' || current !== order.ma_nguoi_dung) return send({}, 403)
-        if (order.trang_thai_don_hang !== 'da_giao' || !item || item.da_danh_gia) return send({}, 422)
+        if (order.trang_thai_don_hang !== 'da_giao' || !item) return send({}, 422)
+        if (item.da_danh_gia) return send({ code: 'DA_DANH_GIA', message: 'Bạn đã đánh giá sản phẩm này trong đơn hàng rồi.' }, 422)
         item.da_danh_gia = true
         const review = {
           ...body, ma_danh_gia: '2', ten_san_pham: item.ten_san_pham_luc_mua,
@@ -184,7 +191,15 @@ async function check(browser, origin, width) {
     await page.getByRole('radio', { name: /Người nhận 22/ }).check()
     await quote()
     assert.deepEqual(logs.quotes[1], { nguon: 'gio_hang', dong: [{ ma_chi_tiet_gio_hang: '11', so_luong: 1 }], ma_dia_chi: '22' })
-    assert.equal(await page.getByRole('radio', { name: /MoMo|nhận hàng/ }).count(), 0)
+    const methods = page.getByRole('radiogroup', { name: 'Phương thức thanh toán' })
+    const stripe = methods.getByRole('radio', { name: /Stripe/ })
+    assert.equal(await stripe.isChecked(), true)
+    assert.equal(await stripe.isEnabled(), true)
+    for (const value of ['cod', 'momo', 'bank']) {
+      const method = methods.locator(`input[value="${value}"]`)
+      assert.equal(await method.isDisabled(), true)
+      assert.equal(await method.isChecked(), false)
+    }
     assert.match(await page.locator('[aria-labelledby="order-summary-title"]').innerText(), /8\.520\.000/)
     await btn(page, 'Đặt hàng').evaluate((button) => { button.click(); button.click() })
     await seen(page, 'Chưa nhận được phản hồi. Kiểm tra kết nối rồi thử lại.')
@@ -200,7 +215,8 @@ async function check(browser, origin, width) {
     assert.deepEqual(logs.lookups, [{ current: '10', key: logs.orders[0].key }])
 
     await btn(page, 'Thanh toán qua Stripe').click()
-    await seen(page, 'Thanh toán Stripe tạm thời chưa sẵn sàng.')
+    await seen(page, 'Thanh toán Stripe tạm thời chưa sẵn sàng. Bạn có thể thử lại sau hoặc hủy đơn.')
+    await page.getByRole('link', { name: 'Xem hoặc hủy đơn' }).waitFor()
     assert.equal(await btn(page, 'Gửi lại yêu cầu thanh toán').count(), 0)
     assert.equal(await page.getByText(/Đang tự kiểm tra trạng thái/).count(), 0)
     await page.getByRole('link', { name: 'Xem đơn hàng' }).click()
@@ -276,6 +292,10 @@ async function check(browser, origin, width) {
     assert.ok((await staff.locator('.order-detail-totals').innerText()).includes(total))
     const reviewLink = (tab) => tab.locator('.order-detail-totals').getByRole('link', { name: 'Đánh giá', exact: true })
     assert.equal(await reviewLink(page).count(), 0)
+    await go(page, '/danh-gia/XD-TEST-2?item=1')
+    await seen(page, 'Chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã giao.')
+    assert.equal(await btn(page, 'Gửi đánh giá').count(), 0)
+    await go(page, '/don-hang/XD-TEST-2')
     second.dong[0].da_danh_gia = true
     second.dong.push({ ...second.dong[0], ma_chi_tiet_don_hang: '2', da_danh_gia: false })
     second.tam_tinh *= 2
@@ -296,20 +316,50 @@ async function check(browser, origin, width) {
     await page.getByText('Bạn đã đánh giá sản phẩm này.', { exact: false }).first().waitFor()
     assert.equal(await btn(page, 'Gửi đánh giá').count(), 0)
     await go(page, '/danh-gia/XD-TEST-2?item=999')
-    await page.getByText('Dòng đơn hàng này chưa thể đánh giá.', { exact: false }).first().waitFor()
+    await seen(page, 'Không tìm thấy dòng sản phẩm cần đánh giá trong đơn hàng này.')
     assert.equal(await btn(page, 'Gửi đánh giá').count(), 0)
-    await go(page, '/don-hang/XD-TEST-2')
-    await reviewLink(page).click()
+
+    owner = '20'
+    await go(page, '/danh-gia/XD-TEST-2?item=2')
+    await seen(page, 'Không thể tải đơn hàng để đánh giá.')
+    assert.equal(await btn(page, 'Gửi đánh giá').count(), 0)
+    owner = '10'
+
+    // Cả hai dòng đủ điều kiện, hai tab cùng gửi đánh giá cho dòng thứ hai.
+    second.dong[0].da_danh_gia = false
+    await go(page, '/danh-gia/XD-TEST-2')
+    const linePicker = page.getByRole('combobox', { name: 'Chọn sản phẩm cần đánh giá trong đơn' })
+    await linePicker.selectOption('2')
+    const staleReviewPage = await buyer.newPage()
+    staleReviewPage.setDefaultTimeout(6500)
+    await go(staleReviewPage, '/danh-gia/XD-TEST-2?item=2')
+    holdNextReview = true
+    const reviewRequest = (request) => request.method() === 'POST' && request.url().endsWith('/api/v1/reviews')
+    const staleReviewRequest = staleReviewPage.waitForRequest(reviewRequest)
+    await btn(staleReviewPage, 'Gửi đánh giá').click()
+    await staleReviewRequest
     await btn(page, 'Gửi đánh giá').click()
     await page.waitForURL('**/tai-khoan/danh-gia')
+
+    const duplicateResponse = staleReviewPage.waitForResponse((response) => reviewRequest(response.request()))
+    staleReview.resolve()
+    const duplicate = await duplicateResponse
+    assert.equal(duplicate.status(), 422)
+    assert.equal((await duplicate.json()).code, 'DA_DANH_GIA')
+    await staleReviewPage.getByText('Bạn đã đánh giá sản phẩm này.', { exact: false }).first().waitFor()
+    assert.equal(await btn(staleReviewPage, 'Gửi đánh giá').count(), 0)
+
     await go(page, '/don-hang/XD-TEST-2')
     await seen(page, 'Đã giao')
-    assert.equal(await reviewLink(page).count(), 0)
-    assert.deepEqual(logs.reviews, ['2'])
+    assert.equal(await reviewLink(page).count(), 1)
+    assert.equal(await reviewLink(page).getAttribute('href'), '/danh-gia/XD-TEST-2?item=1')
+    assert.deepEqual(logs.reviews, ['2', '2'])
+    assert.equal(reviews.length, 1)
     assert.deepEqual(errors, [])
-    console.log(width + ' px · XD-TEST-1 8.520.000đ, khôi phục đúng chủ và hủy · Hai admin xử lý 409 · Khách chỉ gửi đánh giá dòng 2')
+    console.log(width + ' px · Khôi phục và hủy đơn · Hai admin xử lý 409 · Hai tab đánh giá cùng dòng nhận 201 và 422')
   } finally {
     staleTransition.resolve()
+    staleReview.resolve()
     await Promise.all([buyer.close(), admin.close(), otherAdmin.close()])
   }
 }

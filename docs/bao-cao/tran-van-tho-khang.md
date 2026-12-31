@@ -7,18 +7,65 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Chat trang chủ và tư vấn đã ghép. Kiểm lệch SKU, giữ đúng ngữ cảnh và thay StaffChatDemo bằng luồng nhân viên thật. |
+| Trạng thái | **[Sau merge · 31/12/2026](#hien-tai)** · 7A, 7A.1 và 7B đã qua kiểm thử trên DB có nguồn đã duyệt. Còn tra SKU chưa đủ, hiển thị khi thiếu nguồn và màn nhân viên thật. |
 | Người duyệt đề xuất | Nguyễn Huỳnh (NH) |
 | Tên dùng trên nhánh | `thokhang` |
 | Nhánh FE | `featurefe/thokhang-chatapi` |
 | Commit và tiêu đề PR mẫu | `featurefe/thokhang-chatapi: Nối giao diện tư vấn với API Laravel` |
 | Giờ dự kiến | 17 giờ FE ở mức cơ sở, tổng hai repo 47–62 giờ |
-| Phối hợp trong buổi tới | Huỳnh đối chiếu tìm SKU, Đức Huy chốt dữ liệu. Minh Huy duyệt phiên và quyền truy cập chat của admin. |
+| Phối hợp trong buổi tới | Huỳnh và Đức Huy đối chiếu SKU, Quốc rà FAQ Stripe, Minh Huy kiểm quyền phiên. Đề nghị Đức Huy và Châu giữ bộ câu hỏi độc lập. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
 
-## Việc cần làm sau khi ghép develop · 30/12/2026
+## Chuyển từ tư vấn tự động sang nhân viên hỗ trợ · 31/12/2026
+
+**Kiểm tra chung trên develop** · [FE 91af4a5](https://github.com/ThoKhang/CNM/commit/91af4a59e3d78cc9103d9beb3c3479f73478a52c) · [BE a6e655f](https://github.com/ThoKhang/CNM-be/commit/a6e655f085c46e37d5db46f7a15f3978d36444bd) · [Sáu mã việc FE](#pham-vi) · [Nhật ký](#bao-cao)
+
+**Ước tính chung FE và BE · 53,1%**. Trong 16 yêu cầu có 7 mục đã có luồng chính, 3 mục một phần và 6 mục chưa tích hợp. Mỗi mục một phần tính 0,5 điểm. Đây là kết quả rà soát kỹ thuật, chưa thay thế nghiệm thu.
+
+**Còn một phần** · K12-04, K12-05, K12-07. **Chưa tích hợp** · K12-11 và A13-01 đến A13-05.
+
+### Đã hoàn thành và kiểm chứng
+
+- [x] [FE #37](https://github.com/ThoKhang/CNM/pull/37) hỗ trợ mở [chat ngay trang chủ](../../web/src/features/support/HomeChat.tsx), giữ nháp, thu nhỏ khi chờ, xem xe 3D và mở lại đúng phiên. Đã kiểm cả trang tư vấn, chọn theo thứ tự, chiều cao và đổi ngân sách.
+- [x] 7A, 7A.1 và 7B đều đạt sau khi tái lập 137 mã nguồn công khai trên DB thử. Đã thử gửi lại sau mất phản hồi, hai tab, xóa bộ nhớ và cách ly khách. Kết quả này chưa đo Gemini sinh câu trả lời trực tiếp.
+
+### Lỗi và việc chưa hoàn thành
+
+Khi chỉ có nguồn nháp, 7B thiếu liên kết và 7A.1 thiếu căn cứ về cỡ. Tiền tố `DH01-DEN-` chưa ra gợi ý như trang danh sách. `/admin/tro-chuyen` vẫn dùng [StaffChatDemo](../../web/src/features/support/StaffChatDemo.tsx). Chưa có luồng khách yêu cầu hỗ trợ và nhân viên trả lời thật.
+
+### Các bước xử lý
+
+1. **FE-TK-3.** Thử cùng câu hỏi ở trang chủ và `/tu-van`. Khi thiếu bảng cỡ, giữ ngân sách và chiều cao, nói rõ giới hạn, không khẳng định xe vừa người. Khi người dùng nhập một phần SKU, hiển thị danh sách chọn hoặc hỏi lại theo kết quả BE. Không tự gán màu hoặc cỡ.
+
+2. **FE-TK-4.** Thêm nút yêu cầu nhân viên và hiển thị trạng thái chờ, đã có nhân viên, đã đóng. Trong [useChat](../../web/src/features/support/useChat.ts) và [conversation](../../web/src/features/support/conversation.ts), tách việc nhận xác nhận gửi tin khỏi việc phải có tin bot. Tôn trọng `chi_doc`, vô hiệu hóa gửi khi phiên đã đóng.
+
+3. Thay màn mẫu bằng danh sách phiên, tìm theo người dùng, lịch sử, nhận phiên và trả lời. Hiển thị rõ khi admin khác đã nhận. Gộp theo mã tin, dừng tải định kỳ khi rời trang và hủy phản hồi cũ khi đổi tài khoản.
+
+4. **FE-TK-5 và 6.** Thử hai admin nhận cùng lúc, khách ở hai tab, gửi lại khi mất mạng, chuyển phiên khi bot đang trả lời và đóng trước khi nhận phản hồi. Không lẫn lịch sử, không có tin trùng hoặc bot chen ngang.
+
+### Kiểm tra lại và báo cáo
+
+Bổ sung ca nhân viên vào [chat.test.mjs](../../web/tests/chat.test.mjs). Hai lệnh Chrome bên dưới cần web 5173 và một Laravel thử riêng có danh mục cùng nguồn đã duyệt. Cổng 8186 là ví dụ, máy chủ thử của đợt này đã dừng. Không nhắm script ghi tin vào DB dùng chung.
+
+Tại `CNM/web`, chạy các lệnh sau. Kịch bản trình duyệt cần Chrome và `playwright-core`.
+
+```powershell
+node --test tests/chat.test.mjs
+node scripts/check-chat-budget.cjs http://localhost:5173 http://localhost:8186
+node scripts/check-home-chat.cjs http://localhost:5173 http://localhost:8186
+```
+
+Ghi thêm vào [nhật ký](#bao-cao) mã việc, PR hoặc SHA hai repo, dữ liệu thử, kết quả mong đợi và thực tế, minh chứng đã che thông tin riêng và phần còn vướng. Chỉ tự xác nhận các ca đã chạy.
+
+---
+
+<a id="kiem-tra-3012"></a>
+
+## Lịch sử rà soát develop · 30/12/2026
+
+> Các số liệu và ô việc dưới đây thuộc lần kiểm tra trước. Dùng [kết quả sau khi ghép PR #38](#hien-tai) để xác định việc cần làm tiếp.
 
 **Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
 
@@ -59,7 +106,7 @@ Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặ
 
 ---
 
-> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [kết quả mới nhất](#hien-tai) để xác định thứ tự xử lý.
 
 
 ## 7B · Chat ngay trên trang chủ · 30/12/2026
@@ -252,7 +299,7 @@ Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-c
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [kết quả mới nhất](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -308,14 +355,14 @@ NH chừa vùng widget, MH cung cấp trạng thái phiên, DH cung cấp URL v�
 
 ## Việc phải giao tại FE
 
-Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả [7A trên nhánh FE](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [ ] **FE-TK-1 · 20–22/12** — **Đã gửi tin qua API bằng nút và phím Enter.** Đã thử màn hình nhỏ, trạng thái chờ, lỗi và gửi lại. Cần hoàn thiện khung chat dùng chung và kiểm tra điều hướng bằng bàn phím.
-- [ ] **FE-TK-2 · 25–28/12** — **Đã nối phiên và lịch sử.** Đã thử phân trang, giữ UUID, gộp tin theo ID, xóa bộ nhớ và đổi tài khoản. Cần thử quản lý danh sách dài và bộ lọc trên toàn bộ lịch sử.
-- [ ] **FE-TK-3 · 29–30/12** — **Đã hiện SKU, giá, tình trạng hàng, nguồn và đường dẫn biến thể theo API.** Cần bổ sung xem nguồn chi tiết, liên kết mô hình 3D nếu có, kiểm tra cỡ còn thiếu và luồng tra đơn riêng.
-- [ ] **FE-TK-4 · 31/12–02/01** — **Chưa có luồng chuyển nhân viên thật.** Yêu cầu nhân viên, nhãn chờ, admin tìm và nhận phiên, trả lời trực tiếp, đóng phiên. Chặn bot chen lời, polling có dừng, xử lý timeout, 429 và retry.
-- [ ] **FE-TK-5 · 03–06/01** — **Đã thử trên Chrome với khách và hai tài khoản cục bộ.** Cần kiểm tra trên máy mới, ghi SHA sau khi commit và gửi minh chứng đã che dữ liệu cho Châu.
-- [ ] **FE-TK-6 · 27/12–04/01** — **Đã gửi hai phiên bản, hiện tiêu chí và bỏ phản hồi cũ khi chuyển phiên.** Cần cho sửa riêng từng tiêu chí, đo thời gian đến kết quả có ích đầu tiên và đến khi hoàn tất.
+- [ ] **FE-TK-1 · 20–22/12** — **Đã có trang tư vấn và khung chat nổi dùng chung.** Kiểm lại điều hướng bàn phím, gửi lại, trạng thái chờ và thu nhỏ khi có tin mới ở cả trang chủ và trang tư vấn.
+- [ ] **FE-TK-2 · 25–28/12** — **Đã có lịch sử, đồng bộ tin và khôi phục khi gửi lại.** Đã thử phân trang, giữ UUID, gộp tin theo ID, xóa bộ nhớ và đổi tài khoản. Cần thử quản lý danh sách dài và bộ lọc trên toàn bộ lịch sử.
+- [ ] **FE-TK-3 · 29–30/12** — **Đã có thẻ xe và trích dẫn, cần phân biệt thiếu nguồn với không có xe.** Cần bổ sung xem nguồn chi tiết, liên kết mô hình 3D nếu có, kiểm tra cỡ còn thiếu và luồng tra đơn riêng.
+- [ ] **FE-TK-4 · 31/12–02/01** — **Chưa nối luồng nhân viên thật.** Yêu cầu nhân viên, nhãn chờ, admin tìm và nhận phiên, trả lời trực tiếp, đóng phiên. Chặn bot chen lời, polling có dừng, xử lý timeout, 429 và retry.
+- [ ] **FE-TK-5 · 03–06/01** — **Đã thử hai tab và cách ly khách, còn kiểm quyền nhận phiên của nhân viên.** Cần kiểm tra trên máy mới, ghi SHA sau khi commit và gửi minh chứng đã che dữ liệu cho Châu.
+- [ ] **FE-TK-6 · 27/12–04/01** — **Đã giữ tiêu chí nhiều lượt, còn kiểm chuyển chế độ và độ trễ.** Cần cho sửa riêng từng tiêu chí, đo thời gian đến kết quả có ích đầu tiên và đến khi hoàn tất.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -346,7 +393,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trần Văn Thọ K
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
+**Kết quả hiện tại** · [Kiểm tra chung ngày 31/12 sau PR #38](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -354,7 +401,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-TK · K12, A13 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Kịch bản Chrome 7A.1 và 7B đạt trên máy thử. Tiền tố DH01-DEN- cho kết quả khác danh sách xe. | Kiểm lại ca truy vấn và xây dựng chuyển nhân viên. Chưa đo Gemini thật. |
+| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-TK | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | 7A, 7A.1 và 7B đạt với 137 nguồn công khai thử. | Nối K12-11 và A13, bổ sung ca thiếu cỡ và tiền tố SKU. |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-TK · K12, A13 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Kịch bản Chrome 7A.1 và 7B đạt trên máy thử. Tiền tố DH01-DEN- cho kết quả khác danh sách xe. | Kiểm lại ca truy vấn và xây dựng chuyển nhân viên. Chưa đo Gemini thật. |
 | 25/12/2026 · **Kiểm tra chung** | FE-TK-1, 5 · K12, A13 | Đã tích hợp FE, cập nhật hướng dẫn ở `a68cc9b` | `7954182` | `7dcdc53` | 40/40 bài FE đạt. Đã xem 82 đường dẫn ở hai cỡ. Chat dùng kịch bản | Nối phiên và nguồn, đo T4 |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-TK-1 đến FE-TK-6 · K12, A13, B04, B06 | [Rà màn tư vấn, lịch sử và hỗ trợ trực tiếp](#sau-6-pr) | `c274890` | `d6ff801` | Câu trả lời và phiên còn lấy từ dữ liệu mẫu. | Ghép API phiên trước, sau đó thẻ SKU, nguồn, chuyển nhân viên và đo. |
 | 28/12/2026 · [Tổng hợp từ mã và kiểm thử](#moc-2812) | FE-TK-1, 2, 4 · K12, A13 | Có khung tư vấn, lịch sử, thẻ xe và màn nhân viên. Đối chiếu tích hợp sau khi BE đã có phiên. | [#13](https://github.com/ThoKhang/CNM/pull/13) · `5aae155` và `cdebafb` | BE `7fc40ba` + dữ liệu 3D cục bộ | [Chat](../../web/src/features/support/Chat.tsx) còn đọc dữ liệu mẫu, chưa gọi API lịch sử. | 29/12 nối tạo phiên, gửi và đọc tin. |
@@ -371,6 +419,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
+| 7A đến 7B · 31/12/2026 | Chạy chat khi chỉ có nháp rồi tái lập 137 mã công khai | Có nguồn hợp lệ và tư vấn đúng điều kiện | Thiếu nguồn khi toàn nháp, cả ba kịch bản đạt sau khi tái lập | Đạt với dữ liệu đã duyệt | [Kết quả chung](#hien-tai) |
 | FE-TK-T1 · 30/12/2026 | Chrome 1366, 360 và 320 px. Hỏi xe đi học dưới 7 triệu, cao 175 cm, xem xe ngoài mức giá. | Giữ tiêu chí, mở đúng mẫu 3D và đoạn nguồn, không kết luận vừa cỡ khi thiếu bảng. | Đi Học 01 mở đúng phòng 3D, nguồn Giant Escape 3 hiện khung M. Mô phỏng nguồn 404 không hiện đoạn cũ. | Đạt trên dữ liệu thử | [7B](../../web/scripts/check-home-chat.cjs) · [7A.1](../../web/scripts/check-chat-budget.cjs) |
 | FE-TK-T2 | — | — | — | Chưa chạy | — |
 | FE-TK-T3 | — | — | — | Chưa chạy | — |

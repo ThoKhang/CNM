@@ -7,18 +7,62 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Đăng nhập khách và admin chạy với Laravel. Kịch bản check-auth còn lệch quy tắc 403 và số lần gọi /me. |
+| Trạng thái | **[Sau merge · 31/12/2026](#hien-tai)** · Đăng nhập mật khẩu đạt với khách và admin. Kiểm thử 403 còn sai kỳ vọng. OAuth thật và liên kết qua thư cần kiểm lại. |
 | Người duyệt đề xuất | Trương Ngọc Châu (NC) |
 | Tên dùng trên nhánh | `minhhuy` |
 | Nhánh FE mẫu | `featurefe/minhhuy-phientaikhoan` |
 | Commit và tiêu đề PR mẫu | `featurefe/minhhuy-phientaikhoan: Kiểm tra phiên tài khoản và liên kết email` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 45–59 giờ |
-| Phối hợp trong buổi tới | Châu kiểm liên kết tài khoản và lỗi hồ sơ. Công Huy kiểm đổi phiên hai tab và lịch sử đơn theo người dùng. |
+| Phối hợp trong buổi tới | Minh Huy phụ trách xác thực, thử Mailtrap và cơ chế gửi lại. Châu phụ trách thư thật. Cùng Công Huy kiểm lịch sử đơn. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
 
-## Việc cần làm sau khi ghép develop · 30/12/2026
+## Sửa kiểm thử phiên và xác minh đăng nhập ngoài · 31/12/2026
+
+**Kiểm tra chung trên develop** · [FE 91af4a5](https://github.com/ThoKhang/CNM/commit/91af4a59e3d78cc9103d9beb3c3479f73478a52c) · [BE a6e655f](https://github.com/ThoKhang/CNM-be/commit/a6e655f085c46e37d5db46f7a15f3978d36444bd) · [Sáu mã việc FE](#pham-vi) · [Nhật ký](#bao-cao)
+
+**Ước tính chung FE và BE · 84,8%**. Trong 33 yêu cầu có 23 mục đã có luồng chính, 10 mục một phần và 0 mục chưa tích hợp. Mỗi mục một phần tính 0,5 điểm. Đây là kết quả rà soát kỹ thuật, chưa thay thế nghiệm thu.
+
+**Còn một phần** · K01-04 đến K01-09, K02-04, K02-05, A03-08, H01-10.
+
+### Đã hoàn thành và kiểm chứng
+
+- [x] Đăng nhập khách và admin bằng mật khẩu, đọc lại `/me` qua Laravel thành công. Quản trị tài khoản đạt các ca mô phỏng trên Chrome, gồm màn hình nhỏ.
+- [x] Khi chạy tách nhóm, đăng ký, xác minh, gửi lại thư, đặt lại mật khẩu và `checkSocialAndPassword` đạt trên API mô phỏng.
+
+### Lỗi và việc chưa hoàn thành
+
+[check-auth.cjs](../../web/scripts/check-auth.cjs#L734) chờ về đăng nhập khi gỡ Google trả 403 thiếu mã. Ứng dụng kiểm lại `/me` được 200, giữ trang tài khoản và báo thiếu quyền. Dòng 78 cũng chờ đăng xuất khi mã là `KHONG_CO_QUYEN`. Dòng 224 nhận thêm `me` sau `csrf, login`. Đây là lỗi kiểm thử đã tái hiện, chưa có bằng chứng đăng nhập mật khẩu hỏng.
+
+### Các bước xử lý
+
+1. **FE-MH-5 và 6.** Tách dữ liệu giả theo [quy tắc phiên](../../web/src/lib/http/ApiError.ts#L21). Với 401, yêu cầu đăng nhập lại. Với 403 `KHONG_CO_QUYEN`, giữ phiên và hiện lỗi tại thao tác. Dùng mã khóa tài khoản thực tế từ BE cho ca khóa, kiểm cả hai tab.
+
+2. **FE-MH-1 và 2.** Với 403 thiếu mã, thử `/me` lần lượt trả 200, 401 và lỗi mạng. Ở dòng 224, theo dõi riêng số POST đăng nhập và số GET xác minh. Đảm bảo chỉ đăng nhập một lần. Chạy hai nhánh BroadcastChannel và storage, giữ kiểm tra đường dẫn quay về.
+
+3. **FE-MH-2 đến 4.** Thử đăng nhập, liên kết và gỡ Google/Facebook bằng tài khoản thử khi có cấu hình. Mở thư xác minh và đặt lại mật khẩu trong Mailtrap, kiểm liên kết hết hạn. Ở [chi tiết tài khoản](../../web/src/features/admin-users/AdminUserDetailModal.tsx#L31), thêm cách xem tiếp đúng chủ khi người dùng có hơn 5 đơn.
+
+### Kiểm tra lại và báo cáo
+
+Chạy toàn bộ script từ đầu đến cuối. Khi thiếu quyền, đăng nhập vẫn còn. Khi phiên hết hạn hoặc tài khoản bị khóa, cả hai tab ngừng hiện dữ liệu riêng. Thử người dùng có 0, 5 và 6 đơn.
+
+Tại `CNM/web`, chạy các lệnh sau. Kịch bản trình duyệt cần Chrome và `playwright-core`.
+
+```powershell
+node scripts/check-auth.cjs
+node scripts/check-admin-users.cjs
+```
+
+Ghi thêm vào [nhật ký](#bao-cao) mã việc, PR hoặc SHA hai repo, dữ liệu thử, kết quả mong đợi và thực tế, minh chứng đã che thông tin riêng và phần còn vướng. Chỉ tự xác nhận các ca đã chạy.
+
+---
+
+<a id="kiem-tra-3012"></a>
+
+## Lịch sử rà soát develop · 30/12/2026
+
+> Các số liệu và ô việc dưới đây thuộc lần kiểm tra trước. Dùng [kết quả sau khi ghép PR #38](#hien-tai) để xác định việc cần làm tiếp.
 
 **Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
 
@@ -65,7 +109,7 @@ Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặ
 
 ---
 
-> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [kết quả mới nhất](#hien-tai) để xác định thứ tự xử lý.
 
 <a id="ra-soat-2912"></a>
 
@@ -200,7 +244,7 @@ Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-c
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [kết quả mới nhất](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -301,14 +345,14 @@ NH giao HTTP client và router 20/12. NC giữ trang hồ sơ. Giao cho NC khố
 
 ## Việc phải giao tại FE
 
-Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả rà soát sau [BE #44](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [ ] **FE-MH-1 · 20–21/12** — **Đã đọc phiên và điều hướng theo vai trò.** Định nghĩa AuthProvider hoặc hook đọc /me. Có trạng thái chưa biết phiên, khách, user, admin. Chuyển hướng lại đúng trang và giữ SKU sau đăng nhập.
-- [ ] **FE-MH-2 · 22–24/12** — **Đã đăng nhập, đăng xuất, còn kiểm OAuth thật.** Làm form định danh username hoặc email, mật khẩu, nút Google và Facebook. Xử lý callback thành công, từ chối, thiếu email, sai quyền. Tạo cổng admin, thoát, gắn form hồ sơ NC và đổi mật khẩu.
-- [ ] **FE-MH-3 · 25–26/12** — **Đã có biểu mẫu, chờ thử liên kết hộp thư.** Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
-- [ ] **FE-MH-4 · 27–28/12** — **Đã mở quản trị thật và kiểm thao tác mô phỏng.** Trang quản trị tìm, lọc theo vai trò và trạng thái, xem chi tiết và đơn của đúng khách, tạo, sửa, khóa, mở và vô hiệu hóa theo quyết định B02. Có bước xác nhận.
-- [ ] **FE-MH-5 · 02/01** — **Cần sửa kiểm thử 403 và chuỗi đọc phiên.** Khi hết phiên hoặc bị khóa, xóa cache cá nhân và điều hướng an toàn. Kiểm giao diện lỗi 401, 403, 419, 422, 429 trên máy nhỏ.
-- [ ] **FE-MH-6 · 24–28/12** — **Đã thử hai tab và đổi chủ checkout, còn khóa giữa phiên.** Tách trạng thái chưa biết phiên, đang xác minh, hợp lệ, hết hạn và tài khoản bị khóa. Phát tín hiệu đăng xuất giữa các tab, không truyền cookie hoặc token. Khi nhận tín hiệu, hủy yêu cầu cũ, xóa cache và quay về đăng nhập. Cho phép gửi lại thư trong giới hạn server trả về.
+- [ ] **FE-MH-1 · 20–21/12** — **Đã có đọc phiên và điều hướng theo vai trò.** Định nghĩa AuthProvider hoặc hook đọc /me. Có trạng thái chưa biết phiên, khách, user, admin. Chuyển hướng lại đúng trang và giữ SKU sau đăng nhập.
+- [ ] **FE-MH-2 · 22–24/12** — **Đã đăng nhập, đăng xuất bằng mật khẩu. Chưa thử OAuth ngoài.** Làm form định danh username hoặc email, mật khẩu, nút Google và Facebook. Xử lý callback thành công, từ chối, thiếu email, sai quyền. Tạo cổng admin, thoát, gắn form hồ sơ NC và đổi mật khẩu.
+- [ ] **FE-MH-3 · 25–26/12** — **Biểu mẫu đã chạy trên mô phỏng, còn kiểm đường dẫn trong thư.** Đăng ký, xác minh, gửi lại có đếm thời gian, quên và đặt lại. Nhúng danh sách nhà cung cấp, liên kết, gỡ có xác nhận. Cảnh báo nếu gỡ cách vào cuối.
+- [ ] **FE-MH-4 · 27–28/12** — **Đã có quản trị người dùng, lịch sử đang giới hạn năm đơn.** Trang quản trị tìm, lọc theo vai trò và trạng thái, xem chi tiết và đơn của đúng khách, tạo, sửa, khóa, mở và vô hiệu hóa theo quyết định B02. Có bước xác nhận.
+- [ ] **FE-MH-5 · 02/01** — **Cần sửa kiểm thử 403 và chuỗi GET sau đăng nhập.** Khi hết phiên hoặc bị khóa, xóa cache cá nhân và điều hướng an toàn. Kiểm giao diện lỗi 401, 403, 419, 422, 429 trên máy nhỏ.
+- [ ] **FE-MH-6 · 24–28/12** — **Đã xử lý đổi chủ, còn kiểm đồng bộ phiên bị khóa trên hai tab.** Tách trạng thái chưa biết phiên, đang xác minh, hợp lệ, hết hạn và tài khoản bị khóa. Phát tín hiệu đăng xuất giữa các tab, không truyền cookie hoặc token. Khi nhận tín hiệu, hủy yêu cầu cũ, xóa cache và quay về đăng nhập. Cho phép gửi lại thư trong giới hạn server trả về.
 
 ## Trách nhiệm đối chiếu với Word
 
@@ -341,7 +385,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Phạm Minh Huy qua
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
+**Kết quả hiện tại** · [Kiểm tra chung ngày 31/12 sau PR #38](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -349,7 +393,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-MH · K01, K02, A03, B02 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Đăng nhập và /me trả 200. Script dừng khi chờ chuyển hướng sau 403. Hai script quản trị người dùng đạt trên mô phỏng. | Phân biệt nguyên nhân 403, chạy lại toàn bộ script và OAuth thử. |
+| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-MH | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | Đăng nhập khách và admin đạt. Bài Chrome dừng ở dòng 734. | Sửa ba kỳ vọng, thử OAuth, thư và lịch sử trên 5 đơn. |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-MH · K01, K02, A03, B02 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Đăng nhập và /me trả 200. Script dừng khi chờ chuyển hướng sau 403. Hai script quản trị người dùng đạt trên mô phỏng. | Phân biệt nguyên nhân 403, chạy lại toàn bộ script và OAuth thử. |
 | 25/12/2026 · **Kiểm tra chung** | FE-MH-1, 2, 6 · K01, A01 | Đối chiếu giao diện và phiên tại `646b9a9` | `7954182` | `7dcdc53` | 5/5 test theme đạt. Chưa tạo phiên đăng nhập | Ghép `/me`, bảo vệ trang quản trị |
 | 27/12/2026 · **Kiểm tra chung** | FE-MH-1, 2, 3, 5, 6 · K01, A01 | Kiểm tra đăng nhập, phân quyền và chuyển sang thanh toán | #14 · `41d2179` | #12 · `14af319` | 52/52 test FE. Tái hiện sai xe qua giỏ và 404 đổi mật khẩu | Sửa giữ giỏ trước, ghép API tài khoản sau |
 | 27/12/2026 · **Kiểm tra chung sau 6 PR** | FE-MH-1 đến FE-MH-6 · K01, A01, A03, H04 | [Đọc phiên, luồng xác thực và màn quản trị tài khoản](#sau-6-pr) | `c274890` | `d6ff801` | Đăng nhập quản trị được 200. Trang người dùng chưa gọi API. | Ghép 6 API, thử nhiều tab và OAuth. |
@@ -367,6 +412,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
+| Phiên và quyền · 31/12/2026 | Gỡ Google trả 403 không mã, sau đó `/me` trả 200 | Giữ phiên và báo lỗi thao tác | Ở lại trang tài khoản, bài thử chờ về đăng nhập | Lỗi kỳ vọng | [Kết quả chung](#hien-tai) |
 | FE-MH-T1 · 25/12/2026 | Đăng nhập lại sau khi có API và kiểm tra nút Quay lại | Theo T1 ở trên | Chưa tạo được phiên từ giao diện mẫu | Kiểm tra một phần | Xem kết quả chung |
 | FE-MH-T2 | — | — | — | Chưa chạy | — |
 | FE-MH-T3 · 25/12/2026 | Dùng phiên khách vào trang quản trị và thử khóa tài khoản | Theo T3 ở trên | Mở được trang mẫu, chưa thử với phiên thật | Kiểm tra một phần | Xem kết quả chung |

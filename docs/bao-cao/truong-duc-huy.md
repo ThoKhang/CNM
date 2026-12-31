@@ -7,18 +7,64 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Rà soát develop · 30/12/2026](#hien-tai)** · Chi tiết xe và phóng ảnh đã chạy. Quản trị kho, lịch sử và ảnh còn hiển thị dữ liệu mẫu dù đã có API. |
+| Trạng thái | **[Sau merge · 31/12/2026](#hien-tai)** · Đổi ảnh chính theo SKU đã chạy với dữ liệu mới. Còn ảnh nhỏ lặp, thiếu chấm màu, quản trị ảnh và kho dùng mẫu. |
 | Người duyệt đề xuất | Trần Công Huy (CH) |
 | Tên dùng trên nhánh | `duchuy` |
 | Nhánh FE mẫu | `featurefe/duchuy-quanlysanpham` |
 | Commit và tiêu đề PR mẫu | `featurefe/duchuy-quanlysanpham: Đọc và cập nhật sản phẩm quản trị qua API` |
 | Giờ dự kiến | 18 giờ FE ở mức cơ sở, tổng hai repo 35–46 giờ |
-| Phối hợp trong buổi tới | Cùng Công Huy kiểm giữ và trả hàng. Huỳnh kiểm bộ lọc. Khang dùng cùng SKU, màu và trạng thái bán khi đối chiếu chat. |
+| Phối hợp trong buổi tới | Công Huy đối chiếu sổ kho. Huỳnh kiểm thẻ xe và bộ lọc. Khang kiểm thông tin SKU và bảng cỡ Trek. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
 <a id="hien-tai"></a>
 
-## Việc cần làm sau khi ghép develop · 30/12/2026
+## Hoàn thiện ảnh theo biến thể và nối quản trị kho · 31/12/2026
+
+**Kiểm tra chung trên develop** · [FE 91af4a5](https://github.com/ThoKhang/CNM/commit/91af4a59e3d78cc9103d9beb3c3479f73478a52c) · [BE a6e655f](https://github.com/ThoKhang/CNM-be/commit/a6e655f085c46e37d5db46f7a15f3978d36444bd) · [Sáu mã việc FE](#pham-vi) · [Nhật ký](#bao-cao)
+
+**Ước tính chung FE và BE · 82,3%**. Trong 48 yêu cầu có 31 mục đã có luồng chính, 17 mục một phần và 0 mục chưa tích hợp. Mỗi mục một phần tính 0,5 điểm. Đây là kết quả rà soát kỹ thuật, chưa thay thế nghiệm thu.
+
+**Còn một phần** · K06-01, K06-06, A07-06, A08-01 đến A08-06, A09-01 đến A09-08.
+
+### Đã hoàn thành và kiểm chứng
+
+- [x] [BE #52](https://github.com/ThoKhang/CNM-be/pull/52) đã gán ảnh theo SKU. Với dữ liệu đã nạp, Giant Defy Advanced 2 đổi đúng ảnh chính từ `img1` cho GDF2-A-M đen sang `img3` cho GDF2-B-M đỏ. Kiểm phóng ảnh đạt tại 360, 768 và 1280 px.
+- [x] Đã có quản trị sản phẩm, biến thể và kiểm lựa chọn khi sửa sản phẩm. Trên DB thử có 39 SKU được gắn ảnh riêng. Máy phát triển chưa nạp phần liên kết ảnh lúc kiểm tra. Đây là tình trạng dữ liệu cục bộ.
+
+### Lỗi và việc chưa hoàn thành
+
+[gallery()](../../web/src/features/catalog/productSelection.ts#L67) nối ảnh SKU với ảnh chung. Bản đen lặp `img1`, bản đỏ còn kèm `img1`. Có 23 SKU trùng đường dẫn giữa hai nhóm. [ColorDot](../../web/src/features/catalog/ColorDot.tsx) chưa có chấm màu cho 23/31 tên màu đang bán. [Ảnh, kho và lịch sử](../../web/src/features/admin/Manage.tsx) vẫn dùng dữ liệu mẫu.
+
+### Các bước xử lý
+
+1. **FE-DH-1 và 3.** Chọn liên tiếp đen → đỏ → đen, kiểm ảnh chính, ảnh thu nhỏ và phóng to. Ưu tiên ảnh đúng SKU, khử trùng theo `duong_dan_anh`, đặt lại ảnh đang chọn khi đổi biến thể. Chỉ ghép thêm ảnh chung phù hợp. Nếu thiếu ảnh riêng, dùng ảnh chung đúng mẫu và ghi rõ ảnh minh họa.
+
+2. Bổ sung màu đã xác minh, kể cả màu phối như Đen phối kem. Luôn hiện tên khi chưa có mã màu. Đồng bộ thẻ danh sách, bộ chọn, URL `ma_bien_the` và ảnh trong [Product](../../web/src/features/catalog/Product.tsx#L193).
+
+3. **A08.** Thay `DemoProductImages` bằng GET và POST `/api/v1/admin/products/{product}/images`. Dùng PATCH và DELETE trên từng ID ảnh để đổi thứ tự, gán SKU, chọn ảnh chính và xóa sau xác nhận. Đọc lại từ API sau khi lưu.
+
+4. **FE-DH-4 đến 6.** Thay `Stock` bằng GET `/api/v1/admin/inventory`, hỗ trợ tìm và phân trang. Nhập hoặc điều chỉnh qua POST `/{variant}/movements` dưới đường dẫn này, đọc `/{variant}/history` rồi làm mới tồn. Khi mất phản hồi, kiểm lịch sử trước khi gửi lại.
+
+### Kiểm tra lại và báo cáo
+
+Thử SKU có ảnh riêng, ảnh lặp và chỉ có ảnh chung. Đối chiếu 2 tab khi nhập 2, giảm 1, giảm vượt tồn, mua và hủy. Không hiện số mẫu khi API lỗi. Lệnh kiểm ảnh cần web chạy ở cổng 5173 và dữ liệu mẫu.
+
+Tại `CNM/web`, chạy các lệnh sau. Kịch bản trình duyệt cần Chrome và `playwright-core`.
+
+```powershell
+node --test tests/product.test.mjs tests/adminVariantForm.test.mjs
+node scripts/check-product.cjs --images-only
+```
+
+Ghi thêm vào [nhật ký](#bao-cao) mã việc, PR hoặc SHA hai repo, dữ liệu thử, kết quả mong đợi và thực tế, minh chứng đã che thông tin riêng và phần còn vướng. Chỉ tự xác nhận các ca đã chạy.
+
+---
+
+<a id="kiem-tra-3012"></a>
+
+## Lịch sử rà soát develop · 30/12/2026
+
+> Các số liệu và ô việc dưới đây thuộc lần kiểm tra trước. Dùng [kết quả sau khi ghép PR #38](#hien-tai) để xác định việc cần làm tiếp.
 
 **Bản đã kiểm tra** · [FE 77d0f7e](https://github.com/ThoKhang/CNM/commit/77d0f7e91b0fcb96ca27398dfc5bda34e287bf02) · [BE 4dd5d5a](https://github.com/ThoKhang/CNM-be/commit/4dd5d5ab4edd21fd49f76081e5abbb1ff9d9d828) · [Phạm vi](#pham-vi) · [Ghi kết quả](#bao-cao)
 
@@ -57,7 +103,7 @@ Ghi thêm một dòng vào [nhật ký](#bao-cao) với mã yêu cầu, PR hoặ
 
 ---
 
-> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [việc cần làm ngày 30/12](#hien-tai) để xác định thứ tự xử lý.
+> **Lịch sử trước lần kiểm tra này** · Các ghi chú dưới đây phản ánh phiên bản tại thời điểm ghi. Dùng [kết quả mới nhất](#hien-tai) để xác định thứ tự xử lý.
 
 <a id="ra-soat-2912"></a>
 
@@ -195,7 +241,7 @@ Sau khi làm xong, ghi kết quả thực tế vào [báo cáo cá nhân](#bao-c
 <details>
 <summary>Lịch sử kiểm tra từ 25/12 đến trước đợt ghép 6 PR · Xem để đối chiếu</summary>
 
-Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [cập nhật ngày 29/12/2026](#hien-tai) để chọn việc tiếp theo.
+Các hướng dẫn trong phần này gắn với phiên bản cũ. Dùng [kết quả mới nhất](#hien-tai) để chọn việc tiếp theo.
 
 ## Phân công tại thời điểm 27/12/2026 · FE `0509d6d`
 
@@ -290,13 +336,13 @@ NH giao phân loại và router. CH cung cấp hai nút thêm giỏ, mua ngay. N
 
 ## Việc phải giao tại FE
 
-Ngày cạnh mã là lịch gốc. Phần in đậm ghi kết quả rà soát sau [BE #44](#hien-tai). Mỗi thành viên tự đánh dấu khi đủ minh chứng.
+Ngày cạnh mã là lịch gốc. Phần in đậm ghi [kết quả chung ngày 31/12](#hien-tai). Ô đánh dấu dành cho thành viên tự xác nhận sau khi có minh chứng.
 
-- [x] **FE-DH-1 · 21–23/12** — **Đã có chi tiết xe, script ảnh cần sửa dữ liệu.** Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
-- [ ] **FE-DH-2 · 24–25/12** — **Đã có quản trị mẫu và SKU, đã thử lựa chọn danh mục.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
-- [ ] **FE-DH-3 · 26–28/12** — **Đã mở ảnh chung, chưa có ảnh đúng từng SKU.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
-- [ ] **FE-DH-4 · 29/12** — **Kho đang dùng mẫu, cần nối API.** Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
-- [ ] **FE-DH-5 · 30/12** — **Chưa có bằng chứng hai trình duyệt mua SKU cuối.** Chạy mua và hủy trên hai tab cùng CH, tải lại tồn sau thay đổi. Ghi bằng chứng màn hình cho H03.
+- [x] **FE-DH-1 · 21–23/12** — **Chi tiết và phóng ảnh đã đạt trên ba kích thước.** Trang chi tiết theo slug, gallery có phóng ảnh, thông số, mô tả, hãng và xe liên quan. Định nghĩa trạng thái chọn SKU, ưu tiên ảnh riêng rồi ảnh chung.
+- [ ] **FE-DH-2 · 24–25/12** — **Đã có quản trị sản phẩm và biến thể.** Admin quản lý mẫu và SKU. Form giá, màu, khung, bánh, trạng thái bán, cờ nổi bật, lọc và phân trang. Không cho thao tác form giá sửa trực tiếp số tồn.
+- [ ] **FE-DH-3 · 26–28/12** — **Ảnh chính đổi theo SKU sau khi nạp dữ liệu. Còn ảnh lặp và thiếu chấm màu.** Đổi tổ hợp tự cập nhật giá, ảnh, tồn, số lượng hợp lệ. Ẩn kích cỡ không áp dụng. Gắn đánh giá và hai nút CH. Làm admin tải nhiều ảnh, tiến trình lỗi, chọn ảnh chính, đổi thứ tự và xóa.
+- [ ] **FE-DH-4 · 29/12** — **Màn kho còn dùng mẫu, cần nối API hiện có.** Trang kho tìm SKU, lọc hết và tồn thấp, nhập/điều chỉnh có lý do, bảng lịch sử số trước, thay đổi, số sau và mã đơn.
+- [ ] **FE-DH-5 · 30/12** — **Đã kiểm hủy trả tồn, còn kiểm hai người mua chiếc cuối trên giao diện.** Chạy mua và hủy trên hai tab cùng CH, tải lại tồn sau thay đổi. Ghi bằng chứng màn hình cho H03.
 - [ ] **FE-DH-6 · 25–29/12** — **Chưa nối lịch sử biến động thật.** Hiển thị tách biệt nhập, điều chỉnh thủ công và dòng giữ/trả từ đơn. Không thêm nút cho phép admin tự gửi lệnh giữ hoặc trả của đơn.
 
 ## Trách nhiệm đối chiếu với Word
@@ -330,7 +376,7 @@ Các mã dưới đây là trách nhiệm tổng thể của Trương Đức Huy
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
-**Kết quả hiện tại** · [Rà soát develop ngày 30/12 và hướng dẫn kiểm lại](#hien-tai). Dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả của mình sau khi sửa và kiểm thử.
+**Kết quả hiện tại** · [Kiểm tra chung ngày 31/12 sau PR #38](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
 
@@ -338,7 +384,8 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-DH · K06, A07, A08, A09 | [Đối chiếu sau merge](#hien-tai) | `77d0f7e` | `4dd5d5a` | Zoom đạt tại 360, 768 và 1280 px. Kho hiển thị 7 dòng và 4 dòng lịch sử, API có 129 SKU trên dữ liệu thử. | Nối kho và quản trị ảnh rồi kiểm dữ liệu sau khi tải lại. |
+| 31/12/2026 (UTC+7) | Kiểm tra chung · FE-DH | [Sau khi ghép PR #38](#hien-tai) | `91af4a5` | `a6e655f` | Đổi đúng ảnh chính cho hai màu trên DB thử. Phóng ảnh đạt 3 kích thước. | Bỏ ảnh lặp, bổ sung màu và nối ảnh, tồn, lịch sử với API. |
+| 30/12/2026 (UTC+7) | Kiểm tra chung · FE-DH · K06, A07, A08, A09 | [Đối chiếu sau merge](#kiem-tra-3012) | `77d0f7e` | `4dd5d5a` | Zoom đạt tại 360, 768 và 1280 px. Kho hiển thị 7 dòng và 4 dòng lịch sử, API có 129 SKU trên dữ liệu thử. | Nối kho và quản trị ảnh rồi kiểm dữ liệu sau khi tải lại. |
 | 25/12/2026 09:32 | FE-DH-1 · K06-01–11 và K06-13 | Chi tiết đọc API, gallery và chọn SKU | 81d3af7 + thay đổi DH cục bộ | b2c2a32 + thay đổi DH cục bộ | Chrome, xem dưới | Chờ ghép và duyệt, chưa tạo PR |
 | 25/12/2026 · **Kiểm tra chung** | FE-DH-1, 3 · K06 | Ghép `c74e5e6` qua `11fc21a` | `7954182` | `7dcdc53` | 3/3 bài đạt, đã thử ảnh và hai biến thể với API | Nối quản trị, giỏ và đánh giá |
 | 27/12/2026 · **Kiểm tra chung** | FE-DH-1, 2, 3, 4, 6 · K06, A06, H03 | Kiểm tra chi tiết, quản trị, giỏ và kho | `41d2179` | `14af319` gồm #14, #13 | Trang xe đạt ở 3 kích thước. Mẫu tạo qua API không hiện ở admin | Nối danh sách và form trước, phối hợp thử giỏ và kho |
@@ -355,6 +402,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
+| K06-01, K06-06 · 31/12/2026 | Đổi GDF2-A-M sang GDF2-B-M | Ảnh chính đúng màu, ảnh nhỏ không lặp | Ảnh chính đúng, bản đen lặp img1 | Đạt một phần | [Kết quả chung](#hien-tai) |
 | FE-DH-T1 · 25/12 | Chrome, M → L, thử ID 999 | Đổi giá, khóa mua | 6.400.000đ còn 1 → 7.200.000đ hết, ID sai không có nút mua | Đạt tự kiểm | [M](dh/1280.jpg) · [L](dh/102.jpg) |
 | FE-DH-T2 | — | — | — | Chưa chạy | — |
 | FE-DH-T3 | — | — | — | Chưa chạy | — |
