@@ -53,11 +53,13 @@ export function Studio({ selected, children }: { selected?: Bike; children?: Rea
             Chi tiết xe <ArrowUpRight size={18} />
           </Link>
         </div>
-        <div className="studio-model" data-reveal>
-          <Viewer bike={current} presets />
+        <div className="studio-model" data-reveal={selected ? true : undefined}>
+          <Viewer bike={current} presets scrollMotion={!selected} />
           <p>
             <Orbit size={17} /> Kéo để xoay 360°
-            <span className="mouse-guide">· Lăn chuột để thu phóng · Kéo chuột phải để di chuyển</span>
+            <span className="mouse-guide">
+              · {selected ? 'Lăn chuột' : 'Nhấn + / −'} để thu phóng · Kéo chuột phải để di chuyển
+            </span>
             <span className="touch-guide">· Chụm hai ngón để thu phóng</span>
           </p>
         </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Minus, Plus, RotateCcw, Rotate3D, Pause, Maximize, Minimize } from 'lucide-react'
+import { Box, Minus, Plus, RotateCcw, Rotate3D, Pause, Maximize, Minimize, Mouse } from 'lucide-react'
 import type { Bike } from '../catalog/sample'
 import type { mountScene } from './scene'
 
@@ -9,22 +9,42 @@ const angles = [
   { label: 'Chính diện', yaw: Math.PI / 2, pitch: 0.09 },
 ]
 
-export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolean }) {
+type ViewMode = 'manual' | 'scroll' | 'spin' | (typeof angles)[number]
+
+type ViewerProps = {
+  bike: Bike
+  presets?: boolean
+  scrollMotion?: boolean
+}
+
+export function Viewer({ bike, presets = false, scrollMotion = false }: ViewerProps) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [scene, setScene] = useState<ReturnType<typeof mountScene>>()
   const [error, setError] = useState(false)
-  const [spin, setSpin] = useState(false)
-  const [angle, setAngle] = useState<(typeof angles)[number] | null>(null)
+  const [mode, setMode] = useState<ViewMode>(scrollMotion ? 'scroll' : 'manual')
+  const [allowMotion, setAllowMotion] = useState(false)
   const [wide, setWide] = useState(false)
   const [retry, setRetry] = useState(0)
+  const canFollow = scrollMotion && allowMotion && !wide
+  const following = canFollow && mode === 'scroll'
+  const spin = mode === 'spin'
+  const angle = typeof mode === 'object' ? mode : null
+  useEffect(() => {
+    if (!scrollMotion) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setAllowMotion(!reduced.matches)
+    sync()
+    reduced.addEventListener('change', sync)
+    return () => reduced.removeEventListener('change', sync)
+  }, [scrollMotion])
   useEffect(() => {
     const surface = canvas.current!
     let active = true
     let view: ReturnType<typeof mountScene> | undefined
     const fail = () => {
       if (!active) return
-      setSpin(false)
+      setMode((current) => current === 'spin' ? 'manual' : current)
       setScene(undefined)
       setError(true)
       view?.dispose()
@@ -38,10 +58,7 @@ export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolea
         import('./scene')
           .then(({ mountScene }) => {
             if (!active) return
-            view = mountScene(surface, () => {
-              setSpin(false)
-              setAngle(null)
-            })
+            view = mountScene(surface, () => setMode('manual'))
             setScene(view)
           })
           .catch(fail)
@@ -59,6 +76,9 @@ export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolea
   useEffect(() => {
     scene?.select(bike)
   }, [scene, bike])
+  useEffect(() => {
+    scene?.followScroll(following)
+  }, [scene, following])
   useEffect(() => {
     scene?.spin(spin)
   }, [scene, spin])
@@ -82,28 +102,36 @@ export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolea
     }
   }
   function zoom(closer: boolean) {
-    setAngle(null)
+    if (!spin) setMode('manual')
     scene?.zoom(closer)
   }
   function reset() {
-    setSpin(false)
-    setAngle(null)
+    setMode('manual')
     scene?.reset()
   }
   return (
     <div className="bike-view" ref={host}>
       {presets && scene && !error && (
         <div className="viewer-angles" role="group" aria-label="Góc nhìn xe">
-          {angles.map(({ label, yaw, pitch }) => (
+          {canFollow && (
             <button
-              key={label}
-              aria-pressed={angle?.label === label}
-              onClick={() => {
-                setSpin(false)
-                setAngle({ label, yaw, pitch })
-              }}
+              className="viewer-scroll"
+              aria-label="Xoay theo cuộn"
+              aria-pressed={following}
+              title={following ? 'Dừng xoay theo cuộn' : 'Bật xoay theo cuộn'}
+              onClick={() => setMode(following ? 'manual' : 'scroll')}
             >
-              {label}
+              <Mouse size={16} aria-hidden="true" />
+              Theo cuộn
+            </button>
+          )}
+          {angles.map((view) => (
+            <button
+              key={view.label}
+              aria-pressed={angle === view}
+              onClick={() => setMode(view)}
+            >
+              {view.label}
             </button>
           ))}
         </div>
@@ -118,8 +146,7 @@ export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolea
         onKeyDown={(e) => {
           const key = e.key
           if (key.startsWith('Arrow')) {
-            setSpin(false)
-            setAngle(null)
+            setMode('manual')
             scene?.turn(
               key === 'ArrowLeft' ? -0.23 : key === 'ArrowRight' ? 0.23 : 0,
               key === 'ArrowDown' ? -0.16 : key === 'ArrowUp' ? 0.16 : 0,
@@ -163,10 +190,7 @@ export function Viewer({ bike, presets = false }: { bike: Bike; presets?: boolea
               title={spin ? 'Dừng xoay' : 'Tự xoay'}
               aria-label="Tự xoay"
               aria-pressed={spin}
-              onClick={() => {
-                setAngle(null)
-                setSpin(!spin)
-              }}
+              onClick={() => setMode(spin ? 'manual' : 'spin')}
             >
               {spin ? <Pause /> : <Rotate3D />}
             </button>
