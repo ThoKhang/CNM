@@ -3,6 +3,7 @@ import { ImageOff } from 'lucide-react'
 import { API_ORIGIN } from '../../../lib/http'
 import { ColorDot } from '../../catalog/ColorDot'
 import { imageUrl } from '../product-images/imageSupport'
+import type { MovementTarget } from './MovementModal'
 import { stockStates, type InventoryItem } from './types'
 
 function Thumbnail({ path }: { path: string | null }) {
@@ -18,7 +19,16 @@ function size(value: string) {
   return value === 'khong_ap_dung' ? '—' : value
 }
 
-export function InventoryTable({ items }: { items: InventoryItem[] }) {
+export function InventoryProduct({ item, details }: { item: InventoryItem; details?: boolean }) {
+  return <div className="inventory-product">
+    <Thumbnail key={item.anh_dai_dien} path={item.anh_dai_dien} />
+    <div>{item.ten_san_pham}<small>{item.ma_sku}</small>
+      {details && <div>{item.mau_sac} · Khung {size(item.kich_thuoc_khung)} · Bánh {size(item.kich_thuoc_banh)}</div>}
+    </div>
+  </div>
+}
+
+export function InventoryTable({ items, open }: { items: InventoryItem[]; open: (target: MovementTarget) => void }) {
   return <table aria-label="Tồn kho theo SKU">
     <thead><tr>
       <th scope="col">Sản phẩm / SKU</th>
@@ -26,14 +36,12 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
       <th scope="col">Tồn kho</th>
       <th scope="col">Trạng thái tồn</th>
       <th scope="col">Kinh doanh</th>
+      <th scope="col">Thao tác</th>
     </tr></thead>
     <tbody>{items.map(item => {
       const state = stockStates[item.trang_thai_ton]
       return <tr key={item.ma_bien_the} data-variant-id={item.ma_bien_the}>
-        <td><div className="inventory-product">
-          <Thumbnail key={item.anh_dai_dien} path={item.anh_dai_dien} />
-          <div>{item.ten_san_pham}<small>{item.ma_sku}</small></div>
-        </div></td>
+        <td><InventoryProduct item={item} /></td>
         <td>
           <ColorDot name={item.mau_sac} />{item.mau_sac}
           <small>Khung {size(item.kich_thuoc_khung)} · Bánh {size(item.kich_thuoc_banh)}</small>
@@ -45,6 +53,10 @@ export function InventoryTable({ items }: { items: InventoryItem[] }) {
           {!item.trang_thai_ban && <div>SKU ngừng bán</div>}
           {!item.trang_thai_ban_san_pham && <div>Sản phẩm ngừng bán</div>}
         </td>
+        <td><div className="inventory-actions">
+          <button className="link" onClick={() => open({ item, type: 'nhap_hang' })}>Nhập hàng</button>
+          <button className="link" onClick={() => open({ item, type: 'dieu_chinh' })}>Điều chỉnh tồn</button>
+        </div></td>
       </tr>
     })}</tbody>
   </table>

@@ -8,6 +8,8 @@ import { InventoryPaging } from './InventoryPaging'
 import { stockStates } from './types'
 import { ApiError } from '../../../lib/http'
 import { Heading } from '../Layout'
+import { MovementModal, type MovementTarget } from './MovementModal'
+import type { Movement } from './movement'
 import { InventoryTable } from './InventoryTable'
 import { inventoryQuery } from './queries'
 import './inventory.css'
@@ -25,6 +27,8 @@ function errorMessage(status: number) {
 }
 
 export function Inventory() {
+  const [target, setTarget] = useState<MovementTarget>()
+  const [receipt, setReceipt] = useState<Movement>()
   const [params, setParams] = useSearchParams()
   const { key } = useLocation()
   const filters = useMemo(() => readFilters(params), [params])
@@ -53,7 +57,7 @@ export function Inventory() {
   }, [changed, invalid, filters, q, setParams])
 
   const meta = data?.meta
-  if (!changed && meta && !error && !isFetching && !isPaused && meta.page > meta.last_page) {
+  if (!target && !changed && meta && !error && !isFetching && !isPaused && meta.page > meta.last_page) {
     return <Navigate replace to={{ search: filterParams({ ...filters, page: meta.last_page }).toString() }} />
   }
   const start = meta ? (meta.page - 1) * meta.per_page + 1 : 1
@@ -87,6 +91,18 @@ export function Inventory() {
         setParams({})
       }}><RotateCcw size={16} /> Xóa bộ lọc</button>
     </form>
+    {receipt && <div className="panel row movement-receipt" role="status">
+      <div>
+        <strong>Đã {receipt.loai_bien_dong === 'nhap_hang' ? 'nhập hàng' : 'điều chỉnh tồn'} cho {receipt.ma_sku} · {receipt.so_luong_truoc} → {receipt.so_luong_sau}</strong>
+        <div>Mã biến động #{receipt.ma_lich_su_ton_kho}</div>
+        {(error || isPaused) && <p>Giao dịch đã được ghi nhận. Chỉ tải lại danh sách, không gửi lại giao dịch.</p>}
+      </div>
+      <button className="icon-button" aria-label="Đóng thông báo" onClick={() => setReceipt(undefined)}><X size={16} /></button>
+    </div>}
+    {target && <MovementModal {...target} close={() => setTarget(undefined)} saved={result => {
+      setReceipt(result)
+      setTarget(undefined)
+    }} />}
     {invalid ? <p className="panel danger" role="alert">Từ khóa tối đa 280 ký tự.</p> :
       changed ? <p className="panel" role="status">Đang tìm kiếm…</p> :
       isPaused ? <p className="panel" role="status">Đang ngoại tuyến. Dữ liệu sẽ tải khi có kết nối.</p> :
@@ -101,7 +117,10 @@ export function Inventory() {
           {isFetching ? <span>Đang làm mới…</span> : meta.total > 0 &&
             <span>Trang {meta.page} / {meta.last_page}</span>}
         </div>
-        {data.data.length ? <InventoryTable items={data.data} /> :
+        {data.data.length ? <InventoryTable items={data.data} open={action => {
+          setReceipt(undefined)
+          setTarget(action)
+        }} /> :
           <p role="status">{filters.q ? 'Không tìm thấy SKU phù hợp.' : filtered ?
             'Không có sản phẩm thuộc trạng thái đã chọn.' : 'Chưa có SKU trong kho.'}</p>}
         {meta.total > 0 && <InventoryPaging meta={meta}

@@ -61,7 +61,7 @@ async function check(page, origin) {
   assert.match(await rows.nth(1).innerText(), /SKU ngừng bán/)
   assert.match(await rows.last().innerText(), /Sản phẩm ngừng bán/)
   assert.match(await rows.last().innerText(), /Còn hàng/)
-  assert.doesNotMatch(await main.innerText(), /khong_ap_dung|Nhập hàng|Xác nhận/)
+  assert.doesNotMatch(await main.innerText(), /khong_ap_dung|Xác nhận/)
   await main.getByLabel('Ảnh không khả dụng').nth(1).waitFor()
   await rows.first().locator('img').evaluate(img => img.decode())
   for (const width of [360, 768, 1024, 1280]) {
@@ -288,7 +288,9 @@ async function run() {
   try {
     const browser = await chromium.launch({ channel: 'chrome' })
     try {
-      await check(await browser.newPage(), 'http://127.0.0.1:' + server.httpServer.address().port)
+      const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+      await check(await browser.newPage(), origin)
+      await require('./check-inventory-movements.cjs')(await browser.newPage(), origin, item)
     } finally {
       await browser.close()
     }

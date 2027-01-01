@@ -20,13 +20,13 @@
   line-height: 1.5;
 }
 .inventory th:first-child {
-  width: 32%;
+  width: 26%;
 }
 .inventory th:nth-child(2) {
-  width: 24%;
+  width: 20%;
 }
 .inventory th:nth-child(3) {
-  width: 10%;
+  width: 9%;
 }
 .inventory-product {
   display: flex;
@@ -95,7 +95,7 @@
     height: auto;
     padding: 0;
   }
-  .inventory td:is(:first-child, :nth-child(2), :last-child) {
+  .inventory td:is(:first-child, :nth-child(2), :nth-child(5), :last-child) {
     grid-column: 1 / -1;
   }
   .inventory-count span {
@@ -148,5 +148,84 @@
   }
   .inventory .pagination .actions {
     justify-content: center;
+  }
+}
+
+.inventory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.inventory-actions button {
+  text-align: left;
+  font-size: 13px;
+  min-height: 32px;
+}
+.admin .inventory tbody tr {
+  cursor: default;
+}
+.movement-modal,
+.movement-receipt {
+  overflow-wrap: anywhere;
+}
+.movement-modal .inventory-product {
+  font-weight: 600;
+}
+.movement-modal .inventory-product small {
+  display: block;
+  color: var(--accent);
+  margin-block: 3px;
+}
+.movement-modal .inventory-product div div {
+  font-weight: 400;
+  font-size: 14px;
+}
+.movement-modal :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+}
+.movement-modal textarea {
+  resize: vertical;
+}
+.movement-preview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  font-size: 13px;
+  padding: 14px;
+  background: var(--ice);
+  border-radius: 8px;
+}
+.movement-preview strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.movement-modal .actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.movement-review {
+  background: #fff6e3;
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 14px;
+}
+.movement-review > div {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+@media (max-width: 480px) {
+  .movement-preview {
+    grid-template-columns: 1fr;
+  }
+  .movement-preview > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .movement-preview strong {
+    margin: 0;
   }
 }
