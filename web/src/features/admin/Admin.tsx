@@ -4,7 +4,8 @@ import { Dashboard } from './AdminDashboard'
 import { AdminProfile } from './Dashboard'
 import { ProductImages } from './product-images/ProductImages'
 import { Users } from './Manage'
-import { Inventory, InventoryHistoryPending } from './inventory/Inventory'
+import { Inventory } from './inventory/Inventory'
+import { InventoryHistory } from './inventory/InventoryHistory'
 import { Taxonomy } from './Taxonomy'
 import { ProductEditor } from './products/ProductEditor'
 import { Products } from './products/Products'
@@ -42,7 +43,7 @@ export default function Admin() {
         <Route path="bien-the" element={<Variants />} />
         <Route path="hinh-anh" element={<ProductImages />} />
         <Route path="kho" element={<Inventory />} />
-        <Route path="kho/lich-su" element={<InventoryHistoryPending />} />
+        <Route path="kho/lich-su" element={<InventoryHistory />} />
         <Route path="don-hang/:id?" element={isDemoCart ? <Sales /> : <AdminOrders />} />
         {/* DQ · A11: một nguồn dữ liệu duy nhất cho giao dịch và webhook Stripe. */}
         <Route path="payments" element={<AdminPaymentsPage />} />

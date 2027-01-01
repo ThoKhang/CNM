@@ -1,3 +1,4 @@
+import { HistoryLink } from './HistoryLink'
 import { useState } from 'react'
 import { ImageOff } from 'lucide-react'
 import { API_ORIGIN } from '../../../lib/http'
@@ -56,6 +57,7 @@ export function InventoryTable({ items, open }: { items: InventoryItem[]; open: 
         <td><div className="inventory-actions">
           <button className="link" onClick={() => open({ item, type: 'nhap_hang' })}>Nhập hàng</button>
           <button className="link" onClick={() => open({ item, type: 'dieu_chinh' })}>Điều chỉnh tồn</button>
+          <HistoryLink item={item} />
         </div></td>
       </tr>
     })}</tbody>

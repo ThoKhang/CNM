@@ -119,9 +119,11 @@ async function check(page, origin) {
     console.log('A09 · đối chiếu JSON Laravel', result.data.length, result.meta)
   }
 
-  const count = calls.length
   await page.goto(url + '/lich-su')
-  await main.getByText(/chưa khả dụng/).waitFor()
+  await main.getByText('Chọn SKU để xem lịch sử').waitFor()
+  await main.getByText('Xem lịch sử').first().waitFor()
+  assert.equal(calls.at(-1)[1], '/api/v1/admin/inventory')
+  const count = calls.length
   assert.equal(await rows.count(), 0)
   role = 'user'
   await page.goto(url)
@@ -290,6 +292,7 @@ async function run() {
     try {
       const origin = 'http://127.0.0.1:' + server.httpServer.address().port
       await check(await browser.newPage(), origin)
+      await require('./check-inventory-history.cjs')(await browser.newPage(), origin, sample.data)
       await require('./check-inventory-movements.cjs')(await browser.newPage(), origin, item)
     } finally {
       await browser.close()

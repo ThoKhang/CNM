@@ -10,6 +10,11 @@ export type Movement = {
   ma_lich_su_ton_kho: string
   ma_bien_the: string
   ma_sku: string
+  ten_san_pham: string | null
+  ma_don_hang: string | null
+  ma_hien_thi_don_hang: string | null
+  trang_thai_don_hang: string | null
+  ma_nguoi_thuc_hien: string | null
   loai_bien_dong: MovementType | 'giu_hang' | 'tra_hang'
   so_luong_truoc: number
   so_luong_thay_doi: number

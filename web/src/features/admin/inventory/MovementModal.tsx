@@ -1,3 +1,5 @@
+import { HistoryLink } from './HistoryLink'
+import { movementTime } from './history'
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Modal } from '../../../components/Modal'
@@ -31,13 +33,14 @@ function Review({ item, uncertain, resume }: {
       current.error || !valid ? <p>Không đọc được tồn mới nhất của SKU này.</p> :
         <p>Tồn mới nhất: <strong>{row.so_luong_ton}</strong></p>}
     {uncertain && <>
+      <HistoryLink item={item} />
       <strong>Biến động gần nhất của {item.ma_sku}</strong>
       {history.isPaused || history.isFetching ? <p>Đang đọc lịch sử…</p> : history.error ?
         <p>Không đọc được lịch sử. Hãy kiểm tra kết nối và thử lại.</p> :
         !history.data?.data.length ? <p>Chưa thấy biến động.</p> :
           history.data.data.map(entry => <div key={entry.ma_lich_su_ton_kho}>
             <strong>#{entry.ma_lich_su_ton_kho} · {entry.so_luong_truoc} → {entry.so_luong_sau}</strong>
-            <div>{new Date(entry.ngay_tao).toLocaleString('vi-VN')} · {entry.ten_nguoi_thuc_hien ?? 'Hệ thống'}</div>
+            <div>{movementTime(entry.ngay_tao)} · {entry.ten_nguoi_thuc_hien ?? '—'}</div>
             {entry.ghi_chu}
           </div>)}
       <small>Biến động cùng số lượng có thể thuộc giao dịch khác.</small>

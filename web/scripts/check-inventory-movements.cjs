@@ -94,6 +94,13 @@ module.exports = async function checkMovements(page, origin, fixture) {
   assert.equal(posts.length, 1)
   assert.deepEqual(posts[0].body, { loai_bien_dong: 'nhap_hang', so_luong_thay_doi: 5, ghi_chu: reason })
   await page.getByText('Không có sản phẩm thuộc trạng thái đã chọn.').waitFor()
+  async function checkSaved(delta) {
+    await receipt.getByText('Xem lịch sử').click()
+    const table = page.locator('.history-table')
+    await table.locator('tbody tr').first().getByText(delta, { exact: true }).waitFor()
+    await page.getByText('Quay lại kho').click()
+  }
+  await checkSaved('+5')
   await page.getByText('Xóa bộ lọc').click()
   await row.waitFor()
   await page.reload()
@@ -117,12 +124,14 @@ module.exports = async function checkMovements(page, origin, fixture) {
   await confirm.click()
   await receipt.getByText(/2 → 0/).waitFor()
   assert.equal(posts.at(-1).body.so_luong_thay_doi, -2)
+  await checkSaved('-2')
   await open('3', 'up')
   mode = 'lost'
   const before = posts.length
   await confirm.click()
   await modal.getByText(/Chưa xác định/).waitFor()
   await modal.getByText(/#3 · 0 → 3/).waitFor()
+  assert.ok((await modal.getByText('Xem lịch sử').getAttribute('href')).endsWith('ma_bien_the=' + id))
   await modal.getByText('Đọc lại dữ liệu').click()
   assert.equal(await confirm.count(), 0)
   assert.equal(posts.length, before + 1)

@@ -1,7 +1,8 @@
+import { HistoryLink } from './HistoryLink'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, RefreshCw, RotateCcw, X } from 'lucide-react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { SearchBox } from '../../../components/UI'
 import { filterParams, readFilters, validKeyword, type InventoryFilters } from './filters'
 import { InventoryPaging } from './InventoryPaging'
@@ -94,6 +95,7 @@ export function Inventory() {
     {receipt && <div className="panel row movement-receipt" role="status">
       <div>
         <strong>Đã {receipt.loai_bien_dong === 'nhap_hang' ? 'nhập hàng' : 'điều chỉnh tồn'} cho {receipt.ma_sku} · {receipt.so_luong_truoc} → {receipt.so_luong_sau}</strong>
+        <HistoryLink item={receipt} />
         <div>Mã biến động #{receipt.ma_lich_su_ton_kho}</div>
         {(error || isPaused) && <p>Giao dịch đã được ghi nhận. Chỉ tải lại danh sách, không gửi lại giao dịch.</p>}
       </div>
@@ -126,15 +128,5 @@ export function Inventory() {
         {meta.total > 0 && <InventoryPaging meta={meta}
           go={page => apply({ page })} resize={per_page => apply({ per_page })} />}
       </section>}
-  </>
-}
-
-export function InventoryHistoryPending() {
-  return <>
-    <Heading>Lịch sử biến động kho</Heading>
-    <div className="panel stack">
-      <p>Chức năng xem lịch sử biến động kho chưa khả dụng.</p>
-      <Link className="link" to="/admin/kho">Quay lại kho</Link>
-    </div>
   </>
 }
