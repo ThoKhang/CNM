@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { Crumb, Empty, SearchBox } from '../../components/UI'
 import { http } from '../../lib/http'
@@ -52,6 +52,18 @@ function filterText(key: string, value: string, categories: CategoryOption[], br
 
 export function Catalog({ accessories = false }: { accessories?: boolean }) {
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const latestParams = useRef(params)
+  useLayoutEffect(() => {
+    latestParams.current = params
+  }, [location.key, params])
+
+  function updateParams(next: URLSearchParams, replace = false) {
+    // Apply rapid edits to the latest selection while the router renders the new URL.
+    latestParams.current = next
+    setParams(next, { replace })
+  }
+
   const [show, setShow] = useState(false)
   const results = useRef<HTMLElement>(null)
   function viewResults() {
@@ -109,7 +121,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
   }
 
   function change(key: string, value: string, multiple = false) {
-    const next = new URLSearchParams(params)
+    const next = new URLSearchParams(latestParams.current)
     if (key !== 'page') next.delete('page')
     if (key === 'sort') next.delete('sap_xep')
     if (key === 'gia_den') next.delete('gia')
@@ -125,10 +137,10 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     } else if (value) next.set(key, value)
     else next.delete(key)
     const replace = shouldReplaceHistory(lastTyping, key)
-    setParams(next, { replace })
+    updateParams(next, replace)
   }
   function removeFilter(key: string, value: string) {
-    const next = new URLSearchParams(params)
+    const next = new URLSearchParams(latestParams.current)
     if (key === 'thuong_hieu' || key === 'thuong_hieu[]' || key === 'hang') {
       const target = value.trim().toLowerCase()
       const remaining = brandParams(next).getAll('thuong_hieu').filter((item) => item !== target)
@@ -139,7 +151,11 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     }
     next.delete('page')
     lastTyping.current = 0
-    setParams(next)
+    updateParams(next)
+  }
+  function clearFilters() {
+    lastTyping.current = 0
+    updateParams(new URLSearchParams())
   }
   const activeFilters: [string, string][] = [
     ...Array.from(params).filter(
@@ -180,7 +196,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
     <>
       <div className="row catalog-filter-heading">
         <h3><SlidersHorizontal size={18} /> Bộ lọc</h3>
-        <button className="link" onClick={() => setParams({})}>Xóa lọc</button>
+        <button className="link" onClick={clearFilters}>Xóa lọc</button>
       </div>
       {(categoryQuery.isError || brandQuery.isError) && (
         <div role="alert">
@@ -216,7 +232,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
       {!accessories && variantFilter('Khung xe', 'khung', meta?.bo_loc.khung ?? [])}
       {!accessories && variantFilter('Bánh xe', 'banh', meta?.bo_loc.banh ?? [])}
       <button type="button" className="stock-toggle" role="switch" aria-checked={params.has('con_hang')}
-        onClick={() => change('con_hang', params.has('con_hang') ? '' : '1')}>
+        onClick={() => change('con_hang', latestParams.current.has('con_hang') ? '' : '1')}>
         Chỉ hiện sản phẩm còn hàng <span aria-hidden="true" />
       </button>
       <button className="primary catalog-view-results" type="button" onClick={() => {
@@ -285,7 +301,7 @@ export function Catalog({ accessories = false }: { accessories?: boolean }) {
           ) : (
             <Empty>
               <h2>Chưa có sản phẩm phù hợp</h2>Thử đổi từ khóa hoặc bỏ bớt điều kiện lọc.
-              <button className="primary" onClick={() => setParams({})}>
+              <button className="primary" onClick={clearFilters}>
                 Xóa bộ lọc
               </button>
             </Empty>
