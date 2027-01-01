@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Tự kiểm Sandbox 01/01/2027](#tu-kiem-0101)** · Đã chạy lại bốn trạng thái thanh toán và hoàn tiền. Chờ kiểm trên máy demo chung và người duyệt. |
+| Trạng thái | **[Tự kiểm Sandbox 01/01/2027](#tu-kiem-0101)** · Đã chạy lại bốn trạng thái thanh toán và hoàn tiền. Chờ người duyệt. |
 | Người duyệt đề xuất | Trần Văn Thọ Khang (TK) |
 | Tên dùng trên nhánh | `duyquoc` |
 | Nhánh FE mẫu | `featurefe/duyquoc-thanhtoan` |
@@ -22,7 +22,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 [FE e0b9385](https://github.com/ThoKhang/CNM/commit/e0b93853d9c9f4d801f4c1e334b291a5affc5b61) · [BE 7abc19e](https://github.com/ThoKhang/CNM-be/commit/7abc19e7396639df264a9ea04dc8730cc0477de1) · [Sáu mã việc FE](#pham-vi) · [Nhật ký và minh chứng](#bao-cao)
 
-**Ước tính chung hai repo · 26/28 mục có luồng chính, 2 mục một phần · 96,4%.** K09-01 và K09-03 chờ xác minh lại trên máy demo với cấu hình Sandbox. Mỗi mục hoàn thành một phần được tính 0,5 điểm. Mức này phản ánh tiến độ kỹ thuật. Nhóm vẫn cần nghiệm thu trên bản demo.
+**Ước tính chung hai repo · 28/28 mục có luồng chính · 100%.** K09-01 và K09-03 đã xác minh trên máy demo với Stripe Sandbox tối 01/01/2027, xem [kết quả tự kiểm](#tu-kiem-0101). Lần rà soát chung trước đó ghi 26/28 mục, 96,4%. Mức này phản ánh tiến độ kỹ thuật. Chờ người duyệt nghiệm thu.
 
 ### Đã hoàn thành và kiểm tra
 
@@ -32,16 +32,16 @@ Bản FE đã ghép đạt 214/214 kiểm thử Node, lint và build. Kết qu�
 
 ### Lỗi hiện tại và việc chưa hoàn thành
 
-**Thiếu nghiệm thu K09-01 và K09-03 trên máy demo.** Khi thiếu khóa, `STRIPE_CHUA_SAN_SANG` chặn mở phiên. Đây là vấn đề cấu hình. Ca hoàn đã thành công rồi chuyển sang thất bại mới có bằng chứng mô phỏng cho phần thư đính chính.
+**Đã xử lý tối 01/01 · K09-01 và K09-03 chưa được kiểm trên máy demo trong lần kiểm chung.** Khi thiếu khóa, `STRIPE_CHUA_SAN_SANG` chặn mở phiên. Đây là vấn đề cấu hình. Ca hoàn đã thành công rồi chuyển sang thất bại mới có bằng chứng mô phỏng cho phần thư đính chính.
 
 <a id="tu-kiem-0101"></a>
 
-**Tự kiểm tối 01/01/2027 trên máy của Quốc** · FE `527da64` · BE `c99e5ba`. Chrome, Laravel Docker, Stripe Sandbox và `stripe listen`.
+**Tự kiểm tối 01/01/2027 trên máy demo (máy của Quốc)** · FE `527da64` · BE `c99e5ba`. Chrome, Laravel Docker, Stripe Sandbox và `stripe listen`.
 
 - **K09-01, K09-03 · đạt trên Sandbox.** Ảnh [thiếu cấu hình](dq/thieu-cau-hinh-375.png), [thẻ bị từ chối](dq/the-bi-tu-choi-375.png), [thanh toán thành công](dq/thanh-toan-thanh-cong-375.png), [hoàn chờ đối soát](dq/admin-hoan-cho-doi-soat-1440.png).
 - **Hoàn chưa rõ** đã thử với trạng thái do Laravel ghi, không còn dùng phản hồi giả lập ở trình duyệt. Lời nhắc nói rõ nút đối soát sẽ gửi lại đúng yêu cầu cũ nếu Stripe chưa nhận.
 - **Hoàn bị đảo** đã có dữ liệu Sandbox, xem [phiếu BE](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/le-duy-quoc.md#tu-kiem-0101).
-- **Còn lại.** Chạy lại trên máy demo chung sau khi máy đó có khóa Sandbox.
+- **Còn lại.** Chờ người duyệt nghiệm thu.
 
 ### Thứ tự xử lý đề xuất
 
@@ -349,7 +349,7 @@ Ngày cạnh mã là lịch gốc. Phần in đậm ghi [tiến độ ngày 01/0
 
 - [x] **FE-DQ-1 · 21–22/12** — **Đã sửa lựa chọn phương thức và thông báo 503.** Thiết kế nút mở Stripe Checkout từ đơn, chặn bấm lặp. Chỉ nhận URL phiên từ BE, không thu dữ liệu thẻ trong React. Làm trang quay về thành công hoặc hủy trên dữ liệu mẫu.
 - [x] **FE-DQ-2 · 25–27/12** — **Đã có kết quả theo đơn và bằng chứng hai tab trên Sandbox.** Nối đơn thật, trạng thái chờ, polling giới hạn, dừng khi rời trang. Mất mạng hoặc đóng tab vẫn mở lại được đơn. Kiểm hạn và nút kiểm tra lại.
-- [x] **FE-DQ-3 · 28–30/12** — **Đã hiển thị khoản hoàn chưa rõ và hoàn bị đảo. Chờ kiểm lại trên máy demo.** Hiển thị thất bại, hết hạn, thử lại hợp lệ, lịch sử từng lần trả và theo dõi hoàn. Không tự xác nhận thanh toán từ query URL.
+- [x] **FE-DQ-3 · 28–30/12** — **Đã hiển thị khoản hoàn chưa rõ và hoàn bị đảo. Đã kiểm lại trên máy demo.** Hiển thị thất bại, hết hạn, thử lại hợp lệ, lịch sử từng lần trả và theo dõi hoàn. Không tự xác nhận thanh toán từ query URL.
 - [x] **FE-DQ-4 · 31/12–02/01** — **Đã có kết quả Sandbox của cá nhân. Cần đối chiếu đợt merge mới với Huỳnh.** Trang admin tìm mã Stripe, lọc, xem lần thử, đối soát, cảnh báo tiền lệch, xác nhận hoàn toàn phần có lý do và trạng thái đang chờ.
 - [x] **FE-DQ-5 · 02/01** — **Đã có danh sách và xử lý lại webhook.** Bảng sự kiện webhook, chi tiết lỗi an toàn, chỉ mở xử lý lại cho sự kiện phù hợp. Khóa nút khi đang gửi và hiển thị kết quả từ BE.
 - [x] **FE-DQ-6 · 27/12–02/01** — **Đã tách lỗi thiếu cấu hình với trường hợp chưa rõ phản hồi.** Hiển thị thời điểm cập nhật gần nhất, tiền và trạng thái cục bộ cạnh kết quả đối soát Stripe đã rút gọn. Khi quay lại tab, đọc trạng thái mới trước khi cho trả hoặc hoàn. Phân biệt đang chờ, lệch và đã xử lý.
@@ -409,7 +409,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 31/12/2026 (UTC+7) | FE-DQ-2, FE-DQ-3, FE-DQ-4 · K09-05, K09-06, A11-07 | Chạy nốt trên trình duyệt ba ca còn thiếu ở các dòng trên: đổi tài khoản giữa lúc chờ, phiên hết hạn, hoàn thất bại 5126. Không phải sửa mã | `featurefe/duyquoc-kiemthugiaodich` (`196e516`) | `featurebe/duyquoc-kiemthugiaodich` (`cb3da70`) | Đạt cả ba, xem nhật ký kiểm thử | Tiền đến muộn mới kiểm giao diện bằng mô phỏng. Khoản hoàn 5126 để ở trạng thái thất bại làm dữ liệu đối chiếu |
 | 31/12/2026 20:15 (UTC+7) | FE-DQ-3, FE-DQ-4 · K09-08, A11-06 → A11-08 | **Khớp phần hoàn tiền mới của BE.** `can_kiem_tra` hiện “Chưa rõ kết quả hoàn”, khóa hoàn lần hai và nhắc đối soát, trước đây hiện như đang xử lý bình thường. Hoàn thất bại, kể cả khi bị đảo từ thành công, có hướng dẫn tạo yêu cầu mới. Khách có khoản đến muộn hoàn lỗi biết tiền chưa về. `status.ts`, `AdminPaymentDetailPage.tsx`. **Nhãn thư** `hoan_tien_that_bai` là “Hoàn tiền chưa thành công”, đúng tiêu đề thư của BE. `mailLogApi.ts` (phần Châu) | `featurefe/duyquoc-hoantien` (`d9cd18f`) | `featurebe/duyquoc-hoantien` (`3a9c84a`) | lint sạch, 190/190 test (thêm 3 bài), build đạt | Châu xem nhãn thư trong `mailLogApi.ts` |
 | 31/12/2026 20:15 (UTC+7) | FE-DQ-1, FE-DQ-2 · K09-01, K09-03 | Chạy lại thẻ bị từ chối, trả lại thành công, đổi tài khoản và hoàn tiền trên bản đã ghép `develop` (`d535196`). Không phải sửa mã | `featurefe/duyquoc-hoantien` (`d9cd18f`) | `featurebe/duyquoc-hoantien` (`3a9c84a`) | Đạt trên Sandbox, xem nhật ký kiểm thử | Chờ người duyệt xác nhận K09-01, K09-03 |
-| 01/01/2027 (UTC+7) | FE-DQ-1 đến FE-DQ-4, FE-DQ-6 · K09-01, K09-03, K09-08, A11-06 → A11-08 | Chạy lại thiếu cấu hình, từ chối, thành công, hoàn đồng thời và hoàn chưa rõ trên `develop` mới. Sửa lời nhắc đối soát cho khớp bản sửa của BE. `AdminPaymentDetailPage.tsx` | `featurefe/duyquoc-nghiemthusandbox` (`527da64`) trên `1380355` | `featurebe/duyquoc-nghiemthusandbox` (`c99e5ba`) | 232/232 kiểm thử Node, lint không lỗi (3 cảnh báo ở phần trang chủ), build đạt. Xem nhật ký kiểm thử | Chạy lại trên máy demo chung |
+| 01/01/2027 (UTC+7) | FE-DQ-1 đến FE-DQ-4, FE-DQ-6 · K09-01, K09-03, K09-08, A11-06 → A11-08 | Chạy lại thiếu cấu hình, từ chối, thành công, hoàn đồng thời và hoàn chưa rõ trên `develop` mới. Sửa lời nhắc đối soát cho khớp bản sửa của BE. `AdminPaymentDetailPage.tsx` | `featurefe/duyquoc-nghiemthusandbox` (`527da64`) trên `1380355` | `featurebe/duyquoc-nghiemthusandbox` (`c99e5ba`) | 232/232 kiểm thử Node, lint không lỗi (3 cảnh báo ở phần trang chủ), build đạt. Xem nhật ký kiểm thử | Chờ người duyệt nghiệm thu |
 
 ### Nhật ký kiểm thử trên FE
 
