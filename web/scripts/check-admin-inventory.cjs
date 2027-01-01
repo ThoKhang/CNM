@@ -105,7 +105,7 @@ async function check(page, origin) {
     await page.goto(url)
     await rows.last().waitFor()
     assert.equal(await rows.count(), result.data.length)
-    await main.getByText('Hiển thị ' + result.data.length + ' / ' + result.meta.total + ' SKU').waitFor()
+    await main.getByText('Hiển thị 1–' + result.data.length + ' trong ' + result.meta.total + ' SKU').waitFor()
     for (const [index, row] of result.data.entries()) {
       assert.equal(await rows.nth(index).getAttribute('data-variant-id'), row.ma_bien_the)
       assert.equal(await rows.nth(index).locator('td').nth(2).evaluate(el => el.lastChild.textContent), String(row.so_luong_ton))
@@ -136,9 +136,150 @@ async function check(page, origin) {
   await page.goto(url)
   await page.waitForURL('**/dang-nhap?**', { timeout: 6500 })
   assert.equal(calls.length, count + 1)
-  for (const request of calls) assert.deepEqual(request, ['GET', '/api/v1/admin/inventory', { page: '1', per_page: '12' }])
+  for (const request of calls) assert.deepEqual(request, ['GET', '/api/v1/admin/inventory', { page: '1', per_page: '12', trang_thai_ton: 'tat_ca' }])
+  assert.deepEqual(issues, [])
+  role = 'admin'
+  failure = undefined
+  await checkFilters(page, url, origin)
   assert.deepEqual(issues, [])
   console.log('A09-01 OK · SKU, tồn, trạng thái, ảnh, làm mới, lỗi, quyền và responsive')
+}
+
+async function checkFilters(page, url, origin) {
+  const rows = Array.from({ length: 61 }, (_, i) => ({
+    ...item, ma_bien_the: String(i + 1), ma_sku: 'GCT3-A-' + (i + 1),
+    ten_san_pham: i === 60 ? 'Xe thử Đỏ %_!' : 'Giant ' + (i + 1),
+    trang_thai_ton: ['con_hang', 'sap_het', 'het_hang'][i % 3],
+  }))
+  const calls = []
+  const slow = Promise.withResolvers()
+  let limit = rows.length
+  const endpoint = '**/api/v1/admin/inventory?*'
+  await page.route(endpoint, async route => {
+    const request = route.request()
+    const query = new URL(request.url()).searchParams
+    const q = query.get('q') ?? ''
+    const status = query.get('trang_thai_ton')
+    const current = Number(query.get('page'))
+    const size = Number(query.get('per_page'))
+    calls.push(Object.fromEntries(query))
+    const results = rows.slice(0, limit).filter(row =>
+      (status === 'tat_ca' || row.trang_thai_ton === status) &&
+      [row.ten_san_pham, row.ma_sku].some(value => value.toLowerCase().includes(q.toLowerCase())))
+    if (q === 'GCT3-A-2') await slow.promise
+    const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }
+    if (q === 'invalid') return route.fulfill({ status: 422, headers, json: {} })
+    return route.fulfill({ headers, json: {
+      data: results.slice((current - 1) * size, current * size),
+      meta: { page: current, per_page: size, total: results.length, last_page: Math.max(1, Math.ceil(results.length / size)) },
+    } })
+  })
+  const search = page.getByRole('searchbox')
+  const status = page.getByLabel('Trạng thái tồn kho')
+  const size = page.getByLabel('Số SKU mỗi trang')
+  const button = name => page.getByRole('button', { name, exact: true })
+  const next = button('Trang sau')
+  const previous = button('Trang trước')
+  const reset = button('Xóa bộ lọc')
+  const wait = text => page.getByText(text, { exact: true }).waitFor()
+  async function submit(q) {
+    await search.fill(q)
+    await search.press('Enter')
+  }
+  const defaults = { page: '1', per_page: '12', trang_thai_ton: 'tat_ca' }
+  await page.goto(url + '?page=-1&per_page=51&trang_thai_ton=bad&unexpected=x')
+  await wait('Hiển thị 1–12 trong 61 SKU')
+  assert.deepEqual(calls, [defaults])
+  assert.ok(await previous.isDisabled())
+  await next.click()
+  await wait('Hiển thị 13–24 trong 61 SKU')
+  await size.selectOption('24')
+  await wait('Hiển thị 1–24 trong 61 SKU')
+  await button('Trang 3').click()
+  await wait('Hiển thị 49–61 trong 61 SKU')
+  assert.ok(await next.isDisabled())
+  await previous.click()
+  await wait('Trang 2 / 3')
+  await size.selectOption('50')
+  await wait('Hiển thị 1–50 trong 61 SKU')
+  await reset.click()
+  await wait('Trang 1 / 6')
+  await next.click()
+  await wait('Trang 2 / 6')
+  await submit('  gct3-A-61  ')
+  await wait('GCT3-A-61')
+  assert.deepEqual(calls.at(-1), { ...defaults, q: 'gct3-A-61' })
+  assert.ok(await next.isDisabled() && await previous.isDisabled())
+  const count = calls.length
+  await submit(' gct3-A-61 ')
+  await search.fill('x'.repeat(281))
+  await wait('Từ khóa tối đa 280 ký tự.')
+  assert.equal(calls.length, count)
+  await search.fill('Xe thử')
+  await search.fill('Xe thử Đỏ %_!')
+  await wait('Hiển thị 1–1 trong 1 SKU')
+  assert.equal(calls.length, count + 1)
+  assert.equal(calls.at(-1).q, 'Xe thử Đỏ %_!')
+  await button('Xóa từ khóa').click()
+  await wait('Trang 1 / 6')
+  await next.click()
+  await wait('Trang 2 / 6')
+  for (const [value, total] of [['het_hang', 20], ['sap_het', 20], ['con_hang', 21]]) {
+    await status.selectOption(value)
+    await wait('Hiển thị 1–12 trong ' + total + ' SKU')
+    assert.deepEqual(calls.at(-1), { ...defaults, trang_thai_ton: value })
+  }
+  await submit('Giant')
+  await wait('Hiển thị 1–12 trong 20 SKU')
+  await next.click()
+  await wait('Hiển thị 13–20 trong 20 SKU')
+  await page.reload()
+  await wait('Trang 2 / 2')
+  assert.equal(await search.inputValue(), 'Giant')
+  assert.equal(await status.inputValue(), 'con_hang')
+  assert.deepEqual(calls.at(-1), { q: 'Giant', page: '2', per_page: '12', trang_thai_ton: 'con_hang' })
+  await status.selectOption('sap_het')
+  await wait('Trang 1 / 2')
+  await page.goBack()
+  await wait('Trang 2 / 2')
+  assert.equal(await status.inputValue(), 'con_hang')
+  await page.goForward()
+  await wait('Trang 1 / 2')
+  assert.equal(await status.inputValue(), 'sap_het')
+  await submit('Không khớp')
+  await wait('Không tìm thấy SKU phù hợp.')
+  await reset.click()
+  await wait('Trang 1 / 6')
+  assert.equal(new URL(page.url()).search, '')
+  await submit('invalid')
+  await wait('Tham số truy vấn tồn kho không hợp lệ.')
+  await submit('   ')
+  await wait('Trang 1 / 6')
+  const started = page.waitForRequest(req => new URL(req.url()).searchParams.get('q') === 'GCT3-A-2', { timeout: 6000 })
+  await submit('GCT3-A-2')
+  await started
+  await submit('GCT3-A-61')
+  await wait('GCT3-A-61')
+  slow.resolve()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await page.locator('tbody tr').count(), 1)
+  await wait('GCT3-A-61')
+
+  await page.goto(url + '?page=99')
+  await wait('Hiển thị 61–61 trong 61 SKU')
+  assert.equal(new URL(page.url()).searchParams.get('page'), '6')
+  limit = 25
+  await button('Làm mới').click()
+  await wait('Hiển thị 25–25 trong 25 SKU')
+  assert.equal(new URL(page.url()).searchParams.get('page'), '3')
+  limit = 1
+  await status.selectOption('het_hang')
+  await wait('Không có sản phẩm thuộc trạng thái đã chọn.')
+  for (const query of calls) {
+    assert.ok(Object.keys(query).every(key => ['q', 'trang_thai_ton', 'page', 'per_page'].includes(key)))
+    assert.ok(Number(query.page) >= 1 && Number(query.per_page) <= 50)
+  }
+  console.log('A09-05/06/07 OK · tìm kiếm, trạng thái, phân trang, URL, debounce, phản hồi chậm')
 }
 
 async function run() {

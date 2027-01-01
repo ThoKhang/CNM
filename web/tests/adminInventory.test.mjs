@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { filterParams, readFilters, validKeyword } from '../src/features/admin/inventory/filters.ts'
 import { stockStates, validateInventory } from '../src/features/admin/inventory/types.ts'
 
 const product = {
@@ -31,4 +32,33 @@ test('A09-01 từ chối dữ liệu thiếu hoặc sai kiểu, chấp nhận t�
     { trang_thai_ton: 'khac' }, { ma_bien_the: 12 }, { trang_thai_ban_san_pham: undefined }]) {
     assert.throws(() => check(change), /Dữ liệu kho không hợp lệ/)
   }
+})
+
+test('A09 loại tham số lạ và phục hồi trang, số dòng, trạng thái không hợp lệ', () => {
+  const defaults = { q: '', trang_thai_ton: 'tat_ca', page: 1, per_page: 12 }
+  for (const value of ['0', '-1', '1.5', '1e2', 'Infinity', '2147483648', 'abc']) {
+    const filters = readFilters(new URLSearchParams({ page: value, per_page: value, trang_thai_ton: 'x', extra: 'a' }))
+    assert.deepEqual(filters, defaults)
+    assert.equal(filterParams(filters).toString(), '')
+  }
+  assert.equal(readFilters(new URLSearchParams('per_page=51')).per_page, 12)
+  assert.deepEqual(readFilters(new URLSearchParams('q=+++')), defaults)
+})
+
+test('A09 giữ tiếng Việt, dấu gạch, ký tự đặc biệt và điều kiện khi mở lại URL', () => {
+  for (const status of ['tat_ca', 'con_hang', 'sap_het', 'het_hang']) {
+    const q = 'Xe Đỏ GCT3-A-M %_! + &'
+    const params = new URLSearchParams({ q: '  ' + q + '  ', trang_thai_ton: status,
+      page: '2147483647', per_page: '50', injected: '1' })
+    const clean = filterParams(readFilters(params))
+    assert.ok(!clean.has('injected'))
+    assert.deepEqual(readFilters(new URLSearchParams(clean.toString())),
+      { q, trang_thai_ton: status, page: 2147483647, per_page: 50 })
+  }
+})
+
+test('A09 giới hạn 280 ký tự Unicode sau khi bỏ khoảng trắng hai đầu', () => {
+  assert.ok(validKeyword('  ' + 'Đ'.repeat(280) + '  '))
+  assert.ok(validKeyword('🚲'.repeat(280)))
+  assert.ok(!validKeyword('x'.repeat(281)))
 })
