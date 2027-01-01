@@ -7,7 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
-| Trạng thái | **[Rà soát 01/01/2027](#hien-tai)** · Kiểm kết quả thanh toán và hoàn tiền trên bản đã ghép với Stripe Sandbox. |
+| Trạng thái | **[Tự kiểm Sandbox 01/01/2027](#tu-kiem-0101)** · Đã chạy lại bốn trạng thái thanh toán và hoàn tiền. Chờ kiểm trên máy demo chung và người duyệt. |
 | Người duyệt đề xuất | Trần Văn Thọ Khang (TK) |
 | Tên dùng trên nhánh | `duyquoc` |
 | Nhánh FE mẫu | `featurefe/duyquoc-thanhtoan` |
@@ -33,6 +33,15 @@ Bản FE đã ghép đạt 214/214 kiểm thử Node, lint và build. Kết qu�
 ### Lỗi hiện tại và việc chưa hoàn thành
 
 **Thiếu nghiệm thu K09-01 và K09-03 trên máy demo.** Khi thiếu khóa, `STRIPE_CHUA_SAN_SANG` chặn mở phiên. Đây là vấn đề cấu hình. Ca hoàn đã thành công rồi chuyển sang thất bại mới có bằng chứng mô phỏng cho phần thư đính chính.
+
+<a id="tu-kiem-0101"></a>
+
+**Tự kiểm tối 01/01/2027 trên máy của Quốc** · FE `527da64` · BE `c99e5ba`. Chrome, Laravel Docker, Stripe Sandbox và `stripe listen`.
+
+- **K09-01, K09-03 · đạt trên Sandbox.** Ảnh [thiếu cấu hình](dq/thieu-cau-hinh-375.png), [thẻ bị từ chối](dq/the-bi-tu-choi-375.png), [thanh toán thành công](dq/thanh-toan-thanh-cong-375.png), [hoàn chờ đối soát](dq/admin-hoan-cho-doi-soat-1440.png).
+- **Hoàn chưa rõ** đã thử với trạng thái do Laravel ghi, không còn dùng phản hồi giả lập ở trình duyệt. Lời nhắc nói rõ nút đối soát sẽ gửi lại đúng yêu cầu cũ nếu Stripe chưa nhận.
+- **Hoàn bị đảo** đã có dữ liệu Sandbox, xem [phiếu BE](https://github.com/ThoKhang/CNM-be/blob/develop/docs/bao-cao/le-duy-quoc.md#tu-kiem-0101).
+- **Còn lại.** Chạy lại trên máy demo chung sau khi máy đó có khóa Sandbox.
 
 ### Thứ tự xử lý đề xuất
 
@@ -400,6 +409,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 | 31/12/2026 (UTC+7) | FE-DQ-2, FE-DQ-3, FE-DQ-4 · K09-05, K09-06, A11-07 | Chạy nốt trên trình duyệt ba ca còn thiếu ở các dòng trên: đổi tài khoản giữa lúc chờ, phiên hết hạn, hoàn thất bại 5126. Không phải sửa mã | `featurefe/duyquoc-kiemthugiaodich` (`196e516`) | `featurebe/duyquoc-kiemthugiaodich` (`cb3da70`) | Đạt cả ba, xem nhật ký kiểm thử | Tiền đến muộn mới kiểm giao diện bằng mô phỏng. Khoản hoàn 5126 để ở trạng thái thất bại làm dữ liệu đối chiếu |
 | 31/12/2026 20:15 (UTC+7) | FE-DQ-3, FE-DQ-4 · K09-08, A11-06 → A11-08 | **Khớp phần hoàn tiền mới của BE.** `can_kiem_tra` hiện “Chưa rõ kết quả hoàn”, khóa hoàn lần hai và nhắc đối soát, trước đây hiện như đang xử lý bình thường. Hoàn thất bại, kể cả khi bị đảo từ thành công, có hướng dẫn tạo yêu cầu mới. Khách có khoản đến muộn hoàn lỗi biết tiền chưa về. `status.ts`, `AdminPaymentDetailPage.tsx`. **Nhãn thư** `hoan_tien_that_bai` là “Hoàn tiền chưa thành công”, đúng tiêu đề thư của BE. `mailLogApi.ts` (phần Châu) | `featurefe/duyquoc-hoantien` (`d9cd18f`) | `featurebe/duyquoc-hoantien` (`3a9c84a`) | lint sạch, 190/190 test (thêm 3 bài), build đạt | Châu xem nhãn thư trong `mailLogApi.ts` |
 | 31/12/2026 20:15 (UTC+7) | FE-DQ-1, FE-DQ-2 · K09-01, K09-03 | Chạy lại thẻ bị từ chối, trả lại thành công, đổi tài khoản và hoàn tiền trên bản đã ghép `develop` (`d535196`). Không phải sửa mã | `featurefe/duyquoc-hoantien` (`d9cd18f`) | `featurebe/duyquoc-hoantien` (`3a9c84a`) | Đạt trên Sandbox, xem nhật ký kiểm thử | Chờ người duyệt xác nhận K09-01, K09-03 |
+| 01/01/2027 (UTC+7) | FE-DQ-1 đến FE-DQ-4, FE-DQ-6 · K09-01, K09-03, K09-08, A11-06 → A11-08 | Chạy lại thiếu cấu hình, từ chối, thành công, hoàn đồng thời và hoàn chưa rõ trên `develop` mới. Sửa lời nhắc đối soát cho khớp bản sửa của BE. `AdminPaymentDetailPage.tsx` | `featurefe/duyquoc-nghiemthusandbox` (`527da64`) trên `1380355` | `featurebe/duyquoc-nghiemthusandbox` (`c99e5ba`) | 232/232 kiểm thử Node, lint không lỗi (3 cảnh báo ở phần trang chủ), build đạt. Xem nhật ký kiểm thử | Chạy lại trên máy demo chung |
 
 ### Nhật ký kiểm thử trên FE
 
@@ -445,6 +455,11 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 | Hoàn bị đảo · 31/12/2026 | Đơn `XD-20261230-YPQ6…` đã hoàn thất bại từ thẻ thử 5126. Mở ở quản trị 1440 px và khách 375 px | Nêu lý do, hoàn lại được | Hiện “Yêu cầu hoàn #8 không thành công”, nút hoàn mở lại. Khách thấy giải thích | **Đạt** (dữ liệu Sandbox đã có) | [Quản trị](dq/admin-hoan-that-bai-1440.png) · [Khách](dq/khach-hoan-that-bai-375.png) |
 | Hoàn chưa rõ · 31/12/2026 | Đổi trạng thái trong phản hồi API thành `can_kiem_tra` | Khóa hoàn lần hai, không báo đã hoàn | Nút khóa, nhắc đối soát. Khách thấy “Đang hoàn tiền” kèm lý do đang đối chiếu | Đạt (phản hồi giả lập). Sandbox **chưa chạy** | [Kiểm thử Stripe](../../web/tests/payment.test.mjs) |
 | Nhãn thư hoàn thất bại · 31/12/2026 | `/admin/email`, lọc loại thư `hoan_tien_that_bai` | Có nhãn, API nhận bộ lọc | “Hoàn tiền chưa thành công”, API trả 200 | Đạt phần nhãn và bộ lọc. Chưa thử với thư thật | [mailLogApi.ts](../../web/src/features/support/mailLogApi.ts) |
+| FE-DQ-1, FE-DQ-2, K09-01, K09-03 · **Stripe Sandbox** · 01/01/2027 | Chrome 375 px và 1440 px, `khach01`, mua ngay CamelBak Podium 24oz. Bấm COD, MoMo, chuyển khoản và bấm đúp Đặt hàng. Mở thẳng trang kết quả khi chưa trả. Hai trình duyệt bấm trả cùng lúc, thẻ thử 0002 rồi 4242, F5 | Luôn là Stripe, một đơn, một phiên, một thu | Ba cách còn lại bị khóa, một `POST /orders`. “Chưa thanh toán” khi mở thẳng. Cùng mã phiên. Sau từ chối vẫn “Đang chờ thanh toán” và tiếp tục đúng phiên. Trả xong báo thành công, F5 giữ kết quả, không còn nút trả. Không tràn ngang | **Đạt** (Sandbox) | [Từ chối](dq/the-bi-tu-choi-375.png) · [Thành công](dq/thanh-toan-thanh-cong-375.png) |
+| Đồng bộ tab · **Stripe Sandbox** · 01/01/2027 | Một tab cùng trình duyệt và một trình duyệt khác đang mở đơn khi khách trả xong | Không còn mời trả lại | Tab cùng trình duyệt tự cập nhật. Trình duyệt khác giữ trạng thái cũ tới khi được chọn lại, sau đó báo thành công | **Đạt** (Sandbox) | Chrome tự động |
+| Thiếu cấu hình · 01/01/2027 | Laravel không có khóa Stripe, 375 px. Bấm đúp thanh toán, chờ 5 giây, mở đơn và hủy | Báo đúng lý do, hủy được | Một yêu cầu 503, không tự hỏi lại, không có lần thu. Hủy 200 | **Đạt** (Laravel thật) | [Ảnh](dq/thieu-cau-hinh-375.png) |
+| FE-DQ-4, FE-DQ-T3, FE-DQ-T4 · **Stripe Sandbox** · 01/01/2027 | Hai phiên quản trị 1440 px cùng mở hộp hoàn, bấm đúp gửi cùng lúc | Một khoản hoàn | 201 và 409, cả hai nút hoàn khóa. Khách thấy “Đã hoàn tiền”, không còn nút trả | **Đạt** (Sandbox) | Chrome tự động |
+| Hoàn chưa rõ · **Stripe Sandbox** · 01/01/2027 | Laravel ghi `can_kiem_tra` do giả lập mất kết nối tới Stripe. Mở ở quản trị và khách, rồi bấm đối soát | Khóa hoàn lần hai, đối soát ra kết quả | Nút hoàn khóa, hiện “Chưa rõ kết quả hoàn”. Khách thấy “Đang hoàn tiền”. Sau đối soát cả hai nơi chuyển sang đã hoàn | **Đạt** (Sandbox, bước mất mạng là mô phỏng) | [Ảnh](dq/admin-hoan-cho-doi-soat-1440.png) |
 
 ### Chốt bàn giao
 
