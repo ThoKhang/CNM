@@ -125,28 +125,28 @@
   top: 50%;
   transform: translateY(-50%);
 }
-.inventory .pagination {
+:is(.inventory, .history-table) .pagination {
   gap: 14px;
   padding: 16px;
 }
-.inventory .pagination .actions {
+:is(.inventory, .history-table) .pagination .actions {
   gap: 6px;
   flex-wrap: wrap;
 }
-.inventory .chip {
+:is(.inventory, .history-table) .chip {
   min-width: 36px;
   padding: 6px 9px;
 }
-.inventory .chip[aria-current] {
+:is(.inventory, .history-table) .chip[aria-current] {
   background: var(--accent);
   color: white;
   border-color: var(--accent);
 }
 @container (max-width: 490px) {
-  .inventory .pagination {
+  :is(.inventory, .history-table) .pagination {
     justify-content: center;
   }
-  .inventory .pagination .actions {
+  :is(.inventory, .history-table) .pagination .actions {
     justify-content: center;
   }
 }
@@ -156,7 +156,9 @@
   flex-wrap: wrap;
   gap: 4px 16px;
 }
-.inventory-actions button {
+.inventory-actions .link {
+  display: inline-flex;
+  align-items: center;
   text-align: left;
   font-size: 13px;
   min-height: 32px;
@@ -316,4 +318,26 @@
 .admin .history-filters :is(select, input) { width: 100%; height: 44px; }
 @media (max-width: 540px) {
   .admin .history-filters label { flex-basis: 100%; }
+}
+
+.inventory .inventory-product small {
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.inventory-actions .link:focus-visible,
+.history-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.movement-review {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 768px) {
+  /* Chừa chỗ cho nút trò chuyện nổi ở góc phải. */
+  .inventory-actions { padding-inline-end: 48px; }
+  .inventory-actions .link { min-height: 44px; scroll-margin-block: 80px; }
+  :is(.inventory, .history-table) .pagination { padding-bottom: 72px; }
+  .history-table .pagination { padding-inline: 12px; }
 }

@@ -68,6 +68,16 @@ module.exports = async function checkMovements(page, origin, fixture) {
   }
 
   await page.goto(origin + '/admin/kho?trang_thai_ton=het_hang')
+  await page.setViewportSize({ width: 360, height: 900 })
+  const actions = row.getByRole('group', { name: 'Thao tác cho ' + sku.ma_sku })
+  const addButton = actions.getByText('Nhập hàng')
+  await addButton.focus()
+  await page.keyboard.press('Enter')
+  await input.waitFor()
+  assert.ok(await input.evaluate(el => el === document.activeElement))
+  await close()
+  await modal.waitFor({ state: 'hidden' })
+  assert.ok(await addButton.evaluate(el => el === document.activeElement))
   await open('5')
   await note.fill('  ')
   await confirm.click()
@@ -77,11 +87,21 @@ module.exports = async function checkMovements(page, origin, fixture) {
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.ok(await modal.evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      return rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth
+    }))
     await confirm.click({ trial: true })
     if (process.env.A09_OUTPUT) await page.screenshot({
       animations: 'disabled', path: process.env.A09_OUTPUT + '/a09-movement-' + width + '.jpg',
     })
   }
+  await page.setViewportSize({ width: 360, height: 520 })
+  await note.fill('Kiểm kê\n'.repeat(90))
+  await confirm.click({ trial: true })
+  assert.ok(await note.evaluate(el => el.scrollHeight > el.clientHeight))
+  await note.fill(reason)
+  await page.setViewportSize({ width: 1280, height: 900 })
   hold = Promise.withResolvers()
   const started = page.waitForRequest(req => req.method() === 'POST', { timeout: 6000 })
   await confirm.evaluate(el => { el.click(); el.click(); el.form.requestSubmit() })

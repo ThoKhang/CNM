@@ -115,11 +115,11 @@ export function MovementModal({ item, type, close, saved }: MovementTarget & {
           disabled={busy || blocked} value={quantity} onChange={e => { change(); setQuantity(e.target.value) }} />
         {quantityError && <small id="quantity-error" role="alert" className="danger">{quantityError}</small>}
       </div>
-      <div className="movement-preview" aria-live="polite">
+      {!review && <div className="movement-preview" aria-live="polite">
         <div>Tồn hiện tại<strong>{stock}</strong></div>
         <div>Thay đổi<strong>{errors.so_luong_thay_doi ? '—' : (delta > 0 ? '+' : '') + delta}</strong></div>
         <div>Tồn dự kiến<strong>{errors.so_luong_thay_doi ? '—' : after}</strong></div>
-      </div>
+      </div>}
       <div className="field">
         <label htmlFor="movement-note">{adding ? 'Lý do nhập' : 'Lý do điều chỉnh'}</label>
         <textarea id="movement-note" rows={3} aria-required="true" value={note} disabled={busy || blocked}
@@ -131,7 +131,7 @@ export function MovementModal({ item, type, close, saved }: MovementTarget & {
         setStock(value)
         mutation.reset()
       }} />}
-      {error && !review && !Object.keys(fields).length && <p className="notice warn" role="alert">
+      {error && !review && !fields.ghi_chu && !fields.so_luong_thay_doi && !fields.loai_bien_dong && <p className="notice warn" role="alert">
         {status === 404 ? 'SKU không còn tồn tại. Hãy kiểm tra lại danh sách.' : error.message}
       </p>}
       {busy && <small role="status">Đang xử lý. Vui lòng chờ và không tải lại trang.</small>}

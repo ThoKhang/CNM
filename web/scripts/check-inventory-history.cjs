@@ -66,8 +66,10 @@ module.exports = async function checkHistory(page, origin, items) {
   assert.equal(await rows.first().locator('td').nth(6).innerText(), '—')
   assert.equal(await rows.last().locator('td').nth(5).innerText(), '—')
   assert.ok((await rows.first().innerText()).includes(id))
-  for (const width of [360, 768, 1366]) {
-    await page.setViewportSize({ width, height: 950 })
+  for (const width of [360, 768, 1280, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await main.getByRole('button', { name: 'Áp dụng' }).click({ trial: true })
     assert.ok(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
     if (process.env.A09_OUTPUT) await page.screenshot({ path: process.env.A09_OUTPUT + '/history-' + width + '.jpg' })
   }
@@ -95,6 +97,7 @@ module.exports = async function checkHistory(page, origin, items) {
   await main.getByText('Không tìm thấy giao dịch theo bộ lọc.').waitFor()
   await page.goto(direct + '&per_page=2')
   await ready(2)
+  await page.setViewportSize({ width: 360, height: 900 })
   await main.getByLabel('Trang sau').click()
   await main.getByText('Trang 2 / 2').waitFor()
   await main.getByLabel('Số dòng mỗi trang').selectOption('24')
@@ -108,6 +111,23 @@ module.exports = async function checkHistory(page, origin, items) {
   await main.getByText('SKU chưa có biến động.').waitFor()
   assert.equal(await rows.count(), 0)
   assert.equal(calls.at(-1).pathname, root + '/' + items[1].ma_bien_the + '/history')
+  // Đổi SKU trong lúc lịch sử cũ đang chờ phản hồi.
+  const delayed = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  await page.route('**/inventory/' + id + '/history?*', async route => {
+    started.resolve()
+    await delayed.promise
+    await route.fallback()
+  }, { times: 1 })
+  await page.goto(direct)
+  await started.promise
+  await main.getByText('Chọn SKU khác').click()
+  await main.locator('.history-choice').filter({ hasText: 'TEST-M' }).click()
+  await main.getByText('SKU chưa có biến động.').waitFor()
+  delayed.resolve()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await rows.count(), 0)
+  assert.ok(page.url().endsWith(items[1].ma_bien_the))
   for (failure of [403, 404, 422, 503, 'network', 'wrong', 401]) {
     await page.goto(direct)
     if (failure === 401) await page.waitForURL('**/dang-nhap?**')

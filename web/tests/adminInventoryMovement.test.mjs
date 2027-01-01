@@ -47,3 +47,14 @@ test('A09 đối chiếu phản hồi với SKU và mức thay đổi, không y�
   assert.ok(!matchesMovement({ ...row, so_luong_sau: 8 }, '20', body))
   assert.ok(!matchesMovement({ ...row, loai_bien_dong: 'giu_hang' }, '20', body))
 })
+
+test('A09-02/03 kiểm kê 6 → 8 → 7 và chặn giảm 8 khi chỉ còn 7', () => {
+  const receipt = add('2', 6)
+  assert.equal(receipt.after, 8)
+  const correction = adjust('1', 'decrease', receipt.after)
+  assert.equal(correction.after, 7)
+  assert.deepEqual(correction.body, { loai_bien_dong: 'dieu_chinh', so_luong_thay_doi: -1, ghi_chu: note })
+  const invalid = adjust('8', 'decrease', correction.after)
+  assert.equal(invalid.body, undefined)
+  assert.match(invalid.errors.so_luong_thay_doi, /vượt quá tồn/)
+})

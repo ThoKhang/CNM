@@ -29,7 +29,7 @@ export function InventoryProduct({ item, details }: { item: InventoryItem; detai
   </div>
 }
 
-export function InventoryTable({ items, open }: { items: InventoryItem[]; open: (target: MovementTarget) => void }) {
+export function InventoryTable({ items, open, refreshing }: { refreshing: boolean; items: InventoryItem[]; open: (target: MovementTarget, button: HTMLButtonElement) => void }) {
   return <table aria-label="Tồn kho theo SKU">
     <thead><tr>
       <th scope="col">Sản phẩm / SKU</th>
@@ -54,9 +54,9 @@ export function InventoryTable({ items, open }: { items: InventoryItem[]; open: 
           {!item.trang_thai_ban && <div>SKU ngừng bán</div>}
           {!item.trang_thai_ban_san_pham && <div>Sản phẩm ngừng bán</div>}
         </td>
-        <td><div className="inventory-actions">
-          <button className="link" onClick={() => open({ item, type: 'nhap_hang' })}>Nhập hàng</button>
-          <button className="link" onClick={() => open({ item, type: 'dieu_chinh' })}>Điều chỉnh tồn</button>
+        <td><div className="inventory-actions" role="group" aria-label={'Thao tác cho ' + item.ma_sku}>
+          <button className="link" disabled={refreshing} onClick={e => open({ item, type: 'nhap_hang' }, e.currentTarget)}>Nhập hàng</button>
+          <button className="link" disabled={refreshing} onClick={e => open({ item, type: 'dieu_chinh' }, e.currentTarget)}>Điều chỉnh tồn</button>
           <HistoryLink item={item} />
         </div></td>
       </tr>

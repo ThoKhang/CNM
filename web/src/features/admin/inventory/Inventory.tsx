@@ -1,5 +1,5 @@
 import { HistoryLink } from './HistoryLink'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
@@ -28,6 +28,7 @@ function errorMessage(status: number) {
 }
 
 export function Inventory() {
+  const opener = useRef<HTMLButtonElement | null>(null)
   const [target, setTarget] = useState<MovementTarget>()
   const [receipt, setReceipt] = useState<Movement>()
   const [params, setParams] = useSearchParams()
@@ -42,6 +43,12 @@ export function Inventory() {
   const { data, error, isFetching, isPaused, refetch } = useQuery(inventoryQuery(filters))
   const status = error instanceof ApiError ? error.status : undefined
   const retry = ![401, 403, 419, 422].includes(status ?? -1)
+
+  useEffect(() => {
+    if (target || !opener.current) return
+    opener.current.focus()
+    opener.current = null
+  }, [target])
 
   function apply(change: Partial<InventoryFilters>) {
     const next = { ...filters, q, page: 1, ...change }
@@ -119,7 +126,8 @@ export function Inventory() {
           {isFetching ? <span>Đang làm mới…</span> : meta.total > 0 &&
             <span>Trang {meta.page} / {meta.last_page}</span>}
         </div>
-        {data.data.length ? <InventoryTable items={data.data} open={action => {
+        {data.data.length ? <InventoryTable refreshing={isFetching} items={data.data} open={(action, button) => {
+          opener.current = button
           setReceipt(undefined)
           setTarget(action)
         }} /> :

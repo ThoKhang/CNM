@@ -12,7 +12,7 @@ const item = {
 const sample = {
   data: [item, { ...item, ma_bien_the: '9007199254740992', ma_sku: 'TEST-M', kich_thuoc_khung: 'M',
     so_luong_ton: 0, trang_thai_ton: 'het_hang', trang_thai_ban: false, anh_dai_dien: null },
-  { ...item, ma_bien_the: '9007199254740993', ma_sku: 'TEST-PK', ten_san_pham: 'Mũ ' + 'A'.repeat(100),
+  { ...item, ma_bien_the: '9007199254740993', ma_sku: 'TEST-PK-' + 'A'.repeat(56), ten_san_pham: 'Mũ ' + 'A'.repeat(100),
     kich_thuoc_khung: 'khong_ap_dung', kich_thuoc_banh: 'khong_ap_dung', anh_dai_dien: '/images/missing-a09.jpg',
     so_luong_ton: 25, trang_thai_ton: 'con_hang', trang_thai_ban_san_pham: false }],
   meta: { page: 1, per_page: 12, total: 3, last_page: 1 },
@@ -68,6 +68,12 @@ async function check(page, origin) {
     await page.setViewportSize({ width, height: 900 })
     await page.evaluate(() => document.fonts.ready)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    for (const action of ['Nhập hàng', 'Điều chỉnh tồn', 'Xem lịch sử']) {
+      await rows.first().getByText(action, { exact: true }).click({ trial: true })
+    }
+    assert.ok(await rows.first().locator('.inventory-count').evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.ok(await rows.last().getByText('TEST-PK-' + 'A'.repeat(56)).isVisible())
+    if (process.env.A09_OUTPUT) await page.screenshot({ path: process.env.A09_OUTPUT + '/list-' + width + '.jpg' })
     assert.ok(await rows.evaluateAll(items => items.every(row => row.getBoundingClientRect().right <= innerWidth)))
   }
 
@@ -119,6 +125,7 @@ async function check(page, origin) {
     console.log('A09 · đối chiếu JSON Laravel', result.data.length, result.meta)
   }
 
+  result = sample
   await page.goto(url + '/lich-su')
   await main.getByText('Chọn SKU để xem lịch sử').waitFor()
   await main.getByText('Xem lịch sử').first().waitFor()
@@ -188,6 +195,7 @@ async function checkFilters(page, url, origin) {
     await search.fill(q)
     await search.press('Enter')
   }
+  await page.setViewportSize({ width: 360, height: 900 })
   const defaults = { page: '1', per_page: '12', trang_thai_ton: 'tat_ca' }
   await page.goto(url + '?page=-1&per_page=51&trang_thai_ton=bad&unexpected=x')
   await wait('Hiển thị 1–12 trong 61 SKU')

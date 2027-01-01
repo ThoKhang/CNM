@@ -13,6 +13,7 @@ export function inventoryQuery({ q, trang_thai_ton, page, per_page }: InventoryF
   const params = { q: q || undefined, trang_thai_ton, page, per_page }
   return queryOptions({
     enabled: validKeyword(q),
+    refetchOnWindowFocus: 'always', refetchOnMount: 'always',
     queryKey: [...root, 'list', params],
     queryFn: async ({ signal }) => {
       const { data } = await http.get<InventoryPage>('/api/v1/admin/inventory', { params, signal })

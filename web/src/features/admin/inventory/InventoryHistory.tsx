@@ -79,14 +79,15 @@ function Ledger({ id }: { id: string }) {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
   const { page, per_page, q } = readFilters(params)
-  const [draft, setDraft] = useState<HistoryFilters>({
+  const applied: HistoryFilters = {
     q, loai_bien_dong: params.get('loai_bien_dong') ?? '',
     tu_ngay: params.get('tu_ngay') ?? '', den_ngay: params.get('den_ngay') ?? '',
-  })
+  }
+  const [draft, setDraft] = useState(applied)
   const issue = filterError(draft)
   const edited = draft.q.trim() !== q || (['loai_bien_dong', 'tu_ngay', 'den_ngay'] as const)
     .some(key => draft[key] !== (params.get(key) ?? ''))
-  const ledger = useQuery({ ...recentMovements(id, page, per_page, draft), enabled: !issue && !edited })
+  const ledger = useQuery({ ...recentMovements(id, page, per_page, applied), enabled: !issue && !edited })
   const { data, error, isPaused, isFetching } = ledger
   const sku = useQuery({ ...currentSku(id, state?.sku || ''), enabled: !error })
   const item = sku.data
@@ -104,7 +105,7 @@ function Ledger({ id }: { id: string }) {
   return <>
     <section className="panel inventory row history-choice">
       {error ? <p>Biến thể #{id}</p> : sku.isPaused ? <p>Đang ngoại tuyến.</p> : sku.error ? <Failure error={sku.error} retry={sku.refetch} /> :
-        item ? <><InventoryProduct item={item} details />
+        sku.isFetching ? <p role="status">Đang tải SKU…</p> : item ? <><InventoryProduct item={item} details />
           <strong>Tồn hiện tại: {item.so_luong_ton}</strong></> :
           <p>{sku.isPending ? 'Đang tải SKU…' : 'Không tìm thấy thông tin kho cho biến thể #' + id}</p>}
       <Link className="secondary" to="/admin/kho/lich-su" state={state}>Chọn SKU khác</Link>
@@ -131,12 +132,12 @@ function Ledger({ id }: { id: string }) {
       edited ? <p className="panel">Nhấn Áp dụng để xem kết quả.</p> :
       isPaused ? <p role="status">Đang ngoại tuyến.</p> :
       error ? <Failure error={error} retry={ledger.refetch} /> :
-      !data || !meta || page > meta.last_page ? <p role="status">Đang tải lịch sử…</p> :
+      isFetching || !data || !meta || page > meta.last_page ? <p role="status">Đang tải lịch sử…</p> :
       !data.data.length ? <p className="panel" role="status">{filtered ? 'Không tìm thấy giao dịch theo bộ lọc.' :
         'SKU chưa có biến động.'}</p> :
       <section className="admin-table history-table" aria-busy={isFetching}>
         <div className="row inventory-summary"><strong>{meta.total} biến động</strong>
-          {isFetching ? 'Đang làm mới…' : 'Trang ' + page + ' / ' + meta.last_page}</div>
+          Trang {page} / {meta.last_page}</div>
         <HistoryTable rows={data.data} />
         <InventoryPaging history meta={meta} go={n => setParams(url(n), { state })}
           resize={size => setParams(url(1, size), { state })} />

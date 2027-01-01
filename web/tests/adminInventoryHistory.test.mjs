@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { filterError, movementTime, validVariant } from '../src/features/admin/inventory/history.ts'
+import { filterError, labels, movementTime, validVariant } from '../src/features/admin/inventory/history.ts'
 
 const base = { q: '', loai_bien_dong: '', tu_ngay: '', den_ngay: '' }
 
@@ -19,4 +19,14 @@ test('A09-04 giới hạn mã đơn, loại biến động và ngày lịch', ()
 
 test('A09-08 chuyển đúng ngày Việt Nam khi qua nửa đêm', () => {
   assert.match(movementTime('2026-12-31T17:00:00.000000Z'), /00:00:00.*01\/01\/2027/)
+})
+
+test('A09-08 phân biệt giữ và trả theo đơn với nhập và điều chỉnh thủ công', () => {
+  assert.deepEqual(labels, {
+    nhap_hang: 'Nhập hàng', dieu_chinh: 'Điều chỉnh',
+    giu_hang: 'Giữ hàng theo đơn', tra_hang: 'Trả hàng khi hủy đơn',
+  })
+  for (const loai_bien_dong of Object.keys(labels)) {
+    assert.equal(filterError({ ...base, loai_bien_dong }), undefined)
+  }
 })
