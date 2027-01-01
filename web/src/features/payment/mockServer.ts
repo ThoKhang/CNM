@@ -579,8 +579,8 @@ export class MockPaymentServer implements PaymentApi {
         if (f.trang_thai_thanh_toan && p.status !== f.trang_thai_thanh_toan) return false
         if (f.trang_thai_doi_soat && p.reconcile !== f.trang_thai_doi_soat) return false
         if (f.bat_thuong && !(['lech', 'chua_ro'].includes(p.reconcile) || s.alerts.some(a => a.paymentId === p.id && !a.resolved))) return false
-        if (f.tu_ngay && Date.parse(p.createdAt) < Date.parse(`${f.tu_ngay}T00:00:00Z`)) return false
-        if (f.den_ngay && Date.parse(p.createdAt) > Date.parse(`${f.den_ngay}T23:59:59Z`)) return false
+        if (f.tu_ngay && Date.parse(p.createdAt) < Date.parse(`${f.tu_ngay}T00:00:00+07:00`)) return false
+        if (f.den_ngay && Date.parse(p.createdAt) >= Date.parse(`${f.den_ngay}T00:00:00+07:00`) + 24 * 3600_000) return false
         return true
       })
       items = items.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)
