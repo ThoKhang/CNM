@@ -357,6 +357,25 @@ describe('Kịch bản tự kiểm trên mô phỏng', () => {
     assert.ok(!('email' in detail.tom_tat_doi_tuong))
   })
 
+  test('Lọc giao dịch theo ngày Việt Nam', async () => {
+    const { server } = setup()
+    const vnDay = value => new Date(Date.parse(value) + 7 * 3600_000).toISOString().slice(0, 10)
+    const key = 'XD-20261226-0002'
+    const state = server.load()
+    const order = state.orders.find(o => o.code === key)
+    const payment = state.payments.find(p => p.orderId === order.id)
+    for (const [createdAt, day] of [['2026-12-25T16:59:59.000Z', '2026-12-25'], ['2026-12-25T17:00:00.000Z', '2026-12-26'],
+      ['2026-12-26T16:59:59.500Z', '2026-12-26'], ['2026-12-26T17:00:00.000Z', '2026-12-27']]) {
+      assert.equal(vnDay(createdAt), day)
+      payment.createdAt = createdAt
+      server.save(state)
+      for (const filter of ['2026-12-25', '2026-12-26', '2026-12-27']) {
+        const { data } = await server.listPayments({ q: key, tu_ngay: filter, den_ngay: filter })
+        assert.equal(data.length, filter === day ? 1 : 0, `${createdAt} lọc ngày ${filter}`)
+      }
+    }
+  })
+
   test('Đối soát khi Stripe không trả lời giữ trạng thái chưa rõ', async () => {
     const { server } = setup()
     const id = (await server.listPayments({ q: 'XD-20261226-0002' })).data[0].ma_thanh_toan

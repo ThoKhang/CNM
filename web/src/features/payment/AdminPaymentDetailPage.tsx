@@ -258,7 +258,7 @@ function PaymentDetail({ id }: { id: string }) {
         {refundPending && (
           <Notice tone={followUp?.kind === 'unclear' ? 'warning' : 'info'}
             title={followUp?.kind === 'unclear' ? `Chưa rõ kết quả hoàn #${followUp.id}` : 'Đang chờ Stripe xác nhận hoàn'}>
-            {followUp?.kind === 'unclear' && 'Stripe có thể đã hoàn tiền. Bấm "Đối soát với Stripe" để tra kết quả, không hoàn thêm trên Stripe Dashboard. '}
+            {followUp?.kind === 'unclear' && 'Stripe có thể đã hoàn tiền. Bấm "Đối soát với Stripe" để tra kết quả. Nếu Stripe chưa nhận, hệ thống gửi lại đúng yêu cầu này. Không hoàn thêm trên Stripe Dashboard. '}
             {poll.polling ? 'Đang tự kiểm tra kết quả…' : poll.exhausted ? 'Đã ngừng tự kiểm tra. Bấm "Làm mới" hoặc "Đối soát với Stripe".' : null}
           </Notice>
         )}
