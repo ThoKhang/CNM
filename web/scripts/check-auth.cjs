@@ -2,8 +2,19 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')
 
+const forbidden = 'Bạn không có quyền thực hiện thao tác này.'
+const locked = 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.'
+const expired = 'Phiên đã hết hạn. Vui lòng đăng nhập lại.'
+
+async function expectLogin(page, origin, target) {
+  await page.waitForURL(url => url.origin === origin && url.pathname === '/dang-nhap' &&
+    url.searchParams.get('returnTo') === target)
+  await page.locator('#dinh_danh').waitFor()
+  assert.equal(await page.evaluate(() => history.state.usr?.from), target)
+}
+
 async function check(browser, origin, storage) {
-  const context = await browser.newContext()
+  const context = await browser.newContext({ viewport: { width: storage ? 390 : 1280, height: 844 } })
   context.setDefaultTimeout(6000)
   const errors = []
   context.on('weberror', event => errors.push(event.error().message))
@@ -23,7 +34,7 @@ async function check(browser, origin, storage) {
   const a = await context.newPage()
   const b = await context.newPage()
   let role = 'guest'
-  let addressStatus = 200
+  let addressError
   let slow = false
   const writes = []
   let meCalls = 0
@@ -34,6 +45,7 @@ async function check(browser, origin, storage) {
   await context.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/v1/me') {
+      assert.equal(route.request().method(), 'GET')
       meCalls++
       if (slow && route.request().frame().page() === b) return
       if (role === 'guest') return route.fulfill({ status: 401, json: {} })
@@ -42,7 +54,8 @@ async function check(browser, origin, storage) {
       } } })
     }
     if (path === '/api/v1/me/addresses') {
-      return route.fulfill({ status: addressStatus, json: { data: [], code: 'KHONG_CO_QUYEN' } })
+      const { status, code, message } = addressError
+      return route.fulfill({ status, json: { code, message, errors: {}, request_id: 'address-' + code } })
     }
     if (path === '/api/v1/auth/logout') {
       writes.push(route.request().method())
@@ -52,36 +65,64 @@ async function check(browser, origin, storage) {
     return route.abort()
   })
 
-  async function redirected(page, path) {
-    await page.waitForURL(url => url.pathname === '/dang-nhap')
-    assert.equal(new URL(page.url()).searchParams.get('returnTo'), path)
-    assert.equal(await page.evaluate(() => history.state.usr.from), path)
+  async function expectSync(type) {
+    await b.waitForFunction(() => window.events.length > 0)
+    const events = await b.evaluate(() => window.events)
+    assert.equal(events.length, 1)
+    assert.deepEqual(Object.keys(events[0]).sort(), ['at', 'type'])
+    assert.equal(events[0].type, type)
+    assert.ok(Number.isFinite(events[0].at))
+    assert.equal(await b.evaluate(() => localStorage.getItem('cnm_auth_sync')), null)
   }
 
   try {
     const path = '/don-hang?sku=105&next=a%2Bb'
     await a.goto(origin + path)
-    await redirected(a, path)
+    await expectLogin(a, origin, path)
     await a.goto(origin + '/admin/payments?sku=105')
-    await redirected(a, '/admin/payments?sku=105')
+    await expectLogin(a, origin, '/admin/payments?sku=105')
     role = 'user'
     await a.goto(origin + '/admin')
     await a.getByRole('heading', { name: /403/ }).waitFor()
     await a.getByRole('link', { name: 'Về trang chủ' }).click()
     await a.waitForURL(origin + '/')
 
-    for (const status of [401, 403]) {
-      addressStatus = status
+    const addressPath = '/tai-khoan/dia-chi'
+    for (const scenario of [
+      { status: 403, code: 'KHONG_CO_QUYEN', message: forbidden },
+      { status: 401, code: 'CHUA_DANG_NHAP', message: 'Vui lòng đăng nhập.', event: 'EXPIRED' },
+      { status: 403, code: 'TAI_KHOAN_BI_KHOA', message: locked, event: 'LOCKED' },
+    ]) {
+      addressError = scenario
+      await Promise.all([a, b].map(async page => {
+        await page.goto(origin + '/tai-khoan')
+        await page.getByRole('heading', { name: 'Hồ sơ cá nhân' }).waitFor()
+      }))
       const before = meCalls
-      await a.goto(origin + '/tai-khoan')
-      await a.getByRole('link', { name: 'Địa chỉ giao hàng' }).click()
-      await redirected(a, '/tai-khoan/dia-chi')
-      await a.getByText(status === 401 ? /Phiên đã hết hạn/ : /Tài khoản đã bị khóa/).waitFor()
-      assert.equal(meCalls, before + 1)
+      await a.getByRole('link', { name: 'Địa chỉ giao hàng', exact: true }).click()
+      if (!scenario.event) {
+        await a.getByRole('alert').filter({ hasText: forbidden }).waitFor()
+        assert.equal(a.url(), origin + addressPath)
+        assert.equal(b.url(), origin + '/tai-khoan')
+        assert.ok(await a.locator('.account-grid').getByRole('button', { name: 'Đăng xuất' }).isVisible())
+        assert.deepEqual(await b.evaluate(() => window.events), [])
+      } else {
+        await Promise.all([expectLogin(a, origin, addressPath), expectLogin(b, origin, '/tai-khoan')])
+        for (const page of [a, b]) {
+          await page.getByText(scenario.event === 'LOCKED' ? locked : expired, { exact: true }).waitFor()
+          assert.equal(await page.locator('.account-grid').count(), 0)
+        }
+        await a.getByText('Mã tra cứu: address-' + scenario.code).waitFor()
+        await expectSync(scenario.event)
+      }
+      assert.equal(meCalls, before, scenario.code)
     }
 
     role = 'admin'
     await a.goto(origin + '/admin')
+    await a.locator('.rail-bottom').waitFor({ state: 'attached' })
+    const menu = a.getByRole('button', { name: 'Mở menu quản trị' })
+    if (await menu.isVisible()) await menu.click()
     const logout = a.getByRole('button', { name: 'Đăng xuất' })
     await logout.waitFor()
     slow = true
@@ -91,15 +132,10 @@ async function check(browser, origin, storage) {
     await b.getByText('Đang kiểm tra phiên…').waitFor()
     const aborted = b.waitForEvent('requestfailed', req => req.url().endsWith('/api/v1/me'))
     await logout.click()
-    await Promise.all([redirected(a, '/admin'), redirected(b, path)])
+    await Promise.all([expectLogin(a, origin, '/admin'), expectLogin(b, origin, path)])
     assert.match((await aborted).failure().errorText, /ABORTED/)
     assert.deepEqual(writes, ['csrf', 'POST'])
-    const events = await b.evaluate(() => window.events)
-    assert.equal(events.length, 1)
-    assert.deepEqual(Object.keys(events[0]).sort(), ['at', 'type'])
-    assert.equal(events[0].type, 'LOGOUT')
-    assert.equal(typeof events[0].at, 'number')
-    assert.equal(await b.evaluate(() => localStorage.getItem('cnm_auth_sync')), null)
+    await expectSync('LOGOUT')
     assert.deepEqual(errors, [])
     console.log(storage ? 'storage OK' : 'BroadcastChannel OK')
   } finally {
@@ -122,6 +158,13 @@ async function checkLogin(browser, origin) {
   const calls = []
   let authenticated = false
   let status = 422
+  const loginErrors = {
+    401: { code: 'SAI_THONG_TIN_DANG_NHAP', message: 'Định danh hoặc mật khẩu không đúng.' },
+    403: { code: 'TAI_KHOAN_BI_KHOA', message: locked },
+    419: { code: 'CSRF_KHONG_HOP_LE', message: 'Phiên xác thực đã hết hạn.' },
+    422: { code: 'DU_LIEU_KHONG_HOP_LE', errors: { dinh_danh: ['Lỗi định danh'], mat_khau: ['Lỗi mật khẩu'] } },
+    429: { code: 'QUA_NHIEU_YEU_CAU', message: 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau.' },
+  }
   let releaseLogin
   let releaseLogout
   const loginGate = new Promise(resolve => { releaseLogin = resolve })
@@ -134,21 +177,25 @@ async function checkLogin(browser, origin) {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (path === '/api/v1/me') {
+      assert.equal(req.method(), 'GET')
       calls.push('me')
       return authenticated ? route.fulfill({ json: { data: profile } }) : route.fulfill({ status: 401, json: {} })
     }
     if (path === '/api/v1/auth/login') {
+      assert.equal(req.method(), 'POST')
       calls.push('login')
       assert.deepEqual(req.postDataJSON(), { dinh_danh: 'minhan', mat_khau: ' test ' })
       if (status !== 200) return route.fulfill({
         status, headers: { 'Retry-After': '2', 'Access-Control-Expose-Headers': 'Retry-After' },
-        json: { request_id: 'test-' + status, errors: { dinh_danh: ['Lỗi định danh'], mat_khau: ['Lỗi mật khẩu'] } },
+        json: { request_id: 'test-' + status, errors: {}, ...loginErrors[status] },
       })
       await loginGate
       authenticated = true
       return route.fulfill({ json: { data: profile.vai_tro === 'admin' ? profile : { ma_nguoi_dung: '42' } } })
     }
     if (path === '/api/v1/auth/logout') {
+      assert.equal(req.method(), 'POST')
+      calls.push('logout')
       await logoutGate
       authenticated = false
       return route.fulfill({ json: {} })
@@ -167,21 +214,36 @@ async function checkLogin(browser, origin) {
     await fill()
     await page.getByRole('button', { name: 'Hiện mật khẩu' }).click()
     assert.equal(await page.locator('#mat_khau').getAttribute('type'), 'text')
-    await submit.click()
-    await page.getByText('Lỗi định danh').waitFor()
-    await page.getByText('Lỗi mật khẩu').waitFor()
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth))
-    for (status of [401, 403, 500, 503, 429]) {
-      await submit.click()
-      await page.getByText('Mã tra cứu: test-' + status).waitFor()
+    for (const width of [320, 360, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      for (status of [422, 401, 403, 419, 500, 503, 429]) {
+        calls.length = 0
+        await submit.click()
+        if (status === 422) {
+          await page.getByText('Lỗi định danh').waitFor()
+          await page.getByText('Lỗi mật khẩu').waitFor()
+        } else {
+          const alert = page.locator('.login-form [role=alert]')
+          await alert.getByText('Mã tra cứu: test-' + status, { exact: true }).waitFor()
+          const message = loginErrors[status]?.message ?? {
+            500: 'Máy chủ gặp sự cố.',
+            503: 'Dịch vụ tạm thời không khả dụng.',
+          }[status]
+          assert.ok((await alert.innerText()).includes(message))
+        }
+        // Chỉ 419 được lấy lại CSRF và gửi lại đúng một lần.
+        assert.deepEqual(calls, status === 419 ? ['csrf', 'login', 'csrf', 'login'] : ['csrf', 'login'])
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), width + 'px HTTP ' + status)
+      }
+      assert.ok(await submit.isDisabled())
+      await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
+      assert.ok(await submit.isEnabled())
     }
-    assert.ok(await submit.isDisabled())
-    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).waitFor()
-    assert.ok(await submit.isEnabled())
 
     await page.setViewportSize({ width: 1440, height: 900 })
     const target = '/don-hang?sku=105&size=M'
     await page.goto(origin + target)
+    await expectLogin(page, origin, target)
     await fill()
     calls.length = 0
     status = 200
@@ -201,9 +263,10 @@ async function checkLogin(browser, origin) {
     await logout.click()
     assert.ok(await page.getByRole('button', { name: 'Đang đăng xuất…' }).first().isDisabled())
     releaseLogout()
-    await page.waitForURL(url => url.pathname === '/dang-nhap')
+    await expectLogin(page, origin, '/tai-khoan')
     await page.goBack()
-    await page.waitForURL(url => url.searchParams.get('returnTo') === target)
+    await expectLogin(page, origin, target)
+    assert.deepEqual(calls, ['csrf', 'login', 'me', 'csrf', 'logout'])
     assert.equal(await page.getByText(profile.ho_ten).count(), 0)
 
     await page.goto(origin + '/dang-nhap')
@@ -221,8 +284,8 @@ async function checkLogin(browser, origin) {
     calls.length = 0
     await submit.click()
     await page.waitForURL(origin + '/admin')
-    assert.deepEqual(calls, ['csrf', 'login'])
     await page.locator('.rail-bottom').getByText(profile.ho_ten).waitFor()
+    assert.deepEqual(calls, ['csrf', 'login', 'me'])
     await page.getByText('Xem cửa hàng').click()
     await header.getByRole('link', { name: 'Quản trị' }).click()
     await page.waitForURL(origin + '/admin')
@@ -250,6 +313,7 @@ async function checkSocialAndPassword(browser, origin) {
   let passwordStatus = 422
   const requests = []
   const payloads = []
+  await page.route('**/api/v1/**', route => route.abort())
   await page.route('**/oauth/*/redirect', route => {
     requests.push(new URL(route.request().url()).pathname)
     signedIn = callback.includes('oauth_success')
@@ -336,9 +400,11 @@ async function checkSocialAndPassword(browser, origin) {
     await page.getByText(/Email từ tài khoản mạng xã hội này/).waitFor()
     assert.ok(requests.includes('/oauth/facebook/redirect'))
     assert.equal(new URL(page.url()).searchParams.get('returnTo'), target)
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('cnm_oauth_return')), null)
     assert.ok(!page.url().includes('oauth_error'))
     await page.reload()
     await page.locator('#dinh_danh').waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('returnTo'), target)
     assert.equal(await page.getByRole('alert').count(), 0)
 
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -628,11 +694,19 @@ async function checkConnections(browser, origin) {
   const calls = []
   let linkStatus = 200
   let unlinkStatus = 200
+  let unlinkCode
   let meStatus = 200
+  let meCode
   let callback = '/?oauth_linked=1'
+  await page.route('**/api/v1/**', route => route.abort())
   await page.route('**/api/v1/me', route => {
+    assert.equal(route.request().method(), 'GET')
     calls.push('me')
-    return route.fulfill({ status: meStatus, json: { data: profile, request_id: 'session-check' } })
+    if (meStatus === 0) return route.abort('failed')
+    if (meStatus === 200) return route.fulfill({ json: { data: profile } })
+    return route.fulfill({ status: meStatus, json: {
+      code: meStatus === 401 ? 'CHUA_DANG_NHAP' : meCode, errors: {}, request_id: 'session-check',
+    } })
   })
   await page.route('**/sanctum/csrf-cookie', route => {
     calls.push('csrf')
@@ -646,7 +720,7 @@ async function checkConnections(browser, origin) {
       if (unlinkStatus === 200) profile.social_providers = profile.social_providers.filter(p => !path.endsWith(p))
       return route.fulfill({ status: unlinkStatus, json: {
         request_id: 'unlink-' + unlinkStatus,
-        code: unlinkStatus === 409 ? 'KHONG_THE_GO_PHUONG_THUC_CUOI' : undefined,
+        code: unlinkStatus === 409 ? 'KHONG_THE_GO_PHUONG_THUC_CUOI' : unlinkCode,
         errors: unlinkStatus === 422 ? { provider: ['Không thể gỡ liên kết này.'] } : {},
       } })
     }
@@ -669,6 +743,13 @@ async function checkConnections(browser, origin) {
   const link = facebook.getByRole('button', { name: 'Liên kết Facebook' })
   const unlink = facebook.getByRole('button', { name: 'Gỡ liên kết', exact: true })
   const confirm = card.getByText('Xác nhận gỡ liên kết')
+  const removeGoogle = google.getByRole('button', { name: 'Gỡ liên kết', exact: true })
+  const googleDelete = ['csrf', 'DELETE /api/v1/me/social/google']
+  async function confirmGoogleRemoval() {
+    await removeGoogle.click()
+    calls.length = 0
+    await confirm.click()
+  }
   try {
     await page.goto(account)
     await card.getByText(/phương thức đăng nhập duy nhất/).waitFor()
@@ -700,10 +781,12 @@ async function checkConnections(browser, origin) {
     delete profile.co_mat_khau
     await page.reload()
     unlinkStatus = 409
-    await google.getByRole('button').click()
-    await confirm.click()
+    await confirmGoogleRemoval()
     await card.getByText(/unlink-409/).waitFor()
-    assert.ok(await google.getByRole('button').isDisabled())
+    await card.getByRole('alert').filter({ hasText: 'Không thể gỡ phương thức đăng nhập cuối cùng.' }).waitFor()
+    assert.ok(await removeGoogle.isDisabled())
+    assert.equal(page.url(), account)
+    assert.deepEqual(calls, googleDelete)
     linkStatus = 422
     callback = '/?oauth_error=tai_khoan_mxh_da_lien_ket_khac'
     await link.click()
@@ -711,6 +794,9 @@ async function checkConnections(browser, origin) {
     await card.getByText('Tiếp tục với Facebook').click()
     await card.getByText(/đã được liên kết với người dùng khác/).waitFor()
     assert.equal(page.url(), account)
+    assert.deepEqual(await page.evaluate(() => [
+      sessionStorage.getItem('cnm_oauth_return'), sessionStorage.getItem('cnm_oauth_link_provider'),
+    ]), [null, null])
     assert.doesNotMatch(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state])), /current password/)
     linkStatus = 404
     callback = '/?oauth_error=xac_thuc_mxh_that_bai'
@@ -723,16 +809,46 @@ async function checkConnections(browser, origin) {
     calls.length = 0
     meStatus = 401
     await link.click()
-    await page.waitForURL(url => url.pathname === '/dang-nhap')
+    await expectLogin(page, origin, '/tai-khoan')
     assert.deepEqual(calls, ['me'])
     await page.getByText(/session-check/).waitFor()
-    meStatus = 200
-    await page.goto(account)
+    profile.co_mat_khau = true
     unlinkStatus = 403
-    await google.getByRole('button').click()
-    await confirm.click()
-    await page.waitForURL(url => url.pathname === '/dang-nhap')
-    await page.getByText(/unlink-403/).waitFor()
+    for (const scenario of [
+      { code: 'KHONG_CO_QUYEN' },
+      { check: 200 },
+      { code: 'MA_CHUA_XAC_DINH', check: 200 },
+      { check: 403 },
+      { check: 0 },
+      { check: 401, notice: expired },
+      { check: 403, meCode: 'TAI_KHOAN_BI_KHOA', notice: locked },
+    ]) {
+      meStatus = 200
+      await page.goto(account)
+      await removeGoogle.waitFor()
+      unlinkCode = scenario.code
+      meStatus = scenario.check ?? 200
+      meCode = scenario.meCode
+      await confirmGoogleRemoval()
+      if (scenario.notice) {
+        await expectLogin(page, origin, '/tai-khoan')
+        await page.getByText(scenario.notice, { exact: true }).waitFor()
+        await page.getByText('Mã tra cứu: session-check').waitFor()
+        assert.equal(await card.count(), 0)
+      } else if (scenario.check === 0) {
+        await page.getByRole('alert').filter({ hasText: 'Không thể kiểm tra phiên.' }).waitFor()
+        assert.equal(page.url(), account)
+        assert.ok(await removeGoogle.isDisabled())
+      } else {
+        const alert = card.getByRole('alert')
+        await alert.getByText('Mã tra cứu: unlink-403', { exact: true }).waitFor()
+        assert.ok((await alert.innerText()).includes(forbidden))
+        assert.equal(page.url(), account)
+        assert.ok(await removeGoogle.isEnabled())
+      }
+      // Bộ đếm bắt đầu sau khi hồ sơ đã tải, chỉ tính GET phát sinh từ thao tác gỡ.
+      assert.deepEqual(calls, scenario.check === undefined ? googleDelete : [...googleDelete, 'me'])
+    }
     assert.deepEqual(errors, [])
     console.log('Social linking, confirmation, last method, OAuth callbacks and session check OK')
   } finally {
