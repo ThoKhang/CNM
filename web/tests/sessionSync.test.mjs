@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { after, test } from 'node:test'
 import { setImmediate as flush } from 'node:timers/promises'
 import { QueryClient } from '@tanstack/react-query'
@@ -8,16 +9,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { createServer } from 'vite'
 import { createSessionSync } from '../src/features/auth/sessionSync.ts'
+import { paymentKey, pendingOrderKey, reconcileKey } from '../src/features/auth/privateStorage.ts'
 
-const vite = await createServer({
-  configFile: false, envDir: false, appType: 'custom',
-  optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-})
+function createTabServer() {
+  return createServer({
+    configFile: false, envDir: false, appType: 'custom',
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  })
+}
+
+const vite = await createTabServer()
 after(() => vite.close())
 const { createSessionManager } = await vite.ssrLoadModule('/src/features/auth/sessionManager.ts')
 const { getMe, unlinkSocialProvider } = await vite.ssrLoadModule('/src/features/auth/api.ts')
-const { http, getSessionEpoch } = await vite.ssrLoadModule('/src/lib/http.ts')
+const { http, ApiError, getSessionEpoch } = await vite.ssrLoadModule('/src/lib/http.ts')
 const customer = { ma_nguoi_dung: '42', vai_tro: 'user', trang_thai_hoat_dong: true }
 const key = 'cnm_auth_sync'
 globalThis.window = new EventTarget()
@@ -36,18 +42,38 @@ function storageEvent(value) {
   window.dispatchEvent(Object.assign(new Event('storage'), { key, newValue: JSON.stringify(value) }))
 }
 
+function mockStorage(t, area, messages) {
+  const entries = new Map()
+  mockGlobal(t, area, {
+    get length() { return entries.size },
+    key(index) { return [...entries.keys()][index] ?? null },
+    getItem(name) { return entries.get(name) ?? null },
+    setItem(name, value) {
+      entries.set(name, value)
+      // Ghi nhận cả lần ghi ngoài kênh đồng bộ, kể cả khi ứng dụng xóa ngay sau đó.
+      if (area === 'localStorage' && name === key) messages.push({ name, value: JSON.parse(value) })
+      else messages.push({ area, name, value })
+    },
+    removeItem(name) {
+      entries.delete(name)
+      if (name === key) messages.push({ removed: name })
+    },
+  })
+  return entries
+}
+
 function setup(t, respond, fallback = true) {
-  const client = new QueryClient()
   const messages = []
+  if (fallback) mockGlobal(t, 'BroadcastChannel', undefined)
+  const local = mockStorage(t, 'localStorage', messages)
+  const session = mockStorage(t, 'sessionStorage', messages)
+  return { ...startTab(t, respond, http, createSessionManager), messages, local, session }
+}
+
+function startTab(t, respond, http, createSessionManager) {
+  const client = new QueryClient()
   const states = [{ status: 'unknown', user: null }]
   const redirects = []
-  if (fallback) mockGlobal(t, 'BroadcastChannel', undefined)
-  mockGlobal(t, 'localStorage', {
-    setItem(name, value) {
-      messages.push({ name, value: JSON.parse(value) })
-    },
-    removeItem(name) { messages.push({ removed: name }) },
-  })
   const old = http.defaults.adapter
   http.defaults.adapter = async config => {
     const { status = 200, data = { data: customer } } = await respond(config)
@@ -66,7 +92,7 @@ function setup(t, respond, fallback = true) {
     client.clear()
     http.defaults.adapter = old
   })
-  return { client, manager, states, redirects, messages }
+  return { client, manager, states, redirects }
 }
 
 function expectMessage(messages, type) {
@@ -167,10 +193,12 @@ const requestId = '7a2b4af9-faca-4423-a67f-8824e5c313b0'
 const expired = { message: 'Vui lòng đăng nhập.', code: 'CHUA_DANG_NHAP', errors: {}, request_id: requestId }
 const locked = { message: 'Tài khoản đã bị khóa.', code: 'TAI_KHOAN_BI_KHOA', errors: {}, request_id: requestId }
 
-for (const [status, data, reason, type] of [
+const sessionErrors = [
   [401, expired, 'expired', 'EXPIRED'],
   [403, locked, 'locked', 'LOCKED'],
-]) {
+]
+
+for (const [status, data, reason, type] of sessionErrors) {
   test('H04 ' + data.code + ' xóa cache riêng, chỉ phát ' + type + ' và thời điểm qua storage', async t => {
     const { manager, client, states, messages, redirects } = setup(t, () => ({ status, data }))
     manager.setAuthenticatedUser(customer)
@@ -190,6 +218,92 @@ for (const [status, data, reason, type] of [
     assert.equal(states.at(-1).message, reason === 'locked' ? locked.message : undefined)
     assert.deepEqual(redirects, [reason])
     expectMessage(messages, type)
+  })
+
+  test('H04 ' + data.code + ' hủy yêu cầu đang chờ và dọn hai kho lưu trữ', async t => {
+    const gate = Promise.withResolvers()
+    const started = Promise.withResolvers()
+    const calls = []
+    const { manager, states, messages, local, session } = setup(t, config => {
+      calls.push(config.url)
+      if (config.url === '/api/v1/me/addresses') {
+        started.resolve(config.signal)
+        return gate.promise
+      }
+      return { status, data }
+    })
+    manager.setAuthenticatedUser(customer)
+    expectMessage(messages, 'SESSION_UPDATED')
+    messages.length = 0
+    const saved = JSON.stringify({ ownerUserId: customer.ma_nguoi_dung })
+    local.set(paymentKey('DH1'), saved)
+    local.set('theme', 'dark')
+    session.set(pendingOrderKey, saved)
+    session.set(reconcileKey('DH1'), saved)
+    session.set('cnm_oauth_return', '/tai-khoan')
+    session.set('public', 'keep')
+    const epoch = getSessionEpoch()
+    const pending = assert.rejects(http.get('/api/v1/me/addresses'), isCancel)
+    const signal = await started.promise
+    await assert.rejects(http.get('/api/v1/orders'), { status, code: data.code })
+    assert.ok(signal.aborted)
+    assert.ok(getSessionEpoch() > epoch)
+    gate.resolve({})
+    await pending
+    assert.deepEqual(calls, ['/api/v1/me/addresses', '/api/v1/orders'])
+    assert.deepEqual([...local], [['theme', 'dark']])
+    assert.deepEqual([...session], [['public', 'keep']])
+    assert.equal(states.at(-1).status, reason)
+    assert.equal(states.at(-1).user, null)
+    expectMessage(messages, type)
+  })
+}
+
+for (const [status, data, reason, type] of [[200, null, 'expired', 'LOGOUT'], ...sessionErrors]) {
+  test('FE-MH-T4 tab A phát ' + type + ', /me trả 200 muộn không khôi phục tab B', { timeout: 5000 }, async t => {
+    const gate = Promise.withResolvers()
+    const started = Promise.withResolvers()
+    const b = setup(t, config => {
+      started.resolve(config)
+      return gate.promise
+    }, false)
+    b.manager.setAuthenticatedUser(customer)
+
+    // Mỗi tab có Axios, sessionEpoch và bộ quản lý riêng. Chỉ đồng bộ qua BroadcastChannel.
+    const server = await createTabServer()
+    t.after(() => server.close())
+    const { http: httpA } = await server.ssrLoadModule('/src/lib/http.ts')
+    const { createSessionManager: createManagerA } = await server.ssrLoadModule('/src/features/auth/sessionManager.ts')
+    const callsA = []
+    const a = startTab(t, ({ method, url }) => {
+      callsA.push([method, url])
+      if (url === '/api/v1/me') return {}
+      if (url === '/sanctum/csrf-cookie') return { status: 204 }
+      return { status, data }
+    }, httpA, createManagerA)
+    await a.manager.refreshMe()
+    assert.equal(a.states.at(-1).status, 'authenticated')
+    const pending = b.manager.refreshMe()
+    const { method, url, signal } = await started.promise
+    assert.deepEqual([method, url], ['get', '/api/v1/me'])
+    const aborted = once(signal, 'abort')
+    if (type === 'LOGOUT') {
+      await a.manager.logout()
+      assert.deepEqual(callsA.at(-1), ['post', '/api/v1/auth/logout'])
+    } else {
+      await assert.rejects(httpA.get('/api/v1/orders'), { status, code: data.code })
+    }
+    assert.equal(a.states.at(-1).status, reason)
+    if (type === 'LOCKED') assert.equal(a.states.at(-1).message, locked.message)
+    await aborted
+    assert.equal(b.states.at(-1).status, reason)
+    assert.equal(b.states.at(-1).silent, type === 'LOGOUT')
+    gate.resolve({ status: 200, data: { data: customer } })
+    await pending
+    assert.deepEqual(b.states.map(s => s.status), ['unknown', 'authenticated', reason])
+    assert.equal(b.states.at(-1).user, null)
+    assert.deepEqual(b.redirects, [reason])
+    assert.deepEqual(b.messages, [])
   })
 }
 
@@ -234,6 +348,85 @@ test('H04 403 KHONG_CO_QUYEN ở /admin/users giữ phiên, không tự gọi /m
   assert.deepEqual(client.getQueryData(['cart']), ['A'])
   assert.equal(getSessionEpoch(), epoch)
   assert.deepEqual(redirects, [])
+  assert.deepEqual(messages, [])
+})
+
+const deniedAction = { message: 'Không thể gỡ liên kết.', errors: {}, request_id: 'unlink-403' }
+for (const { name, code, check, reason, type } of [
+  { name: 'KHONG_CO_QUYEN giữ phiên, không gọi /me', code: 'KHONG_CO_QUYEN' },
+  { name: 'thiếu mã, /me 200 giữ phiên và trả lỗi gốc', check: { status: 200 } },
+  { name: 'mã lạ, /me 200 giữ phiên và trả lỗi gốc', code: 'MA_LA', check: { status: 200 } },
+  { name: 'thiếu mã, /me 403 thiếu mã dừng sau một lần', check: { status: 403, data: {} } },
+  { name: 'thiếu mã, /me 401 phát EXPIRED', check: { status: 401, data: expired }, reason: 'expired', type: 'EXPIRED' },
+  { name: 'thiếu mã, /me 403 khóa phát LOCKED', check: { status: 403, data: locked }, reason: 'locked', type: 'LOCKED' },
+]) {
+  test('H04 gỡ Google gặp 403 ' + name, { timeout: 3000 }, async t => {
+    const calls = []
+    const { manager, client, states, messages, redirects } = setup(t, ({ method, url }) => {
+      calls.push([method, url])
+      if (url === '/sanctum/csrf-cookie') return { status: 204 }
+      if (url === '/api/v1/me') return check ?? { status: 200 }
+      return { status: 403, data: { ...deniedAction, code } }
+    })
+    const profile = { ...customer, nha_cung_cap_da_lien_ket: ['google'] }
+    manager.setAuthenticatedUser(profile)
+    messages.length = 0
+    client.setQueryData(['cart'], ['A'])
+    const epoch = getSessionEpoch()
+    const action = unlinkSocialProvider('google')
+    if (reason) {
+      // Khi /me thu hồi phiên, Axios hủy thao tác thuộc phiên cũ.
+      await assert.rejects(action, isCancel)
+      assert.ok(getSessionEpoch() > epoch)
+      assert.equal(client.getQueryData(['cart']), undefined)
+      assert.equal(states.at(-1).status, reason)
+      assert.equal(states.at(-1).user, null)
+      assert.equal(states.at(-1).requestId, requestId)
+      if (reason === 'locked') assert.equal(states.at(-1).message, locked.message)
+      assert.deepEqual(redirects, [reason])
+      expectMessage(messages, type)
+    } else {
+      await assert.rejects(action, error => {
+        assert.ok(error instanceof ApiError)
+        assert.equal(error.status, 403)
+        assert.equal(error.code, code ?? null)
+        assert.equal(error.message, deniedAction.message)
+        assert.equal(error.requestId, deniedAction.request_id)
+        return true
+      })
+      assert.equal(getSessionEpoch(), epoch)
+      assert.equal(states.length, 2)
+      assert.equal(states.at(-1).user, profile)
+      assert.deepEqual(client.getQueryData(['cart']), ['A'])
+      assert.deepEqual(redirects, [])
+      assert.deepEqual(messages, [])
+    }
+    const expected = [['get', '/sanctum/csrf-cookie'], ['delete', '/api/v1/me/social/google']]
+    if (check) expected.push(['get', '/api/v1/me'])
+    assert.deepEqual(calls, expected)
+  })
+}
+
+test('H04 hai thao tác gặp 403 thiếu mã cùng chờ một GET /me', async t => {
+  const gate = Promise.withResolvers()
+  const calls = []
+  const { manager, states, messages } = setup(t, ({ method, url }) => {
+    calls.push([method, url])
+    if (url === '/api/v1/me') return gate.promise
+    return { status: 403, data: { request_id: url } }
+  })
+  manager.setAuthenticatedUser(customer)
+  messages.length = 0
+  const paths = ['/api/v1/orders', '/api/v1/me/addresses']
+  let completed = 0
+  const actions = paths.map(url => assert.rejects(http.get(url), { status: 403, requestId: url })
+    .then(() => { completed++ }))
+  await flush()
+  assert.equal(completed, 0)
+  gate.resolve({ status: 200 })
+  await Promise.all(actions)
+  assert.deepEqual(calls, [...paths.map(url => ['get', url]), ['get', '/api/v1/me']])
+  assert.equal(states.at(-1).user, customer)
   assert.deepEqual(messages, [])
 })
 
