@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { AxiosError, isAxiosError, isCancel } from 'axios'
 import { runnerImport } from 'vite'
 
-const { module: { http, ApiError, setUnauthorizedHandler, abortSessionRequests } } =
+const { module: { http, ApiError, setUnauthorizedHandler, onSessionError, abortSessionRequests } } =
   await runnerImport('./src/lib/http.ts', { configFile: false })
 
 const cookie = '/sanctum/csrf-cookie'
@@ -89,6 +89,48 @@ test('H04 mã nghiệp vụ quyết định phiên khi nội dung thông báo 40
     status: 403, code: 'TAI_KHOAN_BI_KHOA', message: ApiError.lockedMessage, requestId, sessionIssue: 'locked',
   })
   assert.deepEqual(events, ['locked'])
+})
+
+test('H04 chỉ 401 và 403 TAI_KHOAN_BI_KHOA báo kết thúc phiên', async t => {
+  const handled = []
+  const ended = []
+  t.after(setUnauthorizedHandler(error => handled.push(error.sessionIssue)))
+  t.after(onSessionError(error => ended.push(error.sessionIssue)))
+  const cases = [
+    [401, 'CHUA_DANG_NHAP', 'expired'],
+    [403, 'TAI_KHOAN_BI_KHOA', 'locked'],
+    [403, 'KHONG_CO_QUYEN', null],
+    [403, undefined, 'check'],
+    [403, '  ', 'check'],
+    [403, 'TAI_KHOAN_BI_VO_HIEU_HOA', 'check'],
+  ]
+  let response
+  simulate(t, () => response)
+  for (const [status, code, issue] of cases) {
+    response = { status, data: { code, message: 'Tài khoản đã bị khóa.', errors: {}, request_id: 'req-auth' } }
+    await assert.rejects(http.get('/api/v1/admin/users'), error => {
+      assert.ok(error instanceof ApiError)
+      assert.equal(error.status, status)
+      assert.equal(error.sessionIssue, issue)
+      assert.equal(error.requestId, 'req-auth')
+      if (issue !== 'locked') assert.doesNotMatch(error.message, /bị khóa/)
+      return true
+    })
+  }
+  assert.deepEqual(handled, ['expired', 'locked', 'check', 'check', 'check'])
+  assert.deepEqual(ended, ['expired', 'locked'])
+})
+
+test('H04 GET /me trả 403 thiếu mã không tự kiểm lại, kể cả khi URL có tham số', async t => {
+  const checks = []
+  t.after(setUnauthorizedHandler(error => checks.push(error.response.config.url)))
+  const calls = simulate(t, () => ({ status: 403 }))
+  const paths = ['/api/v1/me', '/api/v1/me/?profile=1', '/api/v1/me/addresses']
+  for (const path of paths) {
+    await assert.rejects(http.get(path), { status: 403, sessionIssue: 'check' })
+  }
+  assert.deepEqual(calls, paths)
+  assert.deepEqual(checks, ['/api/v1/me/addresses'])
 })
 
 test('Lỗi HTTP giữ thông tin hỗ trợ và tương thích với isAxiosError', async t => {

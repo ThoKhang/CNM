@@ -21,7 +21,7 @@ export const http = axios.create({
   sessionEpoch: 0,
 })
 
-type Handler = (error: ApiError) => void
+type Handler = (error: ApiError) => void | Promise<void>
 let unauthorizedHandler: Handler | null = null
 
 export function setUnauthorizedHandler(handler: Handler | null) {
@@ -88,7 +88,7 @@ http.interceptors.request.use(async config => {
 http.interceptors.response.use(response => {
   checkSession(response.config)
   return response
-}, (error: unknown) => {
+}, async (error: unknown) => {
   // Lỗi GET cookie đã đi qua interceptor, không thông báo hai lần.
   if (error instanceof ApiError || !axios.isAxiosError(error)) throw error
   const config = error.config
@@ -102,12 +102,20 @@ http.interceptors.response.use(response => {
   }
   // Mã xác minh hoặc đặt lại mật khẩu có thể thuộc tài khoản khác với phiên hiện tại.
   const tokenAction = /^\/api\/v1\/auth\/(?:verify|reset-password)\b/.test(config?.url ?? '')
-  if (normalized.sessionIssue && !(tokenAction && normalized.status === 403) &&
-      (config?.sessionEpoch === undefined || config.sessionEpoch === getSessionEpoch())) {
-    unauthorizedHandler?.(normalized)
-    if (normalized.sessionIssue !== 'check') {
-      for (const listener of listeners) listener(normalized)
+  const issue = normalized.sessionIssue
+  if (!issue || (tokenAction && normalized.status === 403) ||
+      (config?.sessionEpoch !== undefined && config.sessionEpoch !== getSessionEpoch())) throw normalized
+
+  if (issue === 'check') {
+    // GET /me là bước đối chiếu cuối cùng, kể cả khi chính nó trả 403 thiếu mã.
+    const checkingMe = config?.method === 'get' && /^\/api\/v1\/me\/?(?:[?#]|$)/.test(config.url ?? '')
+    if (!checkingMe) {
+      await unauthorizedHandler?.(normalized)
+      checkSession(config)
     }
+  } else {
+    unauthorizedHandler?.(normalized)
+    for (const listener of listeners) listener(normalized)
   }
   throw normalized
 })

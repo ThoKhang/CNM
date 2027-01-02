@@ -51,7 +51,7 @@ export function AdminUsersSection({ edit }: { edit: boolean }) {
   const [term, setTerm] = useState('')
   const [editor, setEditor] = useState<AdminUserItem | 'create' | null>(null)
   const [viewId, setViewId] = useState<string>()
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<{ userId: string; text: string }>()
   const [confirmation, setConfirmation] = useState<{ user: AdminUserItem; action: AdminUserAction } | null>(null)
   const q = term.trim()
   const searching = q !== filters.q
@@ -70,7 +70,7 @@ export function AdminUsersSection({ edit }: { edit: boolean }) {
   })
   const detailId = id ?? viewId
   const detail = useQuery({
-    ...requestOptions, queryKey: [...userKey, 'detail', detailId],
+    ...requestOptions, queryKey: [...userKey, 'detail', detailId], gcTime: 0,
     queryFn: detailId ? ({ signal }) => fetchAdminUserDetail(detailId, signal) : skipToken,
   })
   const selected = edit ? (id ? detail.data : 'create') : editor
@@ -104,19 +104,19 @@ export function AdminUsersSection({ edit }: { edit: boolean }) {
     if (edit || id) void navigate(base, { replace: true })
     setEditor(null)
     setViewId(undefined)
-    setMessage('')
+    setMessage(undefined)
   }
 
   function onAction(item: AdminUserItem, action: AdminUserAction) {
     const rules = guard(item)
     if (action === 'deactivate' ? !rules.canDeactivate : !rules.canToggleLock) return
-    setMessage('')
+    setMessage(undefined)
     setConfirmation({ user: item, action })
   }
 
   function statusSaved(success: string) {
     setConfirmation(null)
-    if (detailId) setMessage(success)
+    if (detailId && confirmation?.user.ma_nguoi_dung === detailId) setMessage({ userId: detailId, text: success })
     else notify(success)
     void client.invalidateQueries({ queryKey: userKey })
   }
@@ -209,7 +209,7 @@ export function AdminUsersSection({ edit }: { edit: boolean }) {
           onClose={close} onSaved={saved} />
       )}
       {!edit && detailId && <AdminUserDetailModal key={detailId} detail={detail} onClose={close}
-        message={message} guard={guard} onAction={onAction} />}
+        message={message?.userId === detailId ? message.text : ''} guard={guard} onAction={onAction} />}
       {confirmation && rules && <AdminUserStatusModal {...confirmation}
         blocked={confirmation.action === 'deactivate' ? rules.deactivateReason : rules.lockReason}
         onClose={() => setConfirmation(null)} onSaved={statusSaved} />}

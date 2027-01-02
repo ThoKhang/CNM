@@ -28,6 +28,7 @@ async function check(browser, origin, width) {
   let slow = true
   let missing = true
   let failure = 0
+  let meCalls = 0
   let lists = 0
   let details = 0
   const writes = []
@@ -39,7 +40,10 @@ async function check(browser, origin, width) {
     const path = url.pathname
     const json = (data, status = 200) => route.fulfill({ json: data, status })
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204 })
-    if (path === '/api/v1/me') return json({ data: profile })
+    if (path === '/api/v1/me') {
+      meCalls++
+      return json({ data: profile })
+    }
     if (path === '/api/v1/auth/logout') return json({})
     if (path === users) {
       const count = url.searchParams.get('per_page') === '1'
@@ -64,6 +68,8 @@ async function check(browser, origin, width) {
       const body = req.postDataJSON()
       writes.push({ method: req.method(), path, body })
       if (failure) return json({
+        // Sau khi hạ quyền, 403 thiếu mã buộc FE đối chiếu lại vai trò bằng /me.
+        code: failure === 401 ? 'CHUA_DANG_NHAP' : failure === 403 && profile === self ? 'KHONG_CO_QUYEN' : undefined,
         request_id: 'trace-' + failure, message: 'Thao tác bị từ chối.',
         errors: { trang_thai_hoat_dong: ['Phải giữ ít nhất một quản trị viên đang hoạt động.'] },
       }, failure)
@@ -78,6 +84,12 @@ async function check(browser, origin, width) {
   const button = name => page.getByRole('button', { name, exact: true })
   const detail = page.getByRole('dialog', { name: 'Chi tiết người dùng' })
   const escape = () => page.keyboard.press('Escape')
+  async function expectSignedOut(target) {
+    await target.waitForURL('**/dang-nhap?**')
+    await target.locator('#dinh_danh').waitFor()
+    // Trang đăng nhập có sẵn hộp thoại tư vấn đóng. Không cho phép sót hộp thoại quản trị.
+    assert.equal(await target.locator('dialog:not(#home-chat), dialog[open], .admin-users').count(), 0)
+  }
   const wait = text => page.getByText(text, { exact: false }).first().waitFor()
   const show = () => button('Xem chi tiết ' + customer.ho_ten).click()
   const fits = async () => {
@@ -158,9 +170,12 @@ async function check(browser, origin, width) {
   const submit = button('Xác nhận khóa tài khoản')
   for (const code of [403, 422]) {
     failure = code
+    const beforeCheck = meCalls
     await submit.click()
     await wait('trace-' + code)
     await wait('Phải giữ ít nhất')
+    assert.equal(meCalls, beforeCheck)
+    assert.ok(await detail.isVisible())
     assert.equal(customer.trang_thai_hoat_dong, true)
   }
   failure = 0
@@ -199,17 +214,17 @@ async function check(browser, origin, width) {
     await started
     await button('Đăng xuất').click()
     await cancelled
-    await tab.waitForURL('**/dang-nhap?**')
-    assert.equal(await tab.locator('dialog, .admin-users').count(), 0)
+    await expectSignedOut(tab)
     await tab.close()
   } else {
     failure = width === 360 ? 401 : 403
     if (failure === 403) profile = { ...self, vai_tro: 'user' }
+    const beforeCheck = meCalls
     await button('Mở khóa ' + customer.ho_ten).click()
     await button('Xác nhận mở khóa').click()
-    await page.waitForURL('**/dang-nhap?**')
+    await expectSignedOut(page)
     await wait('trace-' + failure)
-    assert.equal(await page.locator('dialog, .admin-users').count(), 0)
+    assert.equal(meCalls - beforeCheck, failure === 403 ? 1 : 0)
   }
   assert.deepEqual(errors, [])
   await context.close()

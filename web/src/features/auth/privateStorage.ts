@@ -1,6 +1,7 @@
 const paymentPrefix = 'cnm.khoa-thanh-toan.'
 const reconcilePrefix = 'cnm.doi-soat.'
 export const pendingOrderKey = 'velo7.pending-order'
+const pendingOrderPrefix = pendingOrderKey + '.'
 export const paymentKey = (code: string) => paymentPrefix + code
 export const reconcileKey = (id: string) => reconcilePrefix + id
 
@@ -38,6 +39,11 @@ export function prunePrivateStorage(ownerUserId?: string) {
       for (let i = storage.length - 1; i >= 0; i--) {
         const key = storage.key(i)
         if (!key) continue
+        // Đơn chờ mới lưu mã yêu cầu dạng chuỗi, chủ sở hữu nằm trong tên khóa.
+        if (name === 'sessionStorage' && key.startsWith(pendingOrderPrefix)) {
+          if (!ownerUserId || key !== pendingOrderPrefix + ownerUserId) storage.removeItem(key)
+          continue
+        }
         const owned = name === 'sessionStorage'
           ? key === pendingOrderKey || key.startsWith(reconcilePrefix)
           : key.startsWith(paymentPrefix)
