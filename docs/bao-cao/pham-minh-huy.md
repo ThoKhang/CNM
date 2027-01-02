@@ -7,6 +7,7 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 
 | Trường theo dõi | Ghi nhận |
 | --- | --- |
+| Mới nhất · 02/01/2027 | **[Tự kiểm FE đạt với API mô phỏng](#mh-0201)** · Đã xử lý bốn nhánh lỗi phiên, Back, phản hồi muộn, A03-08 và kỳ vọng Chrome. Chờ kiểm tra tích hợp với Laravel, Mailtrap và OAuth thật. Các dòng dưới ghi mốc cũ. |
 | Tự kiểm trên nhánh MH | **[31/12/2026 · Phân trang và phiên](#mh-3112)** · 196/196 bài Node đạt. Chờ kiểm tra trên trình duyệt với Laravel, Mailtrap và OAuth ngày 02/01/2027. |
 | Trạng thái | **[Rà soát 01/01/2027](#hien-tai)** · Sửa các tình huống 403 trong kiểm thử, giữ nguyên quyền truy cập đúng của tài khoản. |
 | Người duyệt đề xuất | Trương Ngọc Châu (NC) |
@@ -17,9 +18,56 @@ Frontend · ReactJS · CNM · Nhóm 7ae · Giao việc dự kiến ngày 19/12/2
 | Phối hợp trong buổi tới | Châu kiểm nội dung và việc nhận thư thật. Minh Huy kiểm OAuth, Mailtrap và cơ chế gửi lại. Công Huy đối chiếu lịch sử đơn. |
 | Mốc cuối | Tự kiểm và cập nhật phiếu trước 05/01/2027, duyệt 06/01, chốt bản nộp 07/01 |
 
+<a id="mh-0201"></a>
+
+## Tự kiểm sau khi sửa lỗi phiên và lịch sử đơn · 02/01/2027
+
+**Đã khắc phục bước 1 và 2 của [kế hoạch 01/01](#hien-tai) trên FE.** Nhánh `featurefe/minhhuy-phientaikhoan` gồm `6187aeb` (phân loại lỗi), `13abf7f` (kiểm thử phiên), `f54a15a` (dọn dữ liệu riêng và đặt lại lịch sử đơn), `4a7290e` (sửa kỳ vọng Chrome). Lượt này chỉ cập nhật phiếu. Đối chiếu bảng yêu cầu ở CNM-be `e0349cd`, không chạy máy chủ BE.
+
+**Chạy lại từ CNM/web** với Node 22.20.0, Chrome 159.0.8154.113 và `playwright-core` 1.66.1. Chrome mở bản build qua Vite Preview, Playwright mô phỏng API, chuyển hướng OAuth và liên kết trong thư.
+
+| Lệnh theo thứ tự | Kết quả |
+| --- | --- |
+| `npm run lint` | Oxlint 0 lỗi, 3 cảnh báo `react(only-export-components)` ở `RideExplorer.tsx` dòng 16 và `HomeCover.tsx` dòng 24, 26. |
+| `npm test` | `node --test` đạt 257/257, không bỏ qua hay hủy bài nào. |
+| `npm run build -- --emptyOutDir false` | `tsc -b` đạt, Vite 8.4.4 build thành công với 2.601 module. |
+| `node scripts/check-auth.cjs` | Đạt cả 7 nhóm. [Kỳ vọng cũ](#hien-tai) ở dòng 78, 206, 224 và 734 đã được sửa và kiểm lại. |
+| `node scripts/check-admin-users.cjs` | Đạt thao tác ở 360, 768, 1280 px và danh sách, biểu mẫu, lịch sử đơn ở 1440 và 390 px. |
+| `node scripts/check-admin-user-actions.cjs` | Mã thoát 0. Tệp chỉ xuất hàm. Các ca đã chạy qua script trên và khi gọi riêng hàm với Chrome, đều đạt ở cả ba kích thước. |
+
+### Bốn nhánh lỗi khi đã đăng nhập
+
+Trong [check-auth.cjs](../../web/scripts/check-auth.cjs#L90), tab A mở địa chỉ, tab B giữ hồ sơ. Ở ca gỡ Google (360 × 760), trình duyệt gọi `GET /sanctum/csrf-cookie` rồi `DELETE /api/v1/me/social/google`. Cột dưới chỉ đếm `GET /api/v1/me` **phát sinh sau thao tác**, loại lượt tải hồ sơ ban đầu.
+
+| Phản hồi | Số lần kiểm lại | URL cuối và kết quả thực tế |
+| --- | --- | --- |
+| `401 CHUA_DANG_NHAP` từ `GET /api/v1/me/addresses` | 0 | A về `/dang-nhap?returnTo=%2Ftai-khoan%2Fdia-chi`, B về `/dang-nhap?returnTo=%2Ftai-khoan`. Cả hai bỏ hồ sơ và báo hết phiên (`EXPIRED`). |
+| `403 TAI_KHOAN_BI_KHOA` từ địa chỉ | 0 | Cùng hai URL đăng nhập như trên. Hai tab cùng báo tài khoản bị khóa (`LOCKED`). |
+| `403 KHONG_CO_QUYEN` | 0 | A ở `/tai-khoan/dia-chi`, B ở `/tai-khoan`, không có sự kiện đăng xuất. Khi gỡ Google, giữ `/tai-khoan` và báo thiếu quyền kèm `unlink-403`. |
+| `403` thiếu mã hoặc mã lạ khi [gỡ Google](../../web/scripts/check-auth.cjs#L810) | 1 mỗi ca | `/me` trả 200 với cùng chủ và vai trò hoặc 403 thiếu mã thì dừng tại `/tai-khoan` với `unlink-403`. Lỗi mạng giữ trang và tạm khóa nút gỡ. Nếu nhận 401 hoặc 403 kèm mã khóa, về `/dang-nhap?returnTo=%2Ftai-khoan`, báo đúng lý do và mã `session-check`. |
+
+- **FE-MH-T1 · 1440 × 900.** Từ `/don-hang?sku=105&size=M`, `/me` trả 401. Sau đăng nhập, CSRF → `POST /api/v1/auth/login` → `/me` 200 đưa người dùng về đúng đơn. Từ `/tai-khoan`, CSRF → `POST /api/v1/auth/logout` → `/dang-nhap?returnTo=%2Ftai-khoan`. Back đi qua URL đơn rồi dừng tại `/dang-nhap?returnTo=%2Fdon-hang%3Fsku%3D105%26size%3DM`. Không hiện hồ sơ cũ, không gọi thêm `/me` hay lặp POST. [Bài Node](../../web/tests/sessionSync.test.mjs) xác nhận dọn cache, đơn, bản nháp riêng và chặn vẽ lại hồ sơ từ lịch sử. Đăng nhập admin cũng chỉ có một POST rồi một GET `/me`.
+- **FE-MH-T2 · Mô phỏng.** Sau `GET /me` 401, chuyển hướng Google trả 302 rồi `GET /me` 200. Trình duyệt về `/don-hang?sku=105&size=M`. Facebook báo trùng email, giữ `returnTo` của đơn qua tải lại. Đích OAuth dùng một lần đã được xóa. Thử liên kết đã thuộc người khác, hủy hoặc hết hạn và `409 KHONG_THE_GO_PHUONG_THUC_CUOI`. Nút gỡ cuối bị khóa, không gọi thêm `/me` sau 409.
+- **FE-MH-T3, T4 · Hai tab.** Khách đã đăng nhập vào `/admin` bị chặn 403. Ba ca lỗi khi mở địa chỉ đều đạt qua BroadcastChannel (1280 × 844) và storage (390 × 844). Khi A đăng xuất từ `/admin`, B hủy `/me` đang chờ. A về `/dang-nhap?returnTo=%2Fadmin`, B về `/dang-nhap?returnTo=%2Fdon-hang%3Fsku%3D105%26next%3Da%252Bb`. B nhận đúng một sự kiện cho mỗi lần thu hồi, chỉ có `type` và `at`. [Kiểm thử hai tab bằng Node](../../web/tests/sessionSync.test.mjs) xác nhận 200 đến muộn sau `LOGOUT`, `EXPIRED` hoặc `LOCKED` không khôi phục phiên.
+- **FE-MH-5 · Hiển thị lỗi.** Form đăng nhập ở chiều rộng 320, 360, 390 và 1280 px, cao 800 px, hiển thị 401, 403, 419, 422, 429, 500 và 503, không tràn ngang. Chỉ 419 lấy lại CSRF và gửi lại một lần. 422 báo theo trường, 429 chặn gửi trong thời gian chờ. Đăng ký, xác minh, gửi lại, quên và đặt lại mật khẩu đều đạt với dữ liệu mô phỏng.
+
+### Quản trị người dùng và số lượt đọc phiên
+
+- **A03-08 · [Lịch sử đơn](../../web/scripts/check-admin-users.cjs#L16).** Ở 1440 × 844 và 390 × 844, sau GET chi tiết, mở rộng gọi `GET /api/v1/admin/users/{ma_nguoi_dung}/orders` với `per_page=5`. A có 7 đơn, trang 1 → 2 hiện 5 → 2 đơn. Đóng A ở trang 2, mở B có 6 đơn, trang 1 → 2 → 1 hiện 5 → 1 → 5 đơn đúng chủ. Với 5 đơn chỉ có tóm tắt, không gọi lịch sử. Nhóm thao tác ở 360, 768 và 1280 px xác nhận hồ sơ 0 đơn hiện trạng thái rỗng. [Bài Node](../../web/tests/adminUsers.test.mjs) kiểm thêm đổi chủ khi yêu cầu A còn chờ, hủy yêu cầu cũ và bỏ qua kết quả muộn.
+- **A03, B02 · [Danh sách](../../web/scripts/check-admin-users.cjs) và [thao tác](../../web/scripts/check-admin-user-actions.cjs).** Tìm kiếm hủy GET chậm, đổi bộ lọc về trang 1. Danh sách trả 500 rồi thử lại thành công. Tạo trả 422 → 429 → 201, sửa trả 200, tải lại bảng. Giao diện chặn tự khóa, vô hiệu hóa, hạ quyền và bảo vệ quản trị viên hoạt động cuối cùng. Xác nhận khóa bằng PATCH, mở khóa bằng PATCH, vô hiệu hóa bằng DELETE. Lỗi 403 thiếu quyền và 422 giữ hộp thoại, không đọc lại `/me`.
+- **Thu hồi quyền quản trị.** Khi mở khóa gặp 401 ở 360 px, không kiểm lại phiên. Khi gặp 403 thiếu mã ở 768 px, một GET `/me` trả 200 nhưng vai trò đã đổi. Cả hai về `/dang-nhap?returnTo=%2Fadmin%2Fnguoi-dung`. Ở 1280 px, đăng xuất từ A hủy GET chi tiết đang chờ tại B. B về `/dang-nhap?returnTo=%2Fadmin%2Fnguoi-dung%2F32`, không còn bảng hay hộp thoại quản trị.
+
+**Đếm yêu cầu trên một lượt chạy lại bằng Chrome.** Tính cả lúc mở trang, tải lại và yêu cầu bị hủy, chỉ đếm đúng đường dẫn `GET /api/v1/me`. Xác thực có 76 lượt, gồm liên kết 25, khôi phục 3, đăng ký 7, OAuth và mật khẩu 10, đăng nhập và Back 9, mỗi kênh đồng bộ 11. Quản trị có 12 lượt, gồm 2, 3, 3 ở 360, 768, 1280 px và 2 ở mỗi cỡ 1440, 390 px. Không cộng lặp lượt gọi riêng hàm kiểm tra thao tác.
+
+**Còn chờ trước 05/01.** Cùng Công Huy kiểm lại phiên, khóa rồi mở khóa và lịch sử đơn trên Laravel/MySQL. Cùng Châu thử thư Mailtrap, liên kết đã dùng hoặc hết hạn và Google/Facebook thật với tài khoản thử. H04-01..08 mới đối chiếu trong phạm vi FE, chưa xác minh cơ chế băm mật khẩu, thời hạn mã và nhật ký máy chủ. Chưa có ảnh hoặc clip mới trong lượt này.
+
+---
+
 <a id="hien-tai"></a>
 
 ## Việc cần làm sau khi ghép develop · 01/01/2027
+
+> **Cập nhật 02/01/2027** · [Kết quả tự kiểm và URL thực tế](#mh-0201) thay cho trạng thái lỗi bộ thử bên dưới. Bước 3 vẫn cần tài khoản và dịch vụ thử thật.
 
 [FE e0b9385](https://github.com/ThoKhang/CNM/commit/e0b93853d9c9f4d801f4c1e334b291a5affc5b61) · [BE 7abc19e](https://github.com/ThoKhang/CNM-be/commit/7abc19e7396639df264a9ea04dc8730cc0477de1) · [Sáu mã việc FE](#pham-vi) · [Nhật ký và minh chứng](#bao-cao)
 
@@ -447,6 +495,8 @@ Các mã dưới đây là trách nhiệm tổng thể của Phạm Minh Huy qua
 
 ## Báo cáo cá nhân bắt buộc sau mỗi lần hoàn thành
 
+**Tự kiểm mới nhất** · [02/01/2027 · Phiên, Back và quản trị tài khoản](#mh-0201). Giữ riêng kết quả kiểm tra chung và xác nhận của người duyệt.
+
 **Kết quả hiện tại** · [Kiểm tra chung ngày 01/01/2027](#hien-tai). Các dòng kiểm tra chung do người rà soát ghi. Thành viên bổ sung kết quả tự kiểm và người duyệt xác nhận riêng.
 
 Dòng **Kiểm tra chung** ghi nhận kết quả sau tích hợp. Các dòng cũ giữ nguyên bối cảnh khi thành viên tự kiểm. Phần xác nhận ở cuối phiếu dành cho người thực hiện và người duyệt.
@@ -455,6 +505,7 @@ Cập nhật ngay trong PR của repo này. Ghi mã việc ở trên và mã dò
 
 | Ngày và giờ | Mã việc và yêu cầu | Đã làm gì, tệp thay đổi | PR hoặc SHA FE | Phiên bản BE đã ghép | Kết quả, bằng chứng | Còn vướng và hạn |
 | --- | --- | --- | --- | --- | --- | --- |
+| 02/01/2027 · 23:06 (UTC+7) | `FE-MH-1..6`, `FE-MH-T1..T4` · `K01`, `K02-05`, `A03-08`, `B02`, `H04-01..08` | Kiểm lại [phiên](../../web/src/features/auth/sessionManager.ts), [lịch sử đơn](../../web/src/features/admin-users/AdminUserDetailModal.tsx) và ba script Chrome. Bổ sung phiếu này. | `featurefe/minhhuy-phientaikhoan` · `6187aeb` → `13abf7f` → `f54a15a` → `4a7290e` | Đối chiếu `e0349cd`, API mô phỏng | [Oxlint 0 lỗi, 3 cảnh báo, 257/257 bài Node đạt, build và các ca Chrome đạt](#mh-0201). | Trước 05/01 cùng Công Huy kiểm Laravel/MySQL, cùng Châu kiểm Mailtrap và OAuth thật. |
 | 01/01/2027 (UTC+7) | Kiểm tra chung · FE-MH · A03-08, K02-05 | [Rà soát sau merge](#hien-tai) | `e0b9385` | `7abc19e` | Trang 2 có 2/7 đơn. Script xác thực dừng khi gỡ Google trả 403. | Sửa kiểm thử 403, kiểm OAuth và liên kết Mailtrap. |
 | 31/12/2026 · 11:26 (UTC+7) | FE-MH-4, FE-MH-5, FE-MH-6 · A03-08, K01, K02, H04 | Kiểm tra phân trang, phiên, quyền và liên kết cuối trong [4 tệp test](#nhat-ky-mh-3112). | `featurefe/minhhuy-chot3112` · `4ed99b6` và Commit 2 kiểm thử, báo cáo | Đối chiếu `featurebe/minhhuy-chot3112` · `13322fb`, `db904ce`, `8e882bb` | [Tự kiểm](#mh-3112) · Lint 173 tệp, 196/196 bài đạt, build thành công. | 02/01/2027 · Kiểm tra hai tab, Mailtrap và OAuth trên môi trường chung. |
 | 31/12/2026 (UTC+7) | Kiểm tra chung · FE-MH | [Sau khi ghép PR #38](#kiem-tra-3112) | `91af4a5` | `a6e655f` | Đăng nhập khách và admin đạt. Bài Chrome dừng ở dòng 734. | Sửa ba kỳ vọng, thử OAuth, thư và lịch sử trên 5 đơn. |
@@ -478,6 +529,7 @@ Ghi rõ màn hình, trình duyệt và kích thước. Chạy lại với dữ l
 
 | Mã test và ngày | Điều kiện và thao tác hoặc lệnh | Mong đợi | Thực tế | Đạt, lỗi hoặc chưa chạy | Link bằng chứng |
 | --- | --- | --- | --- | --- | --- |
+| 02/01/2027 · `FE-MH-1..6`, `FE-MH-T1..T4` · `K01`, `K02-05`, `A03-08`, `B02`, `H04-01..08` | `featurefe/minhhuy-phientaikhoan` · `6187aeb` → `13abf7f` → `f54a15a` → `4a7290e`. Chạy lint, test, build rồi kiểm ba script trên Chrome với `playwright-core`. | Thu hồi đúng phiên, giữ phiên khi thiếu quyền, Back không lộ hồ sơ, lịch sử đơn đúng chủ. | Oxlint 0 lỗi, 3 cảnh báo. `node --test` 257/257 đạt. `vite build` thành công. `check-auth.cjs` đạt 7 nhóm, gỡ gặp 403 thiếu mã gọi lại `/me` đúng 1 lần. `check-admin-users.cjs` đạt 5 kích thước, gồm các ca `check-admin-user-actions.cjs` ở 3 kích thước. | Đạt với API mô phỏng. Chờ Laravel, Mailtrap và OAuth thật. | [URL, số lượt gọi và kết quả từng ca](#mh-0201) |
 | K02-05 · 01/01/2027 | Gỡ Google nhận 403 không mã, sau đó `/me` trả 200 | Giữ phiên, báo lỗi | Đúng trên trang tài khoản, script đợi đăng nhập | Sai kỳ vọng của script | [Kiểm tra chung](#hien-tai) |
 | FE-MH-4 · A03-08 · 31/12/2026 | Hồ sơ có 6 đơn. Gọi `GET /api/v1/admin/users/{ma_nguoi_dung}/orders` với `page=1` rồi `page=2`, `per_page=5`. | Hồ sơ tóm tắt 5 đơn. Lịch sử đủ 6 đơn, đúng chủ và thứ tự. | Hai trang trả 5 và 1 đơn. Đọc đúng `meta.page`, `per_page`, `total`, `last_page`. Lịch sử rỗng có 1 trang. Từ chối URL, chủ đơn hoặc phân trang sai. Lỗi 404 và 422 giữ `request_id`. | Đạt · API mô phỏng | [adminUsers.test.mjs](../../web/tests/adminUsers.test.mjs) |
 | FE-MH-5, FE-MH-6 · K01, H04 · 31/12/2026 | Tài khoản khách gọi `GET /api/v1/admin/users` nhận `403 KHONG_CO_QUYEN`. | Giữ phiên và cache của khách. | Không phát tín hiệu đăng xuất, không tự gọi lại `/me`. Khi chủ động gọi `/me`, nhận 200 với đúng hồ sơ. Mã nghiệp vụ được ưu tiên khi thông báo mâu thuẫn. | Đạt · API mô phỏng | [http.test.mjs](../../web/tests/http.test.mjs) · [sessionSync.test.mjs](../../web/tests/sessionSync.test.mjs) |
