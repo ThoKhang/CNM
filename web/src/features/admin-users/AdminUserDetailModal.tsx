@@ -6,18 +6,19 @@ import { Status } from '../../components/UI'
 import { formatMoney, formatTime, orderStatusLabel, paymentStatusLabel } from '../payment/status'
 import { AdminUserActions, type UserActions } from './AdminUserActions'
 import { AdminUserError } from './AdminUserError'
-import { fetchAdminUserOrders, fetchAdminUserSpending } from './api'
+import { fetchAdminUserSpending } from './api'
+import { orderHistory, type OrderSelection } from './orderHistory'
 import type { AdminUserDetail, AdminUserOrderSummary } from './types'
 
 const paymentLabels: Record<string, { label: string }> = paymentStatusLabel
 const orderLabels: Record<string, string> = { ...orderStatusLabel, da_xac_nhan: 'Đã xác nhận' }
 
 function Spending({ user }: { user: AdminUserDetail }) {
-  const known = user.tong_chi_tieu ?? (user.so_don_hang === 0 ? 0 : null)
+  const known = user.tong_chi_tieu ?? ((user.so_don_hang ?? user.tong_don_hang) === 0 ? 0 : null)
   const amount = useQuery({
     queryKey: ['admin', 'users', 'spending', user.ma_nguoi_dung],
     queryFn: ({ signal }) => fetchAdminUserSpending(user.ma_nguoi_dung, signal),
-    enabled: known === null, retry: false, refetchOnWindowFocus: false, networkMode: 'always',
+    enabled: known === null, gcTime: 0, retry: false, refetchOnWindowFocus: false, networkMode: 'always',
   })
   if (known !== null) return formatMoney(known)
   if (amount.isFetching) return 'Đang tính…'
@@ -54,15 +55,9 @@ function OrderList({ orders }: { orders: AdminUserOrderSummary[] }) {
   )
 }
 
-const ordersPerPage = 5
-
-function OrderHistory({ user }: { user: AdminUserDetail }) {
-  const [page, setPage] = useState(1)
-  const history = useQuery({
-    queryKey: ['admin', 'users', 'orders', user.ma_nguoi_dung, page, ordersPerPage],
-    queryFn: ({ signal }) => fetchAdminUserOrders(user, page, ordersPerPage, signal),
-    retry: false, refetchOnWindowFocus: false, networkMode: 'always',
-  })
+function OrderHistory({ view, setPage }: { view: ReturnType<typeof orderHistory>; setPage: (page: number) => void }) {
+  const { page, options } = view
+  const history = useQuery(options)
   if (history.isPending || history.isFetching) return <p role="status">Đang tải đơn hàng trang {page}…</p>
   if (history.error) return (
     <AdminUserError error={history.error} updatedAt={history.errorUpdatedAt} retry={() => void history.refetch()} />
@@ -91,20 +86,22 @@ function OrderHistory({ user }: { user: AdminUserDetail }) {
 }
 
 function UserOrders({ user }: { user: AdminUserDetail }) {
-  const [expanded, setExpanded] = useState(false)
-  const recent = user.don_hang_gan_day
-  const hasMore = (user.so_don_hang ?? user.tong_don_hang) > recent.length
+  const [selection, setSelection] = useState<OrderSelection>()
+  const view = orderHistory(user, selection)
+  const { expanded, hasMore } = view
+  const setPage = (page: number) => setSelection({ userId: user.ma_nguoi_dung, page })
   return (
     <section className="recent-orders">
       <div className="row">
         <h3>{expanded ? 'Lịch sử đơn hàng' : 'Đơn hàng gần nhất'}</h3>
         {hasMore && (
-          <button type="button" className="chip" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <button type="button" className="chip" aria-expanded={expanded}
+            onClick={() => expanded ? setSelection(undefined) : setPage(1)}>
             {expanded ? 'Thu gọn' : 'Xem thêm đơn hàng'}
           </button>
         )}
       </div>
-      {expanded ? <OrderHistory user={user} /> : <OrderList orders={recent} />}
+      {expanded ? <OrderHistory view={view} setPage={setPage} /> : <OrderList orders={user.don_hang_gan_day} />}
     </section>
   )
 }
@@ -159,7 +156,7 @@ export function AdminUserDetailModal({ detail, message, onClose, ...actions }: P
         {detail.isFetching || detail.isPending ? <p role="status">Đang tải hồ sơ…</p>
           : detail.error ? <AdminUserError error={detail.error} updatedAt={detail.errorUpdatedAt}
             retry={() => void detail.refetch()} />
-          : <Profile user={detail.data} {...actions} />}
+          : <Profile key={detail.data.ma_nguoi_dung} user={detail.data} {...actions} />}
       </div>
     </Modal>
   )

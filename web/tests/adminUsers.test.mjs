@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { setImmediate as flush, setTimeout as delay } from 'node:timers/promises'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import axios, { AxiosError } from 'axios'
 import { runnerImport } from 'vite'
 import { readAdminUserForm } from '../src/features/admin-users/adminUserForm.ts'
@@ -152,7 +156,9 @@ const original = axios.defaults.adapter
 let respond
 axios.defaults.adapter = config => respond(config)
 const { module: api } = await runnerImport('./src/features/admin-users/api.ts', { configFile: false })
+const { module: { orderHistory } } = await runnerImport('./src/features/admin-users/orderHistory.ts', { configFile: false })
 axios.defaults.adapter = original
+const { module: { AdminUserDetailModal } } = await runnerImport('./src/features/admin-users/AdminUserDetailModal.tsx', { configFile: false })
 const root = '/api/v1/admin/users'
 const cookie = '/sanctum/csrf-cookie'
 
@@ -191,6 +197,104 @@ const orders = Array.from({ length: 6 }, (_, index) => ({
   tam_tinh: 700000, phi_van_chuyen: 20000, tong_tien: 720000, don_vi_tien_te: 'VND',
   ngay_dat: '2026-12-30T03:00:00Z', han_thanh_toan: '2026-12-30T03:15:00Z',
 }))
+
+function orderProfile(id, count) {
+  const rows = Array.from({ length: count }, (_, i) => ({
+    ...orders[0], ma_nguoi_dung: id, ma_don_hang: String(count - i), ma_hien_thi_don_hang: 'DH-' + id + '-' + (count - i),
+  }))
+  const detail = normalizeAdminUserDetail({
+    ...customer, ma_nguoi_dung: id, so_don_hang: count, tong_chi_tieu: count * 720000,
+    don_hang_gan_day: rows.slice(0, 5),
+  })
+  return { detail, rows }
+}
+
+function renderDetail(client, user) {
+  return renderToStaticMarkup(h(QueryClientProvider, { client }, h(AdminUserDetailModal, {
+    detail: { data: user }, guard: item => evaluateAdminUserGuard(item, admin.ma_nguoi_dung, 2),
+  })))
+}
+
+for (const count of [0, 5, 6, 7]) {
+  test('A03-08 tóm tắt và phân trang đúng với ' + count + ' đơn', async t => {
+    const client = new QueryClient()
+    t.after(() => client.clear())
+    const { detail, rows } = orderProfile('13', count)
+    const html = renderDetail(client, detail)
+    assert.equal(html.includes('Tài khoản chưa phát sinh đơn hàng.'), count === 0)
+    assert.equal(html.includes('Xem thêm đơn hàng'), count > 5)
+    assert.equal((html.match(/DH-13-/g) ?? []).length, Math.min(5, count))
+    assert.equal(orderHistory(detail).page, 1)
+    if (count <= 5) {
+      assert.equal(orderHistory(detail, { userId: '13', page: 2 }).expanded, false)
+      assert.doesNotMatch(html, /Trang sau/)
+      return
+    }
+    respond = async config => {
+      const { page, per_page } = config.params
+      assert.equal(config.url, orderPath)
+      assert.equal(per_page, 5)
+      const data = rows.slice((page - 1) * 5, page * 5)
+      return { config, status: 200, headers: {}, data: { data, meta: { page, per_page, total: count, last_page: 2 } } }
+    }
+    for (const page of [1, 2, 1]) {
+      const view = orderHistory(detail, { userId: '13', page })
+      assert.ok(view.expanded)
+      const result = await client.fetchQuery(view.options)
+      assert.equal(result.meta.page, page)
+      assert.equal(result.meta.last_page, 2)
+      assert.deepEqual(result.items.map(item => item.ma_don_hang),
+        rows.slice((page - 1) * 5, page * 5).map(row => row.ma_don_hang))
+    }
+  })
+}
+
+for (const count of [0, 5, 7]) {
+  test('A03-08 chuyển từ trang 2 của A sang B có ' + count + ' đơn, bỏ phản hồi muộn của A', async t => {
+    const client = new QueryClient()
+    const a = orderProfile('13', 7)
+    const b = orderProfile('14', count)
+    a.detail.tong_chi_tieu = 9876543
+    assert.match(renderDetail(client, a.detail), /9\.876\.543/)
+    const selection = { userId: '13', page: 2 }
+    const previous = orderHistory(a.detail, selection)
+    const next = orderHistory(b.detail, selection)
+    const gate = Promise.withResolvers()
+    const started = Promise.withResolvers()
+    let refreshing = false
+    respond = async config => {
+      if (refreshing) {
+        started.resolve(config.signal)
+        await gate.promise
+      }
+      const meta = { page: 2, per_page: 5, total: 7, last_page: 2 }
+      return { config, status: 200, headers: {}, data: { data: a.rows.slice(5), meta } }
+    }
+    await client.fetchQuery(previous.options)
+    refreshing = true
+    const observer = new QueryObserver(client, previous.options)
+    const unsubscribe = observer.subscribe(() => {})
+    t.after(() => { unsubscribe(); client.clear() })
+    const signal = await started.promise
+    assert.equal(observer.getCurrentResult().data.meta.page, 2)
+    assert.equal(signal.aborted, false)
+    observer.setOptions(next.options)
+    assert.ok(signal.aborted)
+    assert.equal(next.page, 1)
+    assert.equal(next.expanded, false)
+    assert.equal(next.hasMore, count > 5)
+    assert.equal(observer.getCurrentResult().data, undefined)
+    assert.equal(observer.getCurrentResult().error, null)
+    gate.resolve()
+    await flush()
+    await delay(0) // React Query dọn truy vấn hết người theo dõi ở lượt kế tiếp khi gcTime bằng 0.
+    assert.equal(client.getQueryState(previous.options.queryKey), undefined)
+    assert.equal(observer.getCurrentResult().data, undefined)
+    const html = renderDetail(client, b.detail)
+    assert.doesNotMatch(html, /DH-13-|Trang 2|9\.876\.543|role="alert"/)
+    assert.equal((html.match(/DH-14-/g) ?? []).length, Math.min(count, 5))
+  })
+}
 
 test('A03-08 hồ sơ có 6 đơn chỉ tóm tắt 5 đơn, lịch sử trả đủ hai trang theo thứ tự API', async () => {
   const calls = []

@@ -1,6 +1,11 @@
 import { createContext, useContext } from 'react'
 import type { AuthUser, SessionEnd, SessionStatus } from './types'
 
+export function isActiveUser(user: AuthUser | null): user is AuthUser {
+  return typeof user?.ma_nguoi_dung === 'string' && !!user.ma_nguoi_dung.trim() &&
+    user.trang_thai_hoat_dong === true && (user.vai_tro === 'admin' || user.vai_tro === 'user')
+}
+
 type AuthValue = {
   user: AuthUser | null
   status: SessionStatus

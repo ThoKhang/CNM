@@ -5,6 +5,7 @@ import { clearOAuthIntent } from './oauth'
 import { prunePrivateStorage } from './privateStorage'
 import { createSessionSync } from './sessionSync'
 import type { AuthUser, SessionEnd } from './types'
+import { isActiveUser } from './useAuth'
 
 export type Session =
   | { status: 'unknown' | 'checking' | 'guest'; user: null }
@@ -29,6 +30,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
   let user: AuthUser | null = null
   let me: { controller: AbortController; pending: Promise<void> } | undefined
   let signingOut: AbortController | undefined
+  let logoutFailed = false
   let sync: ReturnType<typeof createSessionSync> | undefined
   let redirectToLogin: (() => void) | undefined
 
@@ -40,6 +42,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
 
   function discardPrivateData() {
     cancelPrivateRequests()
+    logoutFailed = false
     if (signingOut) {
       signingOut.abort()
       signingOut = undefined
@@ -74,6 +77,10 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
   function authenticate(account: AuthUser, broadcast: boolean) {
     if (account.trang_thai_hoat_dong !== true) {
       clear('locked')
+      return
+    }
+    if (!isActiveUser(account)) {
+      callbacks.setFailure('me')
       return
     }
     me?.controller.abort()
@@ -192,28 +199,44 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
     }
   }
 
+  function suspendForHistory() {
+    if (signingOut || (!user && !me)) return
+    // Không để trình duyệt lưu cây giao diện riêng trong bộ nhớ Back/Forward.
+    discardPrivateData()
+    callbacks.setSession({ status: 'checking', user: null })
+    return getSessionEpoch()
+  }
+
   async function logout() {
-    if (signingOut) return
-    // Chặn kết quả cũ ngay lúc bấm, kể cả khi POST đăng xuất còn đang chờ CSRF.
-    cancelPrivateRequests()
+    if (signingOut || (!user && !logoutFailed)) return
+    // Dọn ngay tại tab này. Chỉ báo các tab khác khi máy chủ đã kết thúc phiên.
+    clear('logout', { broadcast: false, redirect: false })
     const request = new AbortController()
     signingOut = request
     callbacks.setLoggingOut(true)
     try {
       await logoutSession(request.signal)
-      if (!request.signal.aborted) clear('logout')
-    } catch {
-      if (!request.signal.aborted) callbacks.setFailure('logout')
+    } catch (error) {
+      if (request.signal.aborted) return
+      if (!(error instanceof ApiError && error.status === 401)) {
+        logoutFailed = true
+        callbacks.setFailure('logout')
+        return
+      }
     } finally {
       if (signingOut === request) {
         signingOut = undefined
         callbacks.setLoggingOut(false)
       }
     }
+    if (!request.signal.aborted) {
+      sync?.send('LOGOUT')
+      redirectToLogin?.()
+    }
   }
 
   return {
-    start, refreshMe, logout,
+    start, refreshMe, logout, suspendForHistory,
     setAuthenticatedUser: (account: AuthUser) => authenticate(account, true),
     clearSessionLocally: (reason: SessionEnd, broadcast = true) => clear(reason, { broadcast, redirect: false }),
   }

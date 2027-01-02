@@ -22,6 +22,8 @@ function createTabServer() {
 const vite = await createTabServer()
 after(() => vite.close())
 const { createSessionManager } = await vite.ssrLoadModule('/src/features/auth/sessionManager.ts')
+const { RequireAuth, RequireAdmin } = await vite.ssrLoadModule('/src/features/auth/RouteGuards.tsx')
+const { AuthContext } = await vite.ssrLoadModule('/src/features/auth/useAuth.ts')
 const { getMe, unlinkSocialProvider } = await vite.ssrLoadModule('/src/features/auth/api.ts')
 const { http, ApiError, getSessionEpoch } = await vite.ssrLoadModule('/src/lib/http.ts')
 const customer = { ma_nguoi_dung: '42', vai_tro: 'user', trang_thai_hoat_dong: true }
@@ -189,9 +191,100 @@ test('Bấm đăng xuất đổi thế hệ ngay trước POST, chỉ phát lo�
   expectMessage(messages, 'LOGOUT')
 })
 
+function renderPrivateRoute(session, guard = RequireAuth) {
+  const value = { ...session, isCheckingSession: ['unknown', 'checking'].includes(session.status) }
+  return renderToStaticMarkup(h(MemoryRouter, { initialEntries: ['/tai-khoan'] },
+    h(AuthContext.Provider, { value }, h(guard, null, 'Hồ sơ riêng'))))
+}
+
+test('FE-MH-T1 Back chỉ vẽ hồ sơ khi phiên và tài khoản đều hợp lệ', () => {
+  const valid = { status: 'authenticated', user: customer }
+  assert.match(renderPrivateRoute(valid), /Hồ sơ riêng/)
+  assert.doesNotMatch(renderPrivateRoute(valid, RequireAdmin), /Hồ sơ riêng/)
+  for (const status of ['unknown', 'checking', 'guest', 'expired', 'locked']) {
+    assert.doesNotMatch(renderPrivateRoute({ status, user: customer }), /Hồ sơ riêng/)
+  }
+  for (const user of [null, { ...customer, ma_nguoi_dung: ' ' }, { ...customer, trang_thai_hoat_dong: false }]) {
+    assert.doesNotMatch(renderPrivateRoute({ ...valid, user }), /Hồ sơ riêng/)
+  }
+  assert.doesNotMatch(renderPrivateRoute({ ...valid, isLoggingOut: true }), /Hồ sơ riêng/)
+})
+
+test('FE-MH-T1 đăng xuất dọn ngay hồ sơ, đơn và bản nháp, Back không gửi lại POST', async t => {
+  const gate = Promise.withResolvers()
+  const calls = []
+  const { manager, states, client, session, local, messages } = setup(t, ({ method, url }) => {
+    calls.push([method, url])
+    if (url === '/sanctum/csrf-cookie') return { status: 204 }
+    return gate.promise
+  })
+  session.set('velo7.pending-order.42', 'intent-A')
+  session.set('velo7.pending-order.420', 'intent-B')
+  manager.setAuthenticatedUser(customer)
+  assert.deepEqual([...session], [['velo7.pending-order.42', 'intent-A']])
+  messages.length = 0
+  session.set(reconcileKey('DH1'), 'draft')
+  session.set('cnm_oauth_link_provider', 'google')
+  local.set(paymentKey('DH1'), 'private')
+  local.set('velo7-theme', 'dark')
+  client.setQueryData(['me'], customer)
+  client.setQueryData(['admin', 'users', 'orders', '42', 2, 5], ['DH1'])
+  client.setQueryData(['orders', '42'], ['DH1'])
+  client.setQueryData(['products'], 'public')
+  client.getMutationCache().build(client, { mutationKey: ['profile'] })
+  const logout = manager.logout()
+  await manager.logout()
+  assert.equal(states.at(-1).user, null)
+  assert.doesNotMatch(renderPrivateRoute(states.at(-1)), /Hồ sơ riêng/)
+  assert.deepEqual(client.getQueriesData({}), [[['products'], 'public']])
+  assert.equal(client.getMutationCache().getAll().length, 0)
+  assert.deepEqual([...session], [])
+  assert.deepEqual([...local], [['velo7-theme', 'dark']])
+  gate.resolve({ status: 200 })
+  await logout
+  assert.equal(states.at(-1).status, 'expired')
+  assert.doesNotMatch(renderPrivateRoute(states.at(-1)), /Hồ sơ riêng/)
+  await manager.logout()
+  assert.deepEqual(calls, [['get', '/sanctum/csrf-cookie'], ['post', '/api/v1/auth/logout']])
+  expectMessage(messages, 'LOGOUT')
+})
+
+test('FE-MH-T1 trang lưu trong bộ nhớ Back/Forward ẩn hồ sơ trước khi kiểm tra lại /me', async t => {
+  const calls = []
+  const { manager, states, client } = setup(t, ({ method, url }) => {
+    calls.push([method, url])
+    return { status: 401 }
+  })
+  manager.setAuthenticatedUser(customer)
+  client.setQueryData(['me'], customer)
+  const epoch = getSessionEpoch()
+  assert.ok(manager.suspendForHistory() > epoch)
+  assert.equal(client.getQueryData(['me']), undefined)
+  assert.deepEqual(states.at(-1), { status: 'checking', user: null })
+  assert.doesNotMatch(renderPrivateRoute(states.at(-1)), /Hồ sơ riêng/)
+  await manager.refreshMe()
+  assert.deepEqual(states.at(-1), { status: 'guest', user: null })
+  assert.deepEqual(calls, [['get', '/api/v1/me']])
+})
+
 const requestId = '7a2b4af9-faca-4423-a67f-8824e5c313b0'
 const expired = { message: 'Vui lòng đăng nhập.', code: 'CHUA_DANG_NHAP', errors: {}, request_id: requestId }
 const locked = { message: 'Tài khoản đã bị khóa.', code: 'TAI_KHOAN_BI_KHOA', errors: {}, request_id: requestId }
+
+test('FE-MH-T1 POST đăng xuất nhận 401 vẫn kết thúc phiên và không tự thử lại', async t => {
+  const calls = []
+  const { manager, messages, states, redirects } = setup(t, ({ method, url }) => {
+    calls.push([method, url])
+    return url === '/sanctum/csrf-cookie' ? { status: 204 } : { status: 401, data: expired }
+  })
+  manager.setAuthenticatedUser(customer)
+  messages.length = 0
+  await manager.logout()
+  assert.deepEqual(calls, [['get', '/sanctum/csrf-cookie'], ['post', '/api/v1/auth/logout']])
+  assert.equal(states.at(-1).user, null)
+  assert.deepEqual(redirects, ['expired'])
+  expectMessage(messages, 'LOGOUT')
+})
 
 const sessionErrors = [
   [401, expired, 'expired', 'EXPIRED'],
@@ -239,6 +332,7 @@ for (const [status, data, reason, type] of sessionErrors) {
     local.set(paymentKey('DH1'), saved)
     local.set('theme', 'dark')
     session.set(pendingOrderKey, saved)
+    session.set('velo7.pending-order.42', 'intent-A')
     session.set(reconcileKey('DH1'), saved)
     session.set('cnm_oauth_return', '/tai-khoan')
     session.set('public', 'keep')
@@ -432,7 +526,6 @@ test('H04 hai thao tác gặp 403 thiếu mã cùng chờ một GET /me', async 
 
 test('K02-05 hồ sơ chỉ khóa nút gỡ liên kết duy nhất khi chưa có mật khẩu', async () => {
   const { SocialConnectionsCard } = await vite.ssrLoadModule('/src/features/auth/SocialConnectionsCard.tsx')
-  const { AuthContext } = await vite.ssrLoadModule('/src/features/auth/useAuth.ts')
   function render(co_mat_khau) {
     const user = { ...customer, co_mat_khau, nha_cung_cap_da_lien_ket: ['google'] }
     const card = h(AuthContext.Provider, { value: { user } }, h(SocialConnectionsCard))
