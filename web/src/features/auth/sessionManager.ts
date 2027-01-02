@@ -7,7 +7,7 @@ import { createSessionSync } from './sessionSync'
 import type { AuthUser, SessionEnd } from './types'
 
 export type Session =
-  | { status: 'unknown' | 'checking'; user: null }
+  | { status: 'unknown' | 'checking' | 'guest'; user: null }
   | { status: SessionEnd; user: null; requestId?: string | null; silent?: boolean; message?: string }
   | { status: 'authenticated'; user: AuthUser }
 
@@ -27,14 +27,14 @@ const privateQueries = {
 
 export function createSessionManager(client: QueryClient, callbacks: Callbacks) {
   let user: AuthUser | null = null
-  let me: AbortController | undefined
+  let me: { controller: AbortController; pending: Promise<void> } | undefined
   let signingOut: AbortController | undefined
   let sync: ReturnType<typeof createSessionSync> | undefined
   let redirectToLogin: (() => void) | undefined
 
   function cancelPrivateRequests() {
     abortSessionRequests()
-    me?.abort()
+    me?.controller.abort()
     void client.cancelQueries(privateQueries)
   }
 
@@ -76,7 +76,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       clear('locked')
       return
     }
-    me?.abort()
+    me?.controller.abort()
     const changed = user?.ma_nguoi_dung !== account.ma_nguoi_dung || user.vai_tro !== account.vai_tro
     const replacingUser = changed && user !== null
     if (changed) {
@@ -93,9 +93,20 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
 
   async function refreshMe(broadcast = false, cause?: ApiError | 'SESSION_UPDATED') {
     if (signingOut && !(cause instanceof ApiError)) return
-    me?.abort()
+    // Các thao tác cùng gặp 403 chưa rõ nguyên nhân chờ chung lượt /me đang chạy.
+    if (cause instanceof ApiError && me && !me.controller.signal.aborted) return me.pending
+    me?.controller.abort()
     const request = new AbortController()
-    me = request
+    const pending = readMe(request, broadcast, cause)
+    me = { controller: request, pending }
+    try {
+      await pending
+    } finally {
+      if (me?.controller === request) me = undefined
+    }
+  }
+
+  async function readMe(request: AbortController, broadcast: boolean, cause?: ApiError | 'SESSION_UPDATED') {
     const epoch = getSessionEpoch()
     const stale = () => request.signal.aborted || epoch !== getSessionEpoch()
     if (!user) callbacks.setSession({ status: 'checking', user: null })
@@ -120,6 +131,8 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       authenticate(account, broadcast)
     } catch (error) {
       if (stale()) return
+      // Interceptor đã thu hồi phiên nếu có mã khóa. Các 403 còn lại giữ nguyên hồ sơ.
+      if (user && error instanceof ApiError && error.status === 403) return
       if (error instanceof ApiError && error.status === 401 && !user) {
         if (cause === 'SESSION_UPDATED') {
           clear('expired', { error })
@@ -128,12 +141,10 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
         // Khách mở trang lần đầu chưa có phiên. Không đẩy các tab công khai về đăng nhập.
         discardPrivateData()
         prunePrivateStorage()
-        callbacks.setSession({ status: 'expired', user: null, silent: true })
+        callbacks.setSession({ status: 'guest', user: null })
       } else {
         callbacks.setFailure('me')
       }
-    } finally {
-      if (me === request) me = undefined
     }
   }
 
@@ -164,11 +175,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
         clear(issue, { error })
         return
       }
-      // Chỉ đối chiếu 403 chưa rõ một lần. GET /me không tự gọi lại chính nó.
-      if (issue === 'check' && user && (!me || me.signal.aborted) &&
-          !(path === '/api/v1/me' && config?.method === 'get')) {
-        void refreshMe(false, error)
-      }
+      if (issue === 'check' && user) return refreshMe(false, error)
     })
     // StrictMode dọn effect đầu tiên ngay khi mount. OAuthCallback tự gọi /me.
     const epoch = getSessionEpoch()
@@ -176,7 +183,7 @@ export function createSessionManager(client: QueryClient, callbacks: Callbacks) 
       if (checkOnMount && sync === channel && epoch === getSessionEpoch()) void refreshMe()
     })
     return () => {
-      me?.abort()
+      me?.controller.abort()
       signingOut?.abort()
       unsubscribe()
       channel.close()

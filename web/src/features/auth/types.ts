@@ -46,4 +46,4 @@ export type AuthUser = {
 }
 
 export type SessionEnd = 'expired' | 'locked'
-export type SessionStatus = 'unknown' | 'checking' | 'authenticated' | SessionEnd
+export type SessionStatus = 'unknown' | 'checking' | 'guest' | 'authenticated' | SessionEnd

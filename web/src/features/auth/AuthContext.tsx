@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
-import { getSessionEpoch } from '../../lib/http'
+import { ApiError, getSessionEpoch } from '../../lib/http'
 import { loginRedirect } from './loginRedirect'
 import { oauthResult } from './oauth'
 import { createSessionManager, type Session, type SessionFailure } from './sessionManager'
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{
       user,
-      status,
+      status: status === 'expired' && session.silent ? 'guest' : status,
       isCheckingSession: status === 'unknown' || status === 'checking',
       isAuthenticated: status === 'authenticated',
       isAdmin: user?.vai_tro === 'admin',
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionCheckFailed: failure === 'me',
       sessionRequestId: ended ? session.requestId ?? null : null,
       sessionNotice: ended && !session.silent ? status : null,
-      sessionMessage: status === 'locked' ? session.message ?? null : null,
+      sessionMessage: status === 'locked' ? session.message ?? ApiError.lockedMessage : null,
       isCurrentSession, refreshMe, logout,
       setAuthenticatedUser: account => {
         if (isCurrentSession()) setAuthenticatedUser(account)
